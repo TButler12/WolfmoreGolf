@@ -23,55 +23,65 @@ final class ClubEventQRViewController: UIViewController {
         super.viewDidLoad()
         view.backgroundColor = .white
 
-        let qrImage = makeQRImage(from: joinURL, size: 320)
+        let titleLabel = UILabel()
+        titleLabel.text = "Club Event Code"
+        titleLabel.font = .systemFont(ofSize: 22, weight: .bold)
+        titleLabel.textColor = .label
+        titleLabel.textAlignment = .center
+
+        let subtitleLabel = UILabel()
+        subtitleLabel.text = "Scorers: scan QR or enter code below"
+        subtitleLabel.font = .preferredFont(forTextStyle: .subheadline)
+        subtitleLabel.textColor = .secondaryLabel
+        subtitleLabel.textAlignment = .center
+
+        let qrImage = makeQRImage(from: joinURL, size: 300)
         let iv = UIImageView(image: qrImage)
         iv.contentMode = .scaleAspectFit
-        iv.translatesAutoresizingMaskIntoConstraints = false
+        iv.widthAnchor.constraint(equalToConstant: 260).isActive = true
+        iv.heightAnchor.constraint(equalToConstant: 260).isActive = true
 
         let codeLabel = UILabel()
         codeLabel.text = code
-        codeLabel.font = .monospacedSystemFont(ofSize: 36, weight: .bold)
+        codeLabel.font = .monospacedSystemFont(ofSize: 34, weight: .bold)
         codeLabel.textColor = .label
         codeLabel.textAlignment = .center
         codeLabel.isUserInteractionEnabled = true
-        codeLabel.translatesAutoresizingMaskIntoConstraints = false
-
-        let tapGR = UITapGestureRecognizer(target: self, action: #selector(codeTapped))
-        codeLabel.addGestureRecognizer(tapGR)
+        codeLabel.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(codeTapped)))
 
         let hintLabel = UILabel()
-        hintLabel.text = "Tap code to copy"
+        hintLabel.text = "Tap to copy"
         hintLabel.font = .preferredFont(forTextStyle: .caption1)
-        hintLabel.textColor = .secondaryLabel
+        hintLabel.textColor = .tertiaryLabel
         hintLabel.textAlignment = .center
-        hintLabel.translatesAutoresizingMaskIntoConstraints = false
 
         let closeBtn = UIButton(type: .system)
-        closeBtn.setTitle("Close", for: .normal)
-        closeBtn.titleLabel?.font = .preferredFont(forTextStyle: .body)
+        var cfg = UIButton.Configuration.filled()
+        cfg.title = "Done"
+        cfg.baseBackgroundColor = .systemGray5
+        cfg.baseForegroundColor = .label
+        cfg.cornerStyle = .capsule
+        cfg.contentInsets = NSDirectionalEdgeInsets(top: 12, leading: 40, bottom: 12, trailing: 40)
+        closeBtn.configuration = cfg
         closeBtn.addTarget(self, action: #selector(close), for: .touchUpInside)
-        closeBtn.translatesAutoresizingMaskIntoConstraints = false
 
-        view.addSubview(iv)
-        view.addSubview(codeLabel)
-        view.addSubview(hintLabel)
-        view.addSubview(closeBtn)
+        let stack = UIStackView(arrangedSubviews: [titleLabel, subtitleLabel, iv, codeLabel, hintLabel, closeBtn])
+        stack.axis = .vertical
+        stack.alignment = .center
+        stack.spacing = 12
+        stack.setCustomSpacing(4, after: titleLabel)
+        stack.setCustomSpacing(20, after: subtitleLabel)
+        stack.setCustomSpacing(16, after: iv)
+        stack.setCustomSpacing(2, after: codeLabel)
+        stack.setCustomSpacing(28, after: hintLabel)
+        stack.translatesAutoresizingMaskIntoConstraints = false
 
+        view.addSubview(stack)
         NSLayoutConstraint.activate([
-            iv.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            iv.centerYAnchor.constraint(equalTo: view.centerYAnchor, constant: -60),
-            iv.widthAnchor.constraint(equalTo: view.widthAnchor, multiplier: 0.80),
-            iv.heightAnchor.constraint(equalTo: iv.widthAnchor),
-
-            codeLabel.topAnchor.constraint(equalTo: iv.bottomAnchor, constant: 20),
-            codeLabel.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
-            codeLabel.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16),
-
-            hintLabel.topAnchor.constraint(equalTo: codeLabel.bottomAnchor, constant: 4),
-            hintLabel.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-
-            closeBtn.topAnchor.constraint(equalTo: hintLabel.bottomAnchor, constant: 24),
-            closeBtn.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            stack.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            stack.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            stack.leadingAnchor.constraint(greaterThanOrEqualTo: view.leadingAnchor, constant: 24),
+            stack.trailingAnchor.constraint(lessThanOrEqualTo: view.trailingAnchor, constant: -24),
         ])
     }
 

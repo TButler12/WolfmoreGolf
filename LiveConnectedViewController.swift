@@ -326,7 +326,7 @@ final class LiveConnectedViewController: UITableViewController {
                 self?.createTournamentTapped()
             },
             CardItem(title: "Event Board",
-                     subtitle: "Live board for all groups",
+                     subtitle: "Live leaderboard match play teams",
                      icon: "rectangle.3.group.fill",
                      tint: wolfGold) { [weak self] in
                 guard let self else { return }
@@ -380,6 +380,22 @@ final class LiveConnectedViewController: UITableViewController {
                 icon: "trophy.fill",
                 tint: wolfGreen) { [weak self] in
                 self?.joinTournamentTapped()
+            },
+            Row(title: "Join Event Board",
+                subtitle: "Enter a code from the organizer",
+                icon: "rectangle.3.group.fill",
+                tint: wolfGold) { [weak self] in
+                guard let self else { return }
+                guard GameManager.shared.currentGame != nil else {
+                    let a = UIAlertController(
+                        title: "Start a Round First",
+                        message: "Start a round and go live, then join an Event Board from your Live settings.",
+                        preferredStyle: .alert)
+                    a.addAction(UIAlertAction(title: "OK", style: .default))
+                    present(a, animated: true)
+                    return
+                }
+                WolfActions.presentJoinEventBoard(from: self)
             },
             Row(title: "Join Remote Nassau Match",
                 subtitle: "Accept a live invite",

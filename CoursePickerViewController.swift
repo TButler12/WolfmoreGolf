@@ -339,28 +339,28 @@ final class CoursePickerViewController: UITableViewController, UISearchResultsUp
         working = working.filter { matchesFilter($0) }
         filtered = working
 
-        // Separate imported courses so they appear in their own section at the top.
-        let imported = working.filter { CourseLibrary.shared.isOpenGolfImport(id: $0.id) }
-        let rest     = working.filter { !CourseLibrary.shared.isOpenGolfImport(id: $0.id) }
+        // All non-built-in courses (custom + imported) appear in "My Courses" at the top.
+        let myCourses = working.filter { !CourseLibrary.shared.isBuiltIn(id: $0.id) }
+        let rest       = working.filter {  CourseLibrary.shared.isBuiltIn(id: $0.id) }
 
         switch sortMode {
         case .nameAZ:
             let sorted = rest.sorted {
                 $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
             }
-            sections = imported.isEmpty ? [("All Courses", sorted)]
-                                        : [("My Courses", imported), ("All Courses", sorted)]
+            sections = myCourses.isEmpty ? [("All Courses", sorted)]
+                                         : [("My Courses", myCourses), ("All Courses", sorted)]
             collapsedSections = []
 
         case .groupedLocation:
             buildSections(from: rest)
-            if !imported.isEmpty { sections.insert(("My Courses", imported), at: 0) }
-            collapsedSections = Set(sections.indices.dropFirst(imported.isEmpty ? 0 : 1))
+            if !myCourses.isEmpty { sections.insert(("My Courses", myCourses), at: 0) }
+            collapsedSections = Set(sections.indices.dropFirst(myCourses.isEmpty ? 0 : 1))
 
         case .groupedArchitect:
             buildArchitectSections(from: rest)
-            if !imported.isEmpty { sections.insert(("My Courses", imported), at: 0) }
-            collapsedSections = Set(sections.indices.dropFirst(imported.isEmpty ? 0 : 1))
+            if !myCourses.isEmpty { sections.insert(("My Courses", myCourses), at: 0) }
+            collapsedSections = Set(sections.indices.dropFirst(myCourses.isEmpty ? 0 : 1))
         }
 
         tableView.reloadData()
@@ -811,8 +811,15 @@ final class CoursePickerViewController: UITableViewController, UISearchResultsUp
         }
         delete.image = UIImage(systemName: "trash")
 
+        let editCopy = UIContextualAction(style: .normal, title: "Edit / Save") { [weak self] _, _, done in
+            self?.editCourse(c)
+            done(true)
+        }
+        editCopy.backgroundColor = .systemBlue
+        editCopy.image = UIImage(systemName: "pencil")
+
         let isBuiltIn = CourseLibrary.shared.isBuiltIn(id: c.id)
-        let actions: [UIContextualAction] = isBuiltIn ? [info] : [delete, edit, info]
+        let actions: [UIContextualAction] = isBuiltIn ? [editCopy, info] : [delete, edit, info]
         let config = UISwipeActionsConfiguration(actions: actions)
         config.performsFirstActionWithFullSwipe = false
         return config
@@ -826,15 +833,17 @@ final class CoursePickerViewController: UITableViewController, UISearchResultsUp
             preferredStyle: .actionSheet
         )
 
-        // Play normally
         ac.addAction(UIAlertAction(title: "Play This Course", style: .default) { _ in
             self.onPickCourse?(course.id)
         })
 
-        // ⭐ Home course (this is the key addition)
         ac.addAction(UIAlertAction(title: "⭐ Set as Home Course", style: .default) { _ in
             self.setHomeCourse(course.id)
             self.onPickCourse?(course.id)
+        })
+
+        ac.addAction(UIAlertAction(title: "Edit / View Scorecard", style: .default) { [weak self] _ in
+            self?.editCourse(course)
         })
 
         ac.addAction(UIAlertAction(title: "Cancel", style: .cancel))
@@ -871,14 +880,10 @@ final class CoursePickerViewController: UITableViewController, UISearchResultsUp
     // MARK: - Course Actions
 
     private func editCourse(_ course: CourseProfile) {
-        if CourseLibrary.shared.isOpenGolfImport(id: course.id) {
-            presentImportedCourseEditor(for: course)
-        } else {
-            let sb = UIStoryboard(name: "Main", bundle: nil)
-            let vc = sb.instantiateViewController(withIdentifier: "CourseSetupVC") as! CourseSetupViewController
-            vc.loadCourseID = course.id
-            navigationController?.pushViewController(vc, animated: true)
-        }
+        let sb = UIStoryboard(name: "Main", bundle: nil)
+        let vc = sb.instantiateViewController(withIdentifier: "CourseSetupVC") as! CourseSetupViewController
+        vc.loadCourseID = course.id
+        navigationController?.pushViewController(vc, animated: true)
     }
 
     private static let validStateCodes: Set<String> = [

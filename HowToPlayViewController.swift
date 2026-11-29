@@ -10,6 +10,75 @@ fileprivate struct HowToPlayPage {
     var attributedBody: NSAttributedString? = nil
 }
 
+// Build the "Tournament Format Guide" attributed body — 4 formats with player counts and use-case.
+fileprivate func makeTournamentFormatBody() -> NSAttributedString {
+    let para = NSMutableParagraphStyle()
+    para.alignment = .center
+    para.paragraphSpacing = 2
+
+    let green = UIColor(red: 0.10, green: 0.33, blue: 0.18, alpha: 1)
+
+    let checkAttrs: [NSAttributedString.Key: Any] = [
+        .font: UIFont.systemFont(ofSize: 17, weight: .bold),
+        .foregroundColor: green,
+        .paragraphStyle: para
+    ]
+    let nameAttrs: [NSAttributedString.Key: Any] = [
+        .font: UIFont.systemFont(ofSize: 17, weight: .bold),
+        .foregroundColor: UIColor.label,
+        .paragraphStyle: para
+    ]
+    let countAttrs: [NSAttributedString.Key: Any] = [
+        .font: UIFont.systemFont(ofSize: 13, weight: .regular),
+        .foregroundColor: UIColor.secondaryLabel,
+        .paragraphStyle: para
+    ]
+    let detailAttrs: [NSAttributedString.Key: Any] = [
+        .font: UIFont.systemFont(ofSize: 14, weight: .regular),
+        .foregroundColor: UIColor.secondaryLabel,
+        .paragraphStyle: para
+    ]
+    let bestForAttrs: [NSAttributedString.Key: Any] = [
+        .font: UIFont.systemFont(ofSize: 13, weight: .regular),
+        .foregroundColor: UIColor.tertiaryLabel,
+        .paragraphStyle: para
+    ]
+    let gapAttrs: [NSAttributedString.Key: Any] = [
+        .font: UIFont.systemFont(ofSize: 10, weight: .regular),
+        .paragraphStyle: para
+    ]
+
+    let rows: [(name: String, players: String, detail: String, bestFor: String)] = [
+        ("Wolf",
+         "4 – 7 players",
+         "Pick partners hole-by-hole. Skins and Nassau run automatically.",
+         "Best for: your regular group who wants side bets."),
+        ("Skins",
+         "2 – 5 players",
+         "Win holes outright — ties carry to the next. Any game type.",
+         "Best for: casual outings, large fields, any mix of formats."),
+        ("Stableford",
+         "2 – 5 players",
+         "Earn points vs par. One blow-up hole won't ruin your round.",
+         "Best for: handicap-friendly events and official competitions."),
+        ("Scramble",
+         "2 – 5 players (teams of 2 – 4)",
+         "Everyone drives; team plays from the best shot each hole.",
+         "Best for: charity events and mixed-skill groups."),
+    ]
+
+    let result = NSMutableAttributedString()
+    for (i, row) in rows.enumerated() {
+        if i > 0 { result.append(NSAttributedString(string: "\n\n", attributes: gapAttrs)) }
+        result.append(NSAttributedString(string: "✓  ", attributes: checkAttrs))
+        result.append(NSAttributedString(string: row.name,                   attributes: nameAttrs))
+        result.append(NSAttributedString(string: "  ·  \(row.players)",      attributes: countAttrs))
+        result.append(NSAttributedString(string: "\n\(row.detail)",          attributes: detailAttrs))
+        result.append(NSAttributedString(string: "\n\(row.bestFor)",         attributes: bestForAttrs))
+    }
+    return result
+}
+
 // Build the "Which One Do I Need?" attributed body (three bold-label + detail rows, center-aligned).
 fileprivate func makeWhichOneAttributedBody() -> NSAttributedString {
     let para = NSMutableParagraphStyle()
@@ -69,7 +138,7 @@ fileprivate func makeWhichOneShouldICreateBody() -> NSAttributedString {
 
     let rows: [(String, String)] = [
         ("Go Live",             "Let friends follow your group's scores hole-by-hole"),
-        ("Event Board",         "One live board for several groups — add Match Play for Ryder Cup–style scoring"),
+        ("Event Board",         "One live board for several groups — made for 4-man groups, tee game setups — add Match Play for Ryder Cup–style scoring"),
         ("Tournament",          "Official event with standings, locked settings, and multi-day support"),
         ("Club Event",          "Best ball + skins across multiple groups with a shared leaderboard"),
         ("Remote Nassau",       "1v1 Nassau match against a player on a different course"),
@@ -101,7 +170,7 @@ final class HowToPlayViewController: UIViewController {
             systemImage: "mappin.and.ellipse",
             symbolColor: UIColor(red: 0.20, green: 0.44, blue: 0.20, alpha: 1),
             title: "Pick Your Course",
-            body: "The course name on your Home screen shows what you're playing — tap it to switch courses, or the ⓘ button for tee and architect details. Every round you play gets tracked against this course.\n\nDon't see your course? Tap the ✏️ pencil on Home to edit course details, or choose \"Add New Course\" from the course picker to enter pars and hole handicaps manually.\n\nMixed tees in the same group? This is common when men and women play together, when one player is a senior, junior, or adaptive golfer playing shorter yardages, Each tee box has its own pars and stroke index ratings — WolfMore tracks every player against the correct par and handicap for their tee, so the scoring and strokes are always fair regardless of where each person tees it up.\n\nTo set it up: open Course Setup (✏️ pencil on Home), tap \"Tee Sets\" in the top-left, then \"+ Add Tee Set\". Enter the alternate pars and stroke indexes for that tee. Then on Player Setup, tap the tee button next to any player to assign them to it. Each tee set is saved to that course only.",
+            body: "The course name on your Home screen shows what you're playing — tap it to switch courses, or the ⓘ button for tee and architect details. Every round you play gets tracked against this course.\n\nDon't see your course? WolfMore includes hundreds of built-in courses — if yours isn't listed, tap \"Search Courses\" in the course picker to search worldwide. Found it? Import it in one tap. Still not there? Choose \"Add New Course\" to enter pars and hole handicaps manually.\n\nMixed tees in the same group? This is common when men and women play together, when one player is a senior, junior, or adaptive golfer playing shorter yardages, Each tee box has its own pars and stroke index ratings — WolfMore tracks every player against the correct par and handicap for their tee, so the scoring and strokes are always fair regardless of where each person tees it up.\n\nTo set it up: open Course Setup (✏️ pencil on Home), tap \"Tee Sets\" in the top-left, then \"+ Add Tee Set\". Enter the alternate pars and stroke indexes for that tee. Then on Player Setup, tap the tee button next to any player to assign them to it. Each tee set is saved to that course only.",
             badges: ["Change Course", "Add Course", "Mixed Tees", "Add Tee Set"]
         ),
         HowToPlayPage(
@@ -121,7 +190,7 @@ final class HowToPlayViewController: UIViewController {
         HowToPlayPage(
             systemImage: "person.badge.plus",
             symbolColor: UIColor(red: 0.106, green: 0.227, blue: 0.165, alpha: 1),
-            title: "6 & 7-Player Wolf",
+            title: "Up to 7-Player Wolf",
             body: "6-Point, Wolf 2pt, and LowBall support up to 7 active players — add a 6th or 7th name on the Player Setup screen and they slot straight in.\n\nWith 6 or 7 players, Skins, Nassau, and Go Live are off for the round. Those side games are designed for groups of 5 — Results will show a note explaining why. Match Play is also blocked at more than 5 players; the app will tell you if you try to switch.\n\nStandings holes: players rotate as wolf for as many full rotations as fit in the round (4 players: holes 1–16, 5 players: holes 1–15, 7 players: holes 1–14). On the remaining holes, whoever is down the most money at that point goes first — giving the person who's behind the best chance to earn it back.",
             badges: ["6-Point", "Wolf 2pt", "LowBall", "Up to 7 Players"]
         ),
@@ -166,6 +235,14 @@ final class HowToPlayViewController: UIViewController {
             title: "Host a Tournament",
             body: "For an organized event with one set of rules.\n\nFrom Home, tap Live & Tournaments → Create Tournament. Pick the course and format (Wolf, Skins, Stableford or Scramble). Players join with your code, and everyone plays under the same locked settings, so results are truly comparable.\n\nYou get an official Leaderboard across all groups, multi-day events, and the option to add a co-organizer to help run it.",
             badges: ["Wolf", "Skins", "Stableford", "Scramble", "Co-Organizer"]
+        ),
+        HowToPlayPage(
+            systemImage: "checkmark.circle",
+            symbolColor: UIColor(red: 0.10, green: 0.33, blue: 0.18, alpha: 1),
+            title: "Tournament Format Guide",
+            body: "",
+            badges: ["Wolf", "Skins", "Stableford", "Scramble"],
+            attributedBody: makeTournamentFormatBody()
         ),
         HowToPlayPage(
             systemImage: "questionmark.circle",
