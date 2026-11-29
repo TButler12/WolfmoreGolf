@@ -302,6 +302,17 @@ final class RoundStore {
         UserDefaults.standard.set(data, forKey: key)
     }
 
+    func remapCourseID(from oldID: UUID, to newID: UUID) {
+        let old = oldID.uuidString
+        let new = newID.uuidString
+        var changed = false
+        for i in rounds.indices where rounds[i].courseID == old {
+            rounds[i].courseID = new
+            changed = true
+        }
+        if changed { save() }
+    }
+
     // MARK: - Limits / Visibility
 
     private var savedRoundCount: Int {

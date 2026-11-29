@@ -15484,6 +15484,70 @@ let BILTMORE_CROSS_COUNTRY_TEES: [TeeInfo] = [
 ]
 
 // =======================================================
+// MARK: - Horseshoe Bay Resort (Horseshoe Bay, TX)
+// =======================================================
+
+private let APPLE_ROCK_ID = UUID(uuidString: "A99E0001-C0A5-4000-0000-000000000001")!
+let APPLE_ROCK_PARS:  [Int] = [4,4,3,5,4,4,5,3,4, 5,5,3,4,4,4,4,3,4]
+let APPLE_ROCK_HCS:   [Int] = [5,11,17,1,13,3,9,15,7, 2,6,16,8,14,12,4,18,10]
+let APPLE_ROCK_WOMENS_HCS: [Int] = [11,9,17,1,15,3,5,13,7, 4,12,18,10,6,14,2,16,8]
+let APPLE_ROCK_TEES:  [TeeInfo] = [
+    TeeInfo(teeName: "Championship", yardage: 6999, rating: 74.6, slope: 140),
+    TeeInfo(teeName: "Regular",      yardage: 6536, rating: 72.5, slope: 135),
+    TeeInfo(teeName: "Executive",    yardage: 6057, rating: 70.2, slope: 130),
+    TeeInfo(teeName: "Forward",      yardage: 5536, rating: 67.9, slope: 127),
+]
+
+private let RAM_ROCK_ID = UUID(uuidString: "A99E0002-C0A5-4000-0000-000000000001")!
+let RAM_ROCK_PARS:  [Int] = [4,4,4,3,4,4,5,3,5, 4,4,3,4,5,4,4,3,4]
+let RAM_ROCK_HCS:   [Int] = [7,3,1,17,5,13,11,15,9, 8,2,18,10,4,6,12,16,14]
+let RAM_ROCK_WOMENS_HCS: [Int] = [13,7,11,15,1,9,3,17,5, 4,6,18,10,2,14,12,16,8]
+let RAM_ROCK_TEES:  [TeeInfo] = [
+    TeeInfo(teeName: "Championship", yardage: 6884, rating: 75.2, slope: 139),
+    TeeInfo(teeName: "Regular",      yardage: 6332, rating: 72.3, slope: 137),
+    TeeInfo(teeName: "Executive",    yardage: 5835, rating: 70.1, slope: 131),
+    TeeInfo(teeName: "Forward",      yardage: 5144, rating: 67.3, slope: 125),
+]
+
+private let SLICK_ROCK_ID = UUID(uuidString: "A99E0003-C0A5-4000-0000-000000000001")!
+let SLICK_ROCK_PARS:  [Int] = [4,3,5,4,5,4,4,3,4, 5,4,5,3,4,4,4,3,4]
+let SLICK_ROCK_HCS:   [Int] = [13,17,3,11,5,7,1,15,9, 2,14,4,18,8,12,6,16,10]
+let SLICK_ROCK_WOMENS_HCS: [Int] = [13,17,1,9,3,7,5,11,15, 4,14,2,16,6,12,8,18,10]
+let SLICK_ROCK_TEES:  [TeeInfo] = [
+    TeeInfo(teeName: "Championship", yardage: 6867, rating: 73.2, slope: 134),
+    TeeInfo(teeName: "Regular",      yardage: 6342),
+    TeeInfo(teeName: "Executive",    yardage: 5780),
+    TeeInfo(teeName: "Forward",      yardage: 5438),
+]
+
+private let SUMMIT_ROCK_ID = UUID(uuidString: "A99E0004-C0A5-4000-0000-000000000001")!
+let SUMMIT_ROCK_PARS:  [Int] = [4,5,3,4,5,3,4,4,4, 4,4,3,4,5,3,4,4,5]
+let SUMMIT_ROCK_HCS:   [Int] = [12,4,18,10,2,16,14,6,8, 1,3,17,15,9,13,7,11,5]
+let SUMMIT_ROCK_WOMENS_HCS: [Int] = [12,4,16,8,2,18,10,6,14, 9,3,17,13,1,15,11,7,5]
+let SUMMIT_ROCK_TEES:  [TeeInfo] = [
+    TeeInfo(teeName: "Bear",       yardage: 7246, rating: 75.3, slope: 147),
+    TeeInfo(teeName: "Tournament", yardage: 6523, rating: 72.0, slope: 139),
+    TeeInfo(teeName: "Member",     yardage: 6009, rating: 70.0, slope: 132),
+    TeeInfo(teeName: "Summit",     yardage: 4967, rating: 65.2, slope: 117),
+]
+
+// =======================================================
+// MARK: - Horseshoe Bay Golf Club (Egg Harbor, WI)
+// =======================================================
+
+private let HORSESHOE_BAY_GC_WI_ID = UUID(uuidString: "4B6C0001-E606-4000-0000-000000000001")!
+let HORSESHOE_BAY_GC_WI_PARS:  [Int] = [4,4,3,5,3,4,4,5,4, 4,4,4,5,4,3,4,3,5]
+let HORSESHOE_BAY_GC_WI_HCS:   [Int] = [14,2,18,12,8,16,6,10,4, 11,9,13,5,3,17,1,15,7]
+let HORSESHOE_BAY_GC_WI_WOMENS_HCS: [Int] = [16,2,18,10,12,14,6,8,4, 9,11,13,1,3,15,5,17,7]
+let HORSESHOE_BAY_GC_WI_TEES:  [TeeInfo] = [
+    TeeInfo(teeName: "Black",      yardage: 7101, rating: 74.5, slope: 139),
+    TeeInfo(teeName: "Blue",       yardage: 6601, rating: 72.1, slope: 134),
+    TeeInfo(teeName: "White",      yardage: 6340, rating: 71.0, slope: 132),
+    TeeInfo(teeName: "Red",        yardage: 6117, rating: 70.0, slope: 130),
+    TeeInfo(teeName: "Red Forward", yardage: 5386, rating: 66.7, slope: 122),
+]
+
+// =======================================================
 // MARK: - Built-in Registry
 // =======================================================
 
@@ -16427,6 +16491,14 @@ private enum BuiltIns {
           phone: "(608) 527-2315",
           address: "4764 Edelweiss Rd, New Glarus, WI 53719",
           teeSets: [TeeSet(name: "Women's", pars: EDELWEISS_CHALET_CC_PARS, hcs: EDELWEISS_CHALET_CC_WOMENS_HCS)]),
+        c(HORSESHOE_BAY_GC_WI_ID, "Horseshoe Bay Golf Club", HORSESHOE_BAY_GC_WI_PARS, HORSESHOE_BAY_GC_WI_HCS, HORSESHOE_BAY_GC_WI_TEES,
+          country: "USA",
+          state: "WI",
+          type: "Resort",
+          phone: "(920) 868-9141",
+          website: "https://horseshoebaygolfclub.net",
+          address: "5335 Horseshoe Bay Rd, Egg Harbor, WI 54209",
+          teeSets: [TeeSet(name: "Women's", pars: HORSESHOE_BAY_GC_WI_PARS, hcs: HORSESHOE_BAY_GC_WI_WOMENS_HCS)]),
 
         // -------------------------
         // Arizona
@@ -20152,6 +20224,46 @@ private enum BuiltIns {
             resortBrand: "Omni",
             promo: nil
         ),
+        c(APPLE_ROCK_ID, "Horseshoe Bay Resort (Apple Rock)", APPLE_ROCK_PARS, APPLE_ROCK_HCS, APPLE_ROCK_TEES,
+          country: "USA",
+          state: "TX",
+          architect: "Robert Trent Jones Sr.",
+          type: "Resort",
+          phone: "(830) 598-6561",
+          website: "https://www.hsbresort.com",
+          address: "101 Apple Rock Rd, Horseshoe Bay, TX 78657",
+          resortBrand: "Horseshoe Bay Resort",
+          teeSets: [TeeSet(name: "Women's", pars: APPLE_ROCK_PARS, hcs: APPLE_ROCK_WOMENS_HCS)]),
+        c(RAM_ROCK_ID, "Horseshoe Bay Resort (Ram Rock)", RAM_ROCK_PARS, RAM_ROCK_HCS, RAM_ROCK_TEES,
+          country: "USA",
+          state: "TX",
+          architect: "Robert Trent Jones Sr.",
+          type: "Resort",
+          phone: "(830) 598-6561",
+          website: "https://www.hsbresort.com",
+          address: "101 Ram Rock Dr, Horseshoe Bay, TX 78657",
+          resortBrand: "Horseshoe Bay Resort",
+          teeSets: [TeeSet(name: "Women's", pars: RAM_ROCK_PARS, hcs: RAM_ROCK_WOMENS_HCS)]),
+        c(SLICK_ROCK_ID, "Horseshoe Bay Resort (Slick Rock)", SLICK_ROCK_PARS, SLICK_ROCK_HCS, SLICK_ROCK_TEES,
+          country: "USA",
+          state: "TX",
+          architect: "Robert Trent Jones Sr.",
+          type: "Resort",
+          phone: "(830) 598-6561",
+          website: "https://www.hsbresort.com",
+          address: "1 Slick Rock Dr, Horseshoe Bay, TX 78657",
+          resortBrand: "Horseshoe Bay Resort",
+          teeSets: [TeeSet(name: "Women's", pars: SLICK_ROCK_PARS, hcs: SLICK_ROCK_WOMENS_HCS)]),
+        c(SUMMIT_ROCK_ID, "Horseshoe Bay Resort (Summit Rock)", SUMMIT_ROCK_PARS, SUMMIT_ROCK_HCS, SUMMIT_ROCK_TEES,
+          country: "USA",
+          state: "TX",
+          architect: "Jack Nicklaus",
+          type: "Resort",
+          phone: "(830) 598-6561",
+          website: "https://www.hsbresort.com",
+          address: "101 Summit Rock Blvd, Horseshoe Bay, TX 78657",
+          resortBrand: "Horseshoe Bay Resort",
+          teeSets: [TeeSet(name: "Women's", pars: SUMMIT_ROCK_PARS, hcs: SUMMIT_ROCK_WOMENS_HCS)]),
         c(
             HOMESTEAD_CASCADES_ID,
             "Omni Homestead (Cascades)",
@@ -27780,10 +27892,17 @@ final class CourseLibrary {
             return false
         }
 
-        if let j = courses.firstIndex(where: { $0.name.caseInsensitiveCompare(c.name) == .orderedSame }) {
-            let merged = mergedCourse(base: courses[j], incoming: c)
+        if let j = courses.firstIndex(where: {
+            $0.name.caseInsensitiveCompare(c.name) == .orderedSame
+            && locationFieldMatches($0.state, c.state)
+            && locationFieldMatches($0.country, c.country)
+        }) {
+            let oldID = courses[j].id
+            // Adopt the built-in UUID so isBuiltIn returns true and deletion is blocked.
+            let merged = mergedCourse(base: courses[j], incoming: c, useIncomingID: true)
             if courses[j] != merged {
                 courses[j] = merged
+                if oldID != c.id { remapPersistedCourseID(from: oldID, to: c.id) }
                 return true
             }
             return false
@@ -27793,9 +27912,27 @@ final class CourseLibrary {
         return true
     }
 
-    private func mergedCourse(base: CourseProfile?, incoming: CourseProfile) -> CourseProfile {
+    // Both fields must agree when both are non-empty; a missing field on either side passes.
+    private func locationFieldMatches(_ a: String?, _ b: String?) -> Bool {
+        guard let a = a?.trimmingCharacters(in: .whitespaces), !a.isEmpty,
+              let b = b?.trimmingCharacters(in: .whitespaces), !b.isEmpty else { return true }
+        return a.caseInsensitiveCompare(b) == .orderedSame
+    }
+
+    private func remapPersistedCourseID(from oldID: UUID, to newID: UUID) {
+        if ProfileStore.homeCourseID == oldID.uuidString {
+            ProfileStore.homeCourseID = newID.uuidString
+        }
+        if selectedCourseID == oldID {
+            selectedCourseID = newID
+        }
+        RoundStore.shared.remapCourseID(from: oldID, to: newID)
+        FriendTrackStore.shared.remapCourseID(from: oldID, to: newID)
+    }
+
+    private func mergedCourse(base: CourseProfile?, incoming: CourseProfile, useIncomingID: Bool = false) -> CourseProfile {
         CourseProfile(
-            id: base?.id ?? incoming.id,
+            id: (useIncomingID ? nil : base?.id) ?? incoming.id,
             name: incoming.name,
             pars: incoming.pars,
             hcs: incoming.hcs,

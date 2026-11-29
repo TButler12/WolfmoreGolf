@@ -42,6 +42,14 @@ final class FriendTrackStore {
         }
     }
 
+    func remapCourseID(from oldID: UUID, to newID: UUID) {
+        let old = oldID.uuidString
+        let new = newID.uuidString
+        guard let entries = tracked.removeValue(forKey: old) else { return }
+        tracked[new] = entries
+        save()
+    }
+
     // MARK: - Query
 
     /// Is this friend tracked on this course?
