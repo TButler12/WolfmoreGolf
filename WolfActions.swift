@@ -449,6 +449,264 @@ enum WolfActions {
         presenter.present(alert, animated: true)
     }
 
+    // MARK: - Remote Best Ball
+
+    static func startBestBallMatch(from presenter: UIViewController) {
+        guard let g = GameManager.shared.currentGame else { return }
+        let activePlayers: [RemoteBestBallSetupViewController.PlayerInfo] = (0..<MAX_PLAYERS).compactMap { idx in
+            guard idx < g.playerActivated.count, g.playerActivated[idx],
+                  idx < g.playerNames.count else { return nil }
+            let name = g.playerNames[idx].trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !name.isEmpty else { return nil }
+            let hc = g.hcPlayers[safe: idx] ?? 0
+            return RemoteBestBallSetupViewController.PlayerInfo(slot: idx, name: name, courseHc: hc)
+        }
+        guard activePlayers.count >= 2 else {
+            let alert = UIAlertController(
+                title: "Need 2 Players",
+                message: "Start a round with at least 2 players to create a Best Ball match.",
+                preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "OK", style: .default))
+            presenter.present(alert, animated: true)
+            return
+        }
+        let nassau = g.nassauState
+        let config = RemoteBestBallSetupViewController.Config(
+            activePlayers: activePlayers,
+            initialStake:  nassau?.settings.baseStake ?? Double(g.baseGameStake)
+        )
+        let setupVC = RemoteBestBallSetupViewController(config: config)
+        setupVC.onConfirm = { [weak presenter] team1, team2, stake, allowance in
+            guard let presenter else { return }
+            performBestBallCreate(team1: team1, team2: team2, stake: stake, allowance: allowance,
+                                  courseName: g.course.name, from: presenter)
+        }
+        let nav = UINavigationController(rootViewController: setupVC)
+        if let sheet = nav.sheetPresentationController {
+            sheet.detents = [.medium()]
+            sheet.prefersGrabberVisible = true
+        }
+        presenter.present(nav, animated: true)
+    }
+
+    private static func performBestBallCreate(
+        team1:      RemoteBestBallSetupViewController.PlayerInfo,
+        team2:      RemoteBestBallSetupViewController.PlayerInfo,
+        stake:      Double,
+        allowance:  Double,
+        courseName: String,
+        from presenter: UIViewController
+    ) {
+        Task {
+            do {
+                let playing1 = Int((Double(team1.courseHc) * allowance).rounded())
+                let playing2 = Int((Double(team2.courseHc) * allowance).rounded())
+                let players: [BestBallPlayer] = [
+                    BestBallPlayer(side: "A", team: "1", name: team1.name,
+                                   courseHc: team1.courseHc, playingHc: playing1),
+                    BestBallPlayer(side: "A", team: "2", name: team2.name,
+                                   courseHc: team2.courseHc, playingHc: playing2)
+                ]
+                let match = try await SupabaseService.shared.createBestBallMatch(
+                    courseA:   courseName,
+                    stake:     stake,
+                    allowance: allowance,
+                    players:   players,
+                    hostName:  team1.name
+                )
+                GameManager.shared.update { g in
+                    if g.remoteNassauSideMap == nil {
+                        var seeded: [String: String] = [:]
+                        if let existingSide = g.remoteNassauSide {
+                            for id in g.remoteMatchIds { seeded[id] = existingSide }
+                            if let single = g.remoteMatchId, !g.remoteMatchIds.contains(single) {
+                                seeded[single] = existingSide
+                            }
+                        }
+                        g.remoteNassauSideMap = seeded
+                    }
+                    g.remoteMatchId    = match.id
+                    g.remoteNassauSide = "A"
+                    if !g.remoteMatchIds.contains(match.id) { g.remoteMatchIds.append(match.id) }
+                    var sideMap = g.remoteNassauSideMap ?? [:]
+                    sideMap[match.id] = "A"
+                    g.remoteNassauSideMap = sideMap
+                    var slotMap = g.remoteNassauLocalSlotMap ?? [:]
+                    slotMap[match.id] = team1.slot
+                    g.remoteNassauLocalSlotMap = slotMap
+                }
+                NotificationCenter.default.post(name: NSNotification.Name("RemoteMatchDidStart"), object: nil)
+                await MainActor.run {
+                    let link = "wolfmore://nassau?code=\(match.code)"
+                    let alert = UIAlertController(
+                        title: "Best Ball Match Created",
+                        message: "Share this code with your opponents:\n\(link)",
+                        preferredStyle: .alert
+                    )
+                    alert.addAction(UIAlertAction(title: "Copy Code", style: .default) { _ in
+                        UIPasteboard.general.string = match.code
+                    })
+                    alert.addAction(UIAlertAction(title: "Share", style: .default) { [weak presenter] _ in
+                        guard let presenter else { return }
+                        let avc = UIActivityViewController(activityItems: [link], applicationActivities: nil)
+                        if let pop = avc.popoverPresentationController {
+                            pop.sourceView = presenter.view
+                            pop.sourceRect = CGRect(x: presenter.view.bounds.midX,
+                                                    y: presenter.view.bounds.midY,
+                                                    width: 0, height: 0)
+                            pop.permittedArrowDirections = []
+                        }
+                        presenter.present(avc, animated: true)
+                    })
+                    alert.addAction(UIAlertAction(title: "OK", style: .cancel))
+                    presenter.present(alert, animated: true)
+                }
+            } catch {
+                await MainActor.run { showLiveMatchError(error, from: presenter) }
+            }
+        }
+    }
+
+    static func joinBestBallMatch(from presenter: UIViewController) {
+        let prompt = UIAlertController(
+            title: "Join Best Ball",
+            message: "Enter the 6-character match code",
+            preferredStyle: .alert
+        )
+        prompt.addTextField { tf in
+            tf.placeholder            = "WOLF42"
+            tf.autocapitalizationType = .allCharacters
+        }
+        prompt.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        prompt.addAction(UIAlertAction(title: "Next", style: .default) { [weak presenter] _ in
+            guard let presenter,
+                  let code = prompt.textFields?.first?.text?
+                      .trimmingCharacters(in: .whitespacesAndNewlines),
+                  !code.isEmpty else { return }
+            fetchAndShowBestBallJoin(code: code, from: presenter)
+        })
+        presenter.present(prompt, animated: true)
+    }
+
+    private static func fetchAndShowBestBallJoin(code: String, from presenter: UIViewController) {
+        Task {
+            do {
+                let match = try await SupabaseService.shared.fetchMatch(code: code)
+                guard match.games?.contains("best_ball_v1") == true else {
+                    await MainActor.run {
+                        let alert = UIAlertController(title: "Not a Best Ball Match",
+                            message: "This code is for a Nassau match. Use \"Join Nassau\" to join.",
+                            preferredStyle: .alert)
+                        alert.addAction(UIAlertAction(title: "OK", style: .default))
+                        presenter.present(alert, animated: true)
+                    }
+                    return
+                }
+                await MainActor.run { showBestBallJoinVC(match: match, from: presenter) }
+            } catch {
+                await MainActor.run { showLiveMatchError(error, code: code, from: presenter) }
+            }
+        }
+    }
+
+    @MainActor
+    private static func showBestBallJoinVC(match: MatchRecord, from presenter: UIViewController) {
+        guard let g = GameManager.shared.currentGame else { return }
+        let activePlayers: [RemoteBestBallSetupViewController.PlayerInfo] = (0..<MAX_PLAYERS).compactMap { idx in
+            guard idx < g.playerActivated.count, g.playerActivated[idx],
+                  idx < g.playerNames.count else { return nil }
+            let name = g.playerNames[idx].trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !name.isEmpty else { return nil }
+            let hc = g.hcPlayers[safe: idx] ?? 0
+            return RemoteBestBallSetupViewController.PlayerInfo(slot: idx, name: name, courseHc: hc)
+        }
+        guard activePlayers.count >= 2 else {
+            let alert = UIAlertController(
+                title: "Need 2 Players",
+                message: "Start a round with at least 2 players to join a Best Ball match.",
+                preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "OK", style: .default))
+            presenter.present(alert, animated: true)
+            return
+        }
+        let course = g.course.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let config = RemoteBestBallJoinViewController.Config(
+            match:         match,
+            activePlayers: activePlayers,
+            joinerCourse:  course
+        )
+        let joinVC = RemoteBestBallJoinViewController(config: config)
+        joinVC.onConfirm = { [weak presenter] team1, team2 in
+            guard let presenter else { return }
+            executeJoinBestBall(match: match, team1: team1, team2: team2,
+                                course: course, allowance: match.hcAllowance ?? 1.0, from: presenter)
+        }
+        let nav = UINavigationController(rootViewController: joinVC)
+        if let sheet = nav.sheetPresentationController {
+            sheet.detents = [.large()]
+            sheet.prefersGrabberVisible = true
+        }
+        presenter.present(nav, animated: true)
+    }
+
+    private static func executeJoinBestBall(
+        match:     MatchRecord,
+        team1:     RemoteBestBallSetupViewController.PlayerInfo,
+        team2:     RemoteBestBallSetupViewController.PlayerInfo,
+        course:    String,
+        allowance: Double,
+        from presenter: UIViewController
+    ) {
+        Task {
+            do {
+                let playing1 = Int((Double(team1.courseHc) * allowance).rounded())
+                let playing2 = Int((Double(team2.courseHc) * allowance).rounded())
+                let players: [BestBallPlayer] = [
+                    BestBallPlayer(side: "B", team: "1", name: team1.name,
+                                   courseHc: team1.courseHc, playingHc: playing1),
+                    BestBallPlayer(side: "B", team: "2", name: team2.name,
+                                   courseHc: team2.courseHc, playingHc: playing2)
+                ]
+                let joined = try await SupabaseService.shared.joinBestBallMatch(
+                    code:    match.code,
+                    courseB: course,
+                    players: players
+                )
+                GameManager.shared.update { g in
+                    if g.remoteNassauSideMap == nil {
+                        var seeded: [String: String] = [:]
+                        if let existingSide = g.remoteNassauSide {
+                            for id in g.remoteMatchIds { seeded[id] = existingSide }
+                            if let single = g.remoteMatchId, !g.remoteMatchIds.contains(single) {
+                                seeded[single] = existingSide
+                            }
+                        }
+                        g.remoteNassauSideMap = seeded
+                    }
+                    g.remoteMatchId    = joined.id
+                    g.remoteNassauSide = "B"
+                    if !g.remoteMatchIds.contains(joined.id) { g.remoteMatchIds.append(joined.id) }
+                    var sideMap = g.remoteNassauSideMap ?? [:]
+                    sideMap[joined.id] = "B"
+                    g.remoteNassauSideMap = sideMap
+                    var slotMap = g.remoteNassauLocalSlotMap ?? [:]
+                    slotMap[joined.id] = team1.slot
+                    g.remoteNassauLocalSlotMap = slotMap
+                }
+                NotificationCenter.default.post(name: NSNotification.Name("RemoteMatchDidStart"), object: nil)
+                await MainActor.run {
+                    let alert = UIAlertController(title: "Joined Match",
+                                                  message: "Connected. Scores will sync as they come in.",
+                                                  preferredStyle: .alert)
+                    alert.addAction(UIAlertAction(title: "OK", style: .cancel))
+                    presenter.present(alert, animated: true)
+                }
+            } catch {
+                await MainActor.run { showLiveMatchError(error, from: presenter) }
+            }
+        }
+    }
+
     // MARK: - Match play gate helpers
 
     private static func presentMatchPlayWarning(gameTypeName: String, hasHolesScored: Bool,

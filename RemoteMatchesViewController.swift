@@ -22,7 +22,34 @@ final class RemoteMatchesViewController: UIViewController {
         super.viewDidLoad()
         title = "Remote Matches"
         view.backgroundColor = .systemBackground
+        navigationItem.rightBarButtonItem = UIBarButtonItem(
+            barButtonSystemItem: .add, target: self, action: #selector(newMatchTapped))
         setupTableView()
+    }
+
+    @objc private func newMatchTapped() {
+        let sheet = UIAlertController(title: nil, message: nil, preferredStyle: .actionSheet)
+        sheet.addAction(UIAlertAction(title: "New Nassau 1v1", style: .default) { [weak self] _ in
+            guard let self else { return }
+            WolfActions.startLiveMatch(from: self)
+        })
+        sheet.addAction(UIAlertAction(title: "New Best Ball 2v2", style: .default) { [weak self] _ in
+            guard let self else { return }
+            WolfActions.startBestBallMatch(from: self)
+        })
+        sheet.addAction(UIAlertAction(title: "Join Nassau Match", style: .default) { [weak self] _ in
+            guard let self else { return }
+            WolfActions.joinLiveMatch(from: self)
+        })
+        sheet.addAction(UIAlertAction(title: "Join Best Ball Match", style: .default) { [weak self] _ in
+            guard let self else { return }
+            WolfActions.joinBestBallMatch(from: self)
+        })
+        sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        if let pop = sheet.popoverPresentationController {
+            pop.barButtonItem = navigationItem.rightBarButtonItem
+        }
+        present(sheet, animated: true)
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -171,8 +198,18 @@ extension RemoteMatchesViewController: UITableViewDelegate {
 
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
+        let m = match(at: indexPath)
+        if m.games?.contains("best_ball_v1") == true {
+            let alert = UIAlertController(
+                title: "Best Ball",
+                message: "Live scoring for Best Ball matches is coming soon.",
+                preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "OK", style: .default))
+            present(alert, animated: true)
+            return
+        }
         let vc = LiveNassauViewController()
-        vc.match = match(at: indexPath)
+        vc.match = m
         navigationController?.pushViewController(vc, animated: true)
     }
 

@@ -17,9 +17,11 @@ struct MatchRecord: Codable {
     let opponentNames: [String]?    // hub-and-spoke: all joiners in order
     let createdAt: String?
     let pairing: [[Int]]?           // stored hole-pair indices [[courseA_idx, courseB_idx] × 18]
+    let players: [BestBallPlayer]?  // best-ball player roster; nil for Nassau matches
+    let hcAllowance: Double?        // 1.0 = 100%, 0.9 = 90%; nil treated as 1.0
 
     enum CodingKeys: String, CodingKey {
-        case id, code, stake, games, status, trigger, pairing
+        case id, code, stake, games, status, trigger, pairing, players
         case courseA        = "course_a"
         case courseB        = "course_b"
         case pressMode      = "press_mode"
@@ -28,26 +30,39 @@ struct MatchRecord: Codable {
         case opponentName   = "opponent_name"
         case opponentNames  = "opponent_names"
         case createdAt      = "created_at"
+        case hcAllowance    = "hc_allowance"
     }
 
     init(from decoder: Decoder) throws {
         let c          = try decoder.container(keyedBy: CodingKeys.self)
-        id             = try  c.decode(String.self,    forKey: .id)
-        code           = try  c.decode(String.self,    forKey: .code)
-        status         = try  c.decode(String.self,    forKey: .status)
-        courseA        = try? c.decode(String.self,    forKey: .courseA)
-        courseB        = try? c.decode(String.self,    forKey: .courseB)
-        stake          = try? c.decode(Double.self,    forKey: .stake)
-        games          = try? c.decode([String].self,  forKey: .games)
-        pressMode      = try? c.decode(String.self,    forKey: .pressMode)
-        trigger        = try? c.decode(Int.self,       forKey: .trigger)
-        playerIncluded = try? c.decode([Bool].self,    forKey: .playerIncluded)
-        hostName       = try? c.decode(String.self,    forKey: .hostName)
-        opponentName   = try? c.decode(String.self,    forKey: .opponentName)
-        opponentNames  = try? c.decode([String].self,  forKey: .opponentNames)
-        createdAt      = try? c.decode(String.self,    forKey: .createdAt)
-        pairing        = try? c.decode([[Int]].self,   forKey: .pairing)
+        id             = try  c.decode(String.self,          forKey: .id)
+        code           = try  c.decode(String.self,          forKey: .code)
+        status         = try  c.decode(String.self,          forKey: .status)
+        courseA        = try? c.decode(String.self,          forKey: .courseA)
+        courseB        = try? c.decode(String.self,          forKey: .courseB)
+        stake          = try? c.decode(Double.self,          forKey: .stake)
+        games          = try? c.decode([String].self,        forKey: .games)
+        pressMode      = try? c.decode(String.self,          forKey: .pressMode)
+        trigger        = try? c.decode(Int.self,             forKey: .trigger)
+        playerIncluded = try? c.decode([Bool].self,          forKey: .playerIncluded)
+        hostName       = try? c.decode(String.self,          forKey: .hostName)
+        opponentName   = try? c.decode(String.self,          forKey: .opponentName)
+        opponentNames  = try? c.decode([String].self,        forKey: .opponentNames)
+        createdAt      = try? c.decode(String.self,          forKey: .createdAt)
+        pairing        = try? c.decode([[Int]].self,         forKey: .pairing)
+        players        = try? c.decode([BestBallPlayer].self, forKey: .players)
+        hcAllowance    = try? c.decode(Double.self,          forKey: .hcAllowance)
     }
+}
+
+/// One player in a Remote Best Ball match.
+/// Stored as a JSON object inside the matches.players JSONB array.
+struct BestBallPlayer: Codable {
+    let side: String       // "A" = host device, "B" = joiner device
+    let team: String       // "1" or "2"
+    let name: String
+    let courseHc: Int
+    let playingHc: Int     // round(courseHc × allowance)
 }
 
 struct HoleScoreRecord: Codable {

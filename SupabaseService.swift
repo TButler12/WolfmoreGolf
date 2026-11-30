@@ -88,6 +88,12 @@ final class SupabaseService {
             throw NSError(domain: "WolfmoreGolf", code: 426,
                           userInfo: [NSLocalizedDescriptionKey: "Update WolfMore to join this match."])
         }
+        let knownBestBallTags = Set(["best_ball_v1"])
+        let unknownBestBallTags = (match.games ?? []).filter { $0.hasPrefix("best_ball_") && !knownBestBallTags.contains($0) }
+        if !unknownBestBallTags.isEmpty {
+            throw NSError(domain: "WolfmoreGolf", code: 426,
+                          userInfo: [NSLocalizedDescriptionKey: "Update WolfMore to join this match."])
+        }
         return match
     }
 
@@ -119,6 +125,10 @@ final class SupabaseService {
         if !unknownPressTags.isEmpty {
             throw NSError(domain: "WolfmoreGolf", code: 426,
                           userInfo: [NSLocalizedDescriptionKey: "Update WolfMore to join this match."])
+        }
+        if match.games?.contains("best_ball_v1") == true {
+            throw NSError(domain: "WolfmoreGolf", code: 400,
+                          userInfo: [NSLocalizedDescriptionKey: "This is a Best Ball match. Use \"Join Best Ball\" to join."])
         }
 
         let currentOpponents = match.opponentNames ?? []
@@ -200,6 +210,116 @@ final class SupabaseService {
             .update(Payload(pairing: pairing))
             .eq("id", value: id)
             .execute()
+    }
+
+    // MARK: - Remote Best Ball match creation
+    func createBestBallMatch(
+        courseA:    String,
+        stake:      Double,
+        allowance:  Double,
+        players:    [BestBallPlayer],
+        hostName:   String
+    ) async throws -> MatchRecord {
+        struct Insert: Encodable {
+            let code, course_a, course_b, status, press_mode, host_name: String
+            let stake, hc_allowance: Double
+            let trigger: Int
+            let games: [String]
+            let players: [BestBallPlayer]
+            let player_included: [Bool]
+        }
+        let row = Insert(
+            code:            generateCode(),
+            course_a:        courseA,
+            course_b:        "",
+            status:          "active",
+            press_mode:      "off",
+            host_name:       hostName,
+            stake:           stake,
+            hc_allowance:    allowance,
+            trigger:         0,
+            games:           ["best_ball_v1", "pairing_v2"],
+            players:         players,
+            player_included: Array(repeating: true, count: MAX_PLAYERS)
+        )
+        let response: PostgrestResponse<MatchRecord> = try await client
+            .from("matches")
+            .insert(row)
+            .select()
+            .single()
+            .execute()
+        return response.value
+    }
+
+    // MARK: - Remote Best Ball match join
+    func joinBestBallMatch(
+        code:     String,
+        courseB:  String,
+        players:  [BestBallPlayer]   // side "B" players
+    ) async throws -> MatchRecord {
+        let response: PostgrestResponse<[MatchRecord]> = try await client
+            .from("matches")
+            .select()
+            .eq("code", value: code.uppercased())
+            .neq("status", value: "finished")
+            .neq("status", value: "cancelled")
+            .order("created_at", ascending: false)
+            .limit(1)
+            .execute()
+        guard let match = response.value.first else {
+            throw NSError(domain: "WolfmoreGolf", code: 404,
+                          userInfo: [NSLocalizedDescriptionKey: "Could not find match."])
+        }
+        guard match.games?.contains("best_ball_v1") == true else {
+            throw NSError(domain: "WolfmoreGolf", code: 400,
+                          userInfo: [NSLocalizedDescriptionKey: "This is not a Best Ball match."])
+        }
+
+        let existingPlayers = match.players ?? []
+        let isRejoin = players.allSatisfy { p in
+            existingPlayers.contains { $0.side == p.side && $0.team == p.team && $0.name == p.name }
+        }
+
+        if !isRejoin {
+            let sideB = existingPlayers.filter { $0.side == "B" }
+            if !sideB.isEmpty {
+                throw NSError(domain: "WolfmoreGolf", code: 400,
+                              userInfo: [NSLocalizedDescriptionKey: "This match is already in progress."])
+            }
+
+            let allPlayers = existingPlayers + players
+            let aName  = match.courseA ?? ""
+            let pairing: [[Int]]
+            if !aName.isEmpty, !courseB.isEmpty,
+               let p = RemoteNassauPairing.computeStoredPairing(courseAName: aName, courseBName: courseB) {
+                pairing = p
+            } else {
+                pairing = []
+            }
+
+            struct JoinUpdate: Encodable {
+                let course_b: String
+                let players: [BestBallPlayer]
+                let pairing: [[Int]]
+                let opponent_name: String
+                let opponent_names: [String]
+            }
+            let team1Joiner = players.first(where: { $0.team == "1" })?.name ?? ""
+            let update = JoinUpdate(
+                course_b:       courseB,
+                players:        allPlayers,
+                pairing:        pairing,
+                opponent_name:  team1Joiner,
+                opponent_names: (match.opponentNames ?? []) + [team1Joiner]
+            )
+            try await client
+                .from("matches")
+                .update(update)
+                .eq("id", value: match.id)
+                .execute()
+        }
+
+        return try await fetchMatch(id: match.id)
     }
 
     // MARK: - Fetch single match by UUID
