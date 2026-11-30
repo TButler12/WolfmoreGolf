@@ -533,6 +533,30 @@ final class LiveConnectedViewController: UITableViewController {
             }
         }
 
+        #if DEBUG
+        let pm = PremiumManager.shared
+        let premLabel = pm.debugForcePremiumActive ? "Force Premium: ON" : "Force Premium: OFF"
+        let premSub   = pm.debugForcePremiumActive ? "Paywall bypassed" : "Real paywall active — counters enforced"
+        result.append(Section(header: "DEBUG", rows: [
+            Row(title: premLabel,
+                subtitle: premSub,
+                icon: pm.debugForcePremiumActive ? "checkmark.shield.fill" : "shield.slash",
+                tint: pm.debugForcePremiumActive ? .systemGreen : .systemRed) { [weak self] in
+                PremiumManager.shared.debugToggleForcePremium()
+                self?.buildSections()
+                self?.tableView.reloadData()
+            },
+            Row(title: "Reset Usage Counters",
+                subtitle: "Clears free-session counts for all features",
+                icon: "arrow.counterclockwise",
+                tint: .systemOrange) { [weak self] in
+                PremiumManager.shared.debugResetAllUsage()
+                self?.buildSections()
+                self?.tableView.reloadData()
+            },
+        ]))
+        #endif
+
         sections = result
     }
 

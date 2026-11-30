@@ -121,6 +121,8 @@ final class PremiumManager {
     #if DEBUG
     var debugForcePremiumActive: Bool {
         get {
+            // -forcePremium launch argument always wins (useful in Simulator runs / test schemes).
+            if ProcessInfo.processInfo.arguments.contains("-forcePremium") { return true }
             // Default ON in DEBUG — explicit tap to OFF required to test real paywall flows.
             guard UserDefaults.standard.object(forKey: "debugForcePremium") != nil else { return true }
             return UserDefaults.standard.bool(forKey: "debugForcePremium")

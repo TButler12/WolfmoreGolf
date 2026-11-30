@@ -85,7 +85,7 @@ final class PaywallViewController: UIViewController {
 
         // Description
         let descLabel = UILabel()
-        descLabel.text          = "Upgrade to WolfMore Premium for unlimited access to AI Summary, Remote Nassau, and Live Wolf."
+        descLabel.text          = "Upgrade to WolfMore Premium for unlimited access to AI Summary, Remote Match, and Live Wolf."
         descLabel.font          = .systemFont(ofSize: 15)
         descLabel.textColor     = .secondaryLabel
         descLabel.textAlignment = .center
