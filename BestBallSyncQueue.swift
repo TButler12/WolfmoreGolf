@@ -47,11 +47,21 @@ final class BestBallSyncQueue {
         save()
     }
 
+    // Clears per-op backoff then flushes immediately.
+    // Call when connectivity is restored or the app comes to foreground —
+    // events that make the previous failure reason irrelevant.
+    func clearBackoffAndFlush() async {
+        for i in pending.indices { pending[i].lastFailedAt = nil }
+        await flush()
+    }
+
     func flush() async {
         guard !pending.isEmpty else { return }
         var remaining: [PendingBestBallOp] = []
         for var op in pending {
             // Exponential backoff: 30s, 60s, 120s … capped at 1 hr.
+            // Only active while connectivity is unchanged — callers that know
+            // connectivity has changed should use clearBackoffAndFlush() instead.
             if let lastFailed = op.lastFailedAt {
                 let backoff = min(30.0 * pow(2.0, Double(max(0, op.attempts - 1))), 3600.0)
                 if -lastFailed.timeIntervalSinceNow < backoff {
@@ -96,13 +106,13 @@ final class BestBallSyncQueue {
         networkMonitor = monitor
         monitor.pathUpdateHandler = { [weak self] path in
             guard path.status == .satisfied else { return }
-            Task { await self?.flush() }
+            Task { await self?.clearBackoffAndFlush() }
         }
         monitor.start(queue: DispatchQueue(label: "com.wolfmore.bestball.netmon", qos: .utility))
     }
 
     @objc private func appDidBecomeActive() {
-        Task { await flush() }
+        Task { await clearBackoffAndFlush() }
     }
 
     // MARK: - Persistence
