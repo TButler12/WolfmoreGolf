@@ -194,16 +194,8 @@ extension RemoteMatchesViewController: UITableViewDelegate {
 
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
-        let m = match(at: indexPath)
-        if m.games?.contains("best_ball_v1") == true {
-            let vc = LiveBestBallViewController()
-            vc.match = m
-            navigationController?.pushViewController(vc, animated: true)
-            return
-        }
-        let vc = LiveNassauViewController()
-        vc.match = m
-        navigationController?.pushViewController(vc, animated: true)
+        guard let nav = navigationController else { return }
+        RemoteMatchRouter.open(match(at: indexPath), from: nav)
     }
 
     func tableView(
@@ -267,15 +259,24 @@ private final class MatchCell: UITableViewCell {
     required init?(coder: NSCoder) { fatalError() }
 
     func configure(with match: MatchRecord, current: Bool, ended: Bool) {
-        codeLabel.text  = "Code: \(match.code)"
+        codeLabel.text = "Code: \(match.code)"
         codeLabel.textColor = current ? .label : (ended ? .secondaryLabel : .label)
 
-        let host = match.hostName?.trimmingCharacters(in: .whitespacesAndNewlines)
-                     .nilIfEmpty ?? match.courseA ?? "Unknown"
-        var details: [String] = ["Host: \(host)"]
-        if let opp = match.opponentName?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty {
-            details.append("vs \(opp)")
+        let summary: String
+        if RemoteMatchRouter.isBestBall(match) {
+            let team1Names = match.players?.filter { $0.team == "1" }.map { $0.name } ?? []
+            let team2Names = match.players?.filter { $0.team == "2" }.map { $0.name } ?? []
+            let t1 = team1Names.isEmpty ? "Team 1" : team1Names.joined(separator: "/")
+            let t2 = team2Names.isEmpty ? "Team 2" : team2Names.joined(separator: "/")
+            summary = "Best Ball 2v2 · \(t1) vs \(t2)"
+        } else {
+            let host = match.hostName?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+                         ?? match.courseA ?? "Unknown"
+            let opp  = match.opponentName?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+            summary = "Nassau · \(host)" + (opp.map { " vs \($0)" } ?? "")
         }
+
+        var details: [String] = [summary]
         if ended {
             details.append("Ended")
         } else if let raw = match.createdAt,

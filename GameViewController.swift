@@ -1228,9 +1228,8 @@ final class GameViewController: UIViewController, MFMessageComposeViewController
             do {
                 let match = try await SupabaseService.shared.fetchMatch(id: matchId)
                 await MainActor.run {
-                    let vc = LiveNassauViewController()
-                    vc.match = match
-                    self.navigationController?.pushViewController(vc, animated: true)
+                    guard let nav = self.navigationController else { return }
+                    RemoteMatchRouter.open(match, from: nav)
                 }
             } catch {
                 await MainActor.run {

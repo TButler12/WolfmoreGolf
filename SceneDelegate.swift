@@ -180,61 +180,88 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             WolfActions.joinEventFromDeepLink(code: code, from: root)
 
         } else if host == "nassau" {
-            let confirm = UIAlertController(
-                title: "Join Live Nassau?",
-                message: "Join the remote Nassau match with code \(code.uppercased())?",
-                preferredStyle: .alert
-            )
-            confirm.addAction(UIAlertAction(title: "Cancel", style: .cancel))
-            confirm.addAction(UIAlertAction(title: "Join", style: .default) { _ in
-                Task {
-                    do {
-                        let joinerCourse = GameManager.shared.currentGame?.course.name
-                            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                        let match = try await SupabaseService.shared.joinMatch(code: code, courseB: joinerCourse)
-                        GameManager.shared.update { g in
-                            if g.remoteNassauSideMap == nil {
-                                var seeded: [String: String] = [:]
-                                if let existingSide = g.remoteNassauSide {
-                                    for id in g.remoteMatchIds { seeded[id] = existingSide }
-                                    if let single = g.remoteMatchId, !g.remoteMatchIds.contains(single) {
-                                        seeded[single] = existingSide
-                                    }
-                                }
-                                g.remoteNassauSideMap = seeded
-                            }
-                            g.remoteMatchId    = match.id
-                            g.remoteNassauSide = "B"
-                            if !g.remoteMatchIds.contains(match.id) { g.remoteMatchIds.append(match.id) }
-                            var sideMap = g.remoteNassauSideMap ?? [:]
-                            sideMap[match.id] = "B"
-                            g.remoteNassauSideMap = sideMap
-                        }
-                        SupabaseService.shared.subscribeToResults(matchId: match.id) { _ in }
-                        await MainActor.run {
-                            var msg = "Connected to Nassau match \(match.code.uppercased())."
-                            if let s = match.stake {
-                                let by = match.hostName.map { ", set by \($0)" } ?? ""
-                                msg += "\nStake: $\(Int(s)) per bet\(by)."
-                            }
-                            let ok = UIAlertController(title: "Joined Match", message: msg, preferredStyle: .alert)
-                            ok.addAction(UIAlertAction(title: "OK", style: .default) { _ in
-                                NotificationCenter.default.post(name: .remoteMatchDidStart, object: nil)
-                                nav?.popToRootViewController(animated: true)
-                            })
-                            root.present(ok, animated: true)
-                        }
-                    } catch {
-                        await MainActor.run {
-                            let err = UIAlertController(title: "Couldn't Join", message: error.localizedDescription, preferredStyle: .alert)
-                            err.addAction(UIAlertAction(title: "OK", style: .default))
-                            root.present(err, animated: true)
+            Task {
+                do {
+                    let match = try await SupabaseService.shared.fetchMatch(code: code)
+                    await MainActor.run {
+                        if RemoteMatchRouter.isBestBall(match) {
+                            WolfActions.routeJoin(code: code, from: root)
+                        } else {
+                            self.showNassauDeepLinkJoin(code: code, nav: nav, root: root)
                         }
                     }
+                } catch {
+                    await MainActor.run {
+                        let err = UIAlertController(title: "Couldn't Load Match",
+                                                    message: error.localizedDescription,
+                                                    preferredStyle: .alert)
+                        err.addAction(UIAlertAction(title: "OK", style: .default))
+                        root.present(err, animated: true)
+                    }
                 }
-            })
-            root.present(confirm, animated: true)
+            }
         }
+    }
+
+    private func showNassauDeepLinkJoin(code: String,
+                                        nav: UINavigationController?,
+                                        root: UIViewController) {
+        let confirm = UIAlertController(
+            title: "Join Live Nassau?",
+            message: "Join the remote Nassau match with code \(code.uppercased())?",
+            preferredStyle: .alert
+        )
+        confirm.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        confirm.addAction(UIAlertAction(title: "Join", style: .default) { _ in
+            Task {
+                do {
+                    let joinerCourse = GameManager.shared.currentGame?.course.name
+                        .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                    let match = try await SupabaseService.shared.joinMatch(code: code, courseB: joinerCourse)
+                    GameManager.shared.update { g in
+                        if g.remoteNassauSideMap == nil {
+                            var seeded: [String: String] = [:]
+                            if let existingSide = g.remoteNassauSide {
+                                for id in g.remoteMatchIds { seeded[id] = existingSide }
+                                if let single = g.remoteMatchId, !g.remoteMatchIds.contains(single) {
+                                    seeded[single] = existingSide
+                                }
+                            }
+                            g.remoteNassauSideMap = seeded
+                        }
+                        g.remoteMatchId    = match.id
+                        g.remoteNassauSide = "B"
+                        if !g.remoteMatchIds.contains(match.id) { g.remoteMatchIds.append(match.id) }
+                        var sideMap = g.remoteNassauSideMap ?? [:]
+                        sideMap[match.id] = "B"
+                        g.remoteNassauSideMap = sideMap
+                    }
+                    SupabaseService.shared.subscribeToResults(matchId: match.id) { _ in }
+                    await MainActor.run {
+                        var msg = "Connected to Nassau match \(match.code.uppercased())."
+                        if let s = match.stake {
+                            let by = match.hostName.map { ", set by \($0)" } ?? ""
+                            msg += "\nStake: $\(Int(s)) per bet\(by)."
+                        }
+                        let ok = UIAlertController(title: "Joined Match", message: msg, preferredStyle: .alert)
+                        ok.addAction(UIAlertAction(title: "OK", style: .default) { _ in
+                            NotificationCenter.default.post(name: .remoteMatchDidStart, object: nil)
+                            nav?.popToRootViewController(animated: true)
+                        })
+                        root.present(ok, animated: true)
+                    }
+                } catch {
+                    await MainActor.run {
+                        let err = UIAlertController(title: "Couldn't Join",
+                                                    message: error.localizedDescription,
+                                                    preferredStyle: .alert)
+                        err.addAction(UIAlertAction(title: "OK", style: .default))
+                        root.present(err, animated: true)
+                    }
+                }
+            }
+        })
+        root.present(confirm, animated: true)
     }
 
     func sceneWillResignActive(_ scene: UIScene) {

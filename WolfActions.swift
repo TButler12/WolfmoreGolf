@@ -670,7 +670,7 @@ enum WolfActions {
         presenter.present(prompt, animated: true)
     }
 
-    private static func routeJoin(code: String, from presenter: UIViewController) {
+    static func routeJoin(code: String, from presenter: UIViewController) {
         Task {
             do {
                 let match = try await SupabaseService.shared.fetchMatch(code: code)
