@@ -153,7 +153,7 @@ final class BestBallFinalResultViewController: UIViewController {
         if abs(total) < 0.001 {
             inner.addArrangedSubview(makeLabel("No money changes hands", color: .secondaryLabel))
         } else {
-            let perPlayer = abs(total) / 2.0
+            let perPlayer = abs(total)
             let perStr = moneyStr(perPlayer)
             let winPlayers  = total > 0 ? team1Players : team2Players
             let losePlayers = total > 0 ? team2Players : team1Players

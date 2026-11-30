@@ -93,6 +93,65 @@ final class LiveBestBallSaveTests: XCTestCase {
             "All 18 scored → clamp to hole 18")
     }
 
+    // MARK: - Settle-up per-player amount
+
+    // Stake is per player, not per team. With stake $5 and Team 1 winning front only,
+    // each Team 1 player shows +$5 and each Team 2 player shows −$5.
+    // The engine's money() already returns the per-player amount; we must NOT divide by 2.
+    func testSettleUpPerPlayerEqualsStakeNotHalf() {
+        let stake = 5.0
+
+        // Build 9 front-nine pair results where Team 1 wins every hole.
+        let winInput = RemoteBestBallEngine.PairedHoleInput(
+            pairRank: 1,
+            team1CourseA: .init(playingHc: 0, holeHcRank: 1, score: .gross(3)),
+            team1CourseB: .init(playingHc: 0, holeHcRank: 1, score: .gross(3)),
+            team2CourseA: .init(playingHc: 0, holeHcRank: 1, score: .gross(5)),
+            team2CourseB: .init(playingHc: 0, holeHcRank: 1, score: .gross(5))
+        )
+        let frontResults = RemoteBestBallEngine.score(pairs: Array(repeating: winInput, count: 9))
+        let frontStatus  = RemoteBestBallEngine.runningStatus(from: frontResults)
+        let fm = RemoteBestBallEngine.money(status: frontStatus, complete: true, stake: stake)
+
+        // money() returns the per-player delta directly.
+        XCTAssertEqual(fm, 5.0,
+            "Front money must equal the stake ($5), not half of it")
+
+        // Settle-up: perPlayer = abs(total), not abs(total) / 2.
+        let total = fm  // back and overall not played
+        let perPlayer = abs(total)
+        XCTAssertEqual(perPlayer, 5.0,
+            "Each winning player shows +$5 when stake is $5")
+        XCTAssertNotEqual(perPlayer, 2.5,
+            "Must not halve the per-player amount")
+    }
+
+    // All three segments won by Team 1 at $3 stake → $9 total, $9 per player.
+    func testSettleUpAllSegmentsWonByTeam1() {
+        let stake = 3.0
+        let winInput = RemoteBestBallEngine.PairedHoleInput(
+            pairRank: 1,
+            team1CourseA: .init(playingHc: 0, holeHcRank: 1, score: .gross(3)),
+            team1CourseB: .init(playingHc: 0, holeHcRank: 1, score: .gross(3)),
+            team2CourseA: .init(playingHc: 0, holeHcRank: 1, score: .gross(5)),
+            team2CourseB: .init(playingHc: 0, holeHcRank: 1, score: .gross(5))
+        )
+        let allResults   = RemoteBestBallEngine.score(pairs: Array(repeating: winInput, count: 18))
+        let front        = Array(allResults.prefix(9))
+        let back         = Array(allResults.dropFirst(9))
+
+        let fm = RemoteBestBallEngine.money(
+            status: RemoteBestBallEngine.runningStatus(from: front),  complete: true, stake: stake)
+        let bm = RemoteBestBallEngine.money(
+            status: RemoteBestBallEngine.runningStatus(from: back),   complete: true, stake: stake)
+        let om = RemoteBestBallEngine.money(
+            status: RemoteBestBallEngine.runningStatus(from: allResults), complete: true, stake: stake)
+        let total = fm + bm + om
+
+        XCTAssertEqual(total, 9.0, "Front $3 + Back $3 + Overall $3 = $9 per player")
+        XCTAssertEqual(abs(total), 9.0, "Per-player settle-up = $9")
+    }
+
     // MARK: - Helpers
 
     // Replicates LiveBestBallViewController.startingHole() without needing VC access.
