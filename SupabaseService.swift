@@ -305,7 +305,8 @@ final class SupabaseService {
     }
 
     // MARK: - Remote Nassau per-hole scores (remote_nassau_hole_scores table)
-    // Upserts one hole at a time; conflict key is (match_id, side, hole).
+    // Upserts one hole at a time; conflict key is (match_id, side, team, hole).
+    // team is always "" for Nassau rows; the new 4-column constraint handles both Nassau and Best Ball.
     func submitRemoteNassauHole(
         matchId:    String,
         side:       String,   // "A" = host, "B" = opponent
@@ -318,6 +319,7 @@ final class SupabaseService {
         var payload: [String: String] = [
             "match_id":    matchId,
             "side":        side,
+            "team":        "",
             "hole":        String(hole),
             "gross_score": String(grossScore),
             "handicap":    String(handicap)
@@ -326,7 +328,36 @@ final class SupabaseService {
         if let pn = playerName { payload["player_name"] = pn }
         try await client
             .from("remote_nassau_hole_scores")
-            .upsert(payload, onConflict: "match_id,side,hole")
+            .upsert(payload, onConflict: "match_id,side,team,hole")
+            .execute()
+    }
+
+    // MARK: - Remote Best Ball per-hole scores
+    // Upserts two rows (team 1 + team 2) atomically for one hole on one side.
+    // gross_score is nil and pick_up is true when a player lifted their ball.
+    func submitBestBallHoles(
+        matchId:  String,
+        side:     String,   // "A" = host device, "B" = joiner device
+        hole:     Int,      // 1-based
+        team1:    BestBallHoleSubmission,
+        team2:    BestBallHoleSubmission
+    ) async throws {
+        let rows = [team1, team2].map { s in
+            BestBallHoleRow(
+                match_id:    matchId,
+                side:        side,
+                team:        s.team,
+                hole:        hole,
+                gross_score: s.grossScore,
+                pick_up:     s.pickUp,
+                handicap:    s.handicap,
+                player_hc:   s.playerHc,
+                player_name: s.playerName
+            )
+        }
+        try await client
+            .from("remote_nassau_hole_scores")
+            .upsert(rows, onConflict: "match_id,side,team,hole")
             .execute()
     }
 
@@ -339,8 +370,20 @@ final class SupabaseService {
             .execute()
         let rows = response.value
         print("DEBUG fetch returned \(rows.count) rows")
-        for r in rows { print("DEBUG row: side=\(r.side) hole=\(r.hole) score=\(r.grossScore)") }
+        for r in rows { print("DEBUG row: side=\(r.side) hole=\(r.hole) score=\(String(describing: r.grossScore))") }
         return rows
+    }
+
+    func fetchRemoteBestBallHoles(matchId: String) async throws -> [RemoteNassauHoleScore] {
+        let response: PostgrestResponse<[RemoteNassauHoleScore]> = try await client
+            .from("remote_nassau_hole_scores")
+            .select()
+            .eq("match_id", value: matchId)
+            .neq("team", value: "")
+            .order("team")
+            .order("hole")
+            .execute()
+        return response.value
     }
 
     // MARK: - Fetch raw hole scores
@@ -438,11 +481,9 @@ final class SupabaseService {
             table: "remote_nassau_hole_scores",
             filter: "match_id=eq.\(matchId)"
         ) { action in
-            if let record = try? action.decodeRecord(
-                as: RemoteNassauHoleScore.self,
-                decoder: JSONDecoder()
-            ) {
-                DispatchQueue.main.async { onScore(record.toHoleScoreRecord()) }
+            if let record = try? action.decodeRecord(as: RemoteNassauHoleScore.self, decoder: JSONDecoder()),
+               let holeScore = record.toHoleScoreRecord() {
+                DispatchQueue.main.async { onScore(holeScore) }
             }
         }
 
@@ -468,11 +509,9 @@ final class SupabaseService {
             table: "remote_nassau_hole_scores",
             filter: "match_id=eq.\(matchId)"
         ) { action in
-            if let record = try? action.decodeRecord(
-                as: RemoteNassauHoleScore.self,
-                decoder: JSONDecoder()
-            ) {
-                DispatchQueue.main.async { onScore(record.toHoleScoreRecord()) }
+            if let record = try? action.decodeRecord(as: RemoteNassauHoleScore.self, decoder: JSONDecoder()),
+               let holeScore = record.toHoleScoreRecord() {
+                DispatchQueue.main.async { onScore(holeScore) }
             }
         }
 
@@ -487,6 +526,71 @@ final class SupabaseService {
 
     func unsubscribeFromRemoteNassauHoles(matchId: String) {
         for key in ["rni-\(matchId)", "rnu-\(matchId)"] {
+            if let ch = holeScoreChannels.removeValue(forKey: key) {
+                Task { await ch.unsubscribe() }
+            }
+        }
+    }
+
+    // MARK: - Subscribe to remote Best Ball hole scores
+    func subscribeToRemoteBestBallHoles(
+        matchId: String,
+        onScore: @escaping (RemoteNassauHoleScore) -> Void
+    ) {
+        let channel = client.channel("rbbi-\(matchId)-\(UUID().uuidString)")
+        holeScoreChannels["rbbi-\(matchId)"] = channel
+
+        channel.onPostgresChange(
+            InsertAction.self,
+            schema: "public",
+            table: "remote_nassau_hole_scores",
+            filter: "match_id=eq.\(matchId)"
+        ) { action in
+            if let record = try? action.decodeRecord(as: RemoteNassauHoleScore.self, decoder: JSONDecoder()),
+               !record.team.isEmpty {
+                DispatchQueue.main.async { onScore(record) }
+            }
+        }
+
+        Task {
+            do {
+                try await channel.subscribeWithError()
+            } catch {
+                print("ERROR remote best ball INSERT subscribe failed: \(error)")
+            }
+        }
+    }
+
+    func subscribeToRemoteBestBallHoleUpdates(
+        matchId: String,
+        onScore: @escaping (RemoteNassauHoleScore) -> Void
+    ) {
+        let channel = client.channel("rbbu-\(matchId)-\(UUID().uuidString)")
+        holeScoreChannels["rbbu-\(matchId)"] = channel
+
+        channel.onPostgresChange(
+            UpdateAction.self,
+            schema: "public",
+            table: "remote_nassau_hole_scores",
+            filter: "match_id=eq.\(matchId)"
+        ) { action in
+            if let record = try? action.decodeRecord(as: RemoteNassauHoleScore.self, decoder: JSONDecoder()),
+               !record.team.isEmpty {
+                DispatchQueue.main.async { onScore(record) }
+            }
+        }
+
+        Task {
+            do {
+                try await channel.subscribeWithError()
+            } catch {
+                print("ERROR remote best ball UPDATE subscribe failed: \(error)")
+            }
+        }
+    }
+
+    func unsubscribeFromRemoteBestBallHoles(matchId: String) {
+        for key in ["rbbi-\(matchId)", "rbbu-\(matchId)"] {
             if let ch = holeScoreChannels.removeValue(forKey: key) {
                 Task { await ch.unsubscribe() }
             }
@@ -1928,4 +2032,18 @@ final class SupabaseService {
             .execute()
             .value
     }
+}
+
+// Encodable payload for a single best-ball row upsert.
+// snake_case property names map directly to Postgres column names.
+private struct BestBallHoleRow: Encodable {
+    let match_id:    String
+    let side:        String
+    let team:        String
+    let hole:        Int
+    let gross_score: Int?
+    let pick_up:     Bool
+    let handicap:    Int
+    let player_hc:   Int?
+    let player_name: String?
 }

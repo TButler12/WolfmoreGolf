@@ -468,38 +468,66 @@ struct PlayerOffsetRow: Codable {
     }
 }
 
-// Per-hole scores for Remote Nassau batch comparison.
-// Table: remote_nassau_hole_scores — upsert key: (match_id, side, hole)
+// Per-hole scores for Remote Nassau and Remote Best Ball.
+// Table: remote_nassau_hole_scores — upsert key: (match_id, side, team, hole)
+// Nassau rows: team = ""; Best Ball rows: team = "1" or "2"
 struct RemoteNassauHoleScore: Codable {
     let matchId:    String
     let side:       String   // "A" = host/creator, "B" = joiner/opponent
+    let team:       String   // "" = Nassau; "1" or "2" = Best Ball team
     let hole:       Int      // 1-based hole number
-    let grossScore: Int
+    let grossScore: Int?     // nil when player picked up
+    let pickUp:     Bool     // true when player lifted ball intentionally
     let handicap:   Int      // hole HC difficulty rank (1 = hardest)
-    let playerHc:   Int?     // player course handicap
+    let playerHc:   Int?
     let playerName: String?
 
+    init(from decoder: Decoder) throws {
+        let c       = try decoder.container(keyedBy: CodingKeys.self)
+        matchId     = try c.decode(String.self,  forKey: .matchId)
+        side        = try c.decode(String.self,  forKey: .side)
+        team        = (try? c.decodeIfPresent(String.self,  forKey: .team)) ?? ""
+        hole        = try c.decode(Int.self,     forKey: .hole)
+        grossScore  = try c.decodeIfPresent(Int.self,     forKey: .grossScore)
+        pickUp      = (try? c.decodeIfPresent(Bool.self,  forKey: .pickUp))  ?? false
+        handicap    = try c.decode(Int.self,     forKey: .handicap)
+        playerHc    = try c.decodeIfPresent(Int.self,     forKey: .playerHc)
+        playerName  = try c.decodeIfPresent(String.self,  forKey: .playerName)
+    }
+
     enum CodingKeys: String, CodingKey {
-        case side, hole, handicap
+        case side, hole, handicap, team
         case matchId    = "match_id"
         case grossScore = "gross_score"
+        case pickUp     = "pick_up"
         case playerHc   = "player_hc"
         case playerName = "player_name"
     }
 
-    /// Convert to the common HoleScoreRecord used by LiveNassauViewController's display pipeline.
-    /// side "A" → playerSlot 0, side "B" → playerSlot 1; hole is converted to 0-based.
-    func toHoleScoreRecord() -> HoleScoreRecord {
-        HoleScoreRecord(
+    /// Only valid for Nassau rows (team == "" and grossScore != nil).
+    /// Returns nil for best-ball rows; callers must guard before using.
+    func toHoleScoreRecord() -> HoleScoreRecord? {
+        guard team == "", let score = grossScore else { return nil }
+        return HoleScoreRecord(
             matchId:    matchId,
             playerSlot: side == "A" ? 0 : 1,
             hole:       hole - 1,
-            grossScore: grossScore,
+            grossScore: score,
             playerName: playerName,
             holeHc:     handicap,
             playerHc:   playerHc
         )
     }
+}
+
+/// One player's score for a best-ball hole upsert.
+struct BestBallHoleSubmission {
+    let team:       String   // "1" or "2"
+    let grossScore: Int?     // nil when pickUp is true
+    let pickUp:     Bool
+    let handicap:   Int      // hole HC rank on this player's course
+    let playerHc:   Int?
+    let playerName: String?
 }
 
 // MARK: - Club Events (tournament_events / tournament_players)

@@ -158,7 +158,7 @@ final class LiveNassauViewController: UIViewController {
                 if nassau.isEmpty {
                     prior = try await SupabaseService.shared.fetchHoleScores(matchId: matchId)
                 } else {
-                    prior = nassau.map { $0.toHoleScoreRecord() }
+                    prior = nassau.compactMap { $0.toHoleScoreRecord() }
                 }
                 await MainActor.run {
                     self.receivedScores = prior
@@ -824,7 +824,7 @@ extension LiveNassauViewController {
             // older matches that only have data in the legacy table.
             let scores: [HoleScoreRecord] = nassau.isEmpty
                 ? legacy
-                : nassau.map { $0.toHoleScoreRecord() }
+                : nassau.compactMap { $0.toHoleScoreRecord() }
             await MainActor.run {
                 self.match = m
                 self.receivedScores = scores
