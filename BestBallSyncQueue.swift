@@ -1,25 +1,37 @@
 import Foundation
+import Network
+import UIKit
+
+extension NSNotification.Name {
+    static let bestBallSyncQueueDidChange = NSNotification.Name("bestBallSyncQueueDidChange")
+}
 
 struct PendingBestBallOp: Codable {
     enum OpKind: String, Codable { case upsert, delete }
-    var kind:       OpKind
-    var matchId:    String
-    var side:       String
-    var team:       String
-    var hole:       Int      // 1-based
-    var grossScore: Int?
-    var pickUp:     Bool
-    var handicap:   Int
-    var playerHc:   Int?
-    var playerName: String?
-    var attempts:   Int = 0
+    var kind:         OpKind
+    var matchId:      String
+    var side:         String
+    var team:         String
+    var hole:         Int      // 1-based
+    var grossScore:   Int?
+    var pickUp:       Bool
+    var handicap:     Int
+    var playerHc:     Int?
+    var playerName:   String?
+    var attempts:     Int = 0
+    var lastFailedAt: Date? = nil
 }
 
 final class BestBallSyncQueue {
-    static let shared = BestBallSyncQueue()
+    static let shared: BestBallSyncQueue = {
+        let q = BestBallSyncQueue()
+        q.startMonitoring()
+        return q
+    }()
 
     private let key: String
     private(set) var pending: [PendingBestBallOp] = []
+    private var networkMonitor: NWPathMonitor?
 
     init(key: String = "bestBallSyncQueue_v1") {
         self.key = key
@@ -27,7 +39,6 @@ final class BestBallSyncQueue {
     }
 
     func enqueue(_ op: PendingBestBallOp) {
-        // Deduplicate: replace any existing pending op for the same (matchId,side,team,hole)
         pending.removeAll {
             $0.matchId == op.matchId && $0.side == op.side &&
             $0.team == op.team && $0.hole == op.hole
@@ -40,6 +51,14 @@ final class BestBallSyncQueue {
         guard !pending.isEmpty else { return }
         var remaining: [PendingBestBallOp] = []
         for var op in pending {
+            // Exponential backoff: 30s, 60s, 120s … capped at 1 hr.
+            if let lastFailed = op.lastFailedAt {
+                let backoff = min(30.0 * pow(2.0, Double(max(0, op.attempts - 1))), 3600.0)
+                if -lastFailed.timeIntervalSinceNow < backoff {
+                    remaining.append(op)
+                    continue
+                }
+            }
             do {
                 switch op.kind {
                 case .upsert:
@@ -58,12 +77,35 @@ final class BestBallSyncQueue {
                 }
             } catch {
                 op.attempts += 1
-                if op.attempts < 10 { remaining.append(op) }
+                op.lastFailedAt = Date()
+                remaining.append(op)   // never dropped — retried until it succeeds
             }
         }
         pending = remaining
         save()
     }
+
+    // MARK: - App / network triggers
+
+    private func startMonitoring() {
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(appDidBecomeActive),
+            name: UIApplication.didBecomeActiveNotification, object: nil)
+
+        let monitor = NWPathMonitor()
+        networkMonitor = monitor
+        monitor.pathUpdateHandler = { [weak self] path in
+            guard path.status == .satisfied else { return }
+            Task { await self?.flush() }
+        }
+        monitor.start(queue: DispatchQueue(label: "com.wolfmore.bestball.netmon", qos: .utility))
+    }
+
+    @objc private func appDidBecomeActive() {
+        Task { await flush() }
+    }
+
+    // MARK: - Persistence
 
     private func load() {
         guard let data = UserDefaults.standard.data(forKey: key),
@@ -74,6 +116,7 @@ final class BestBallSyncQueue {
     private func save() {
         guard let data = try? JSONEncoder().encode(pending) else { return }
         UserDefaults.standard.set(data, forKey: key)
+        NotificationCenter.default.post(name: .bestBallSyncQueueDidChange, object: nil)
     }
 
     #if DEBUG

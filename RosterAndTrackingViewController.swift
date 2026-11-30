@@ -407,15 +407,17 @@ final class RosterAndTrackingViewController: UIViewController,
             if g.playerNames.count < WOLF_MAX_PLAYERS { g.playerNames += Array(repeating: "", count: WOLF_MAX_PLAYERS - g.playerNames.count) }
             if g.hcPlayers.count < WOLF_MAX_PLAYERS { g.hcPlayers += Array(repeating: 0, count: WOLF_MAX_PLAYERS - g.hcPlayers.count) }
             if g.playerActivated.count < WOLF_MAX_PLAYERS { g.playerActivated += Array(repeating: false, count: WOLF_MAX_PLAYERS - g.playerActivated.count) }
+            while g.playerUUIDs.count < WOLF_MAX_PLAYERS { g.playerUUIDs.append(UUID()) }
 
             for seat in 0..<WOLF_MAX_PLAYERS {
                 if seat < activeRows.count {
-                    g.playerNames[seat] = activeRows[seat].friend.name
-                    g.hcPlayers[seat] = activeRows[seat].hc
+                    g.playerNames[seat]     = activeRows[seat].friend.name
+                    g.hcPlayers[seat]       = activeRows[seat].hc
                     g.playerActivated[seat] = true
+                    g.playerUUIDs[seat]     = activeRows[seat].friend.id   // UUID travels with the friend
                 } else {
-                    g.playerNames[seat] = ""
-                    g.hcPlayers[seat] = 0
+                    g.playerNames[seat]     = ""
+                    g.hcPlayers[seat]       = 0
                     g.playerActivated[seat] = false
                 }
             }

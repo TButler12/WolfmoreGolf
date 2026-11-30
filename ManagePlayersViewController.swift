@@ -1090,11 +1090,13 @@ final class ManagePlayersViewController: UIViewController,
             g.playerNames = Array(repeating: "", count: WOLF_MAX_PLAYERS)
             g.hcPlayers = Array(repeating: 0, count: WOLF_MAX_PLAYERS)
             g.playerActivated = Array(repeating: false, count: WOLF_MAX_PLAYERS)
+            while g.playerUUIDs.count < WOLF_MAX_PLAYERS { g.playerUUIDs.append(UUID()) }
 
             for (seat, friend) in active.enumerated() {
                 g.playerNames[seat]     = friend.name
                 g.hcPlayers[seat]       = friend.defaultHC
                 g.playerActivated[seat] = true
+                g.playerUUIDs[seat]     = friend.id   // UUID travels with the friend, not the slot
             }
 
             // build Nassau automatically from the active players

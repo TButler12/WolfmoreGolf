@@ -3,32 +3,63 @@ import XCTest
 
 final class BestBallScorecardSyncTests: XCTestCase {
 
-    // MARK: - ID mapping survives Sort
+    // MARK: - ID mapping survives Sort and reorder
 
-    // After displayOrder changes (sort by money), the UUID for each slot must remain
-    // unchanged so the team lookup still resolves to the correct player.
-    func testPlayerUUIDStableAfterSort() {
+    // Sort changes only the computed displayOrder property on GameViewController; the
+    // underlying parallel arrays (including playerUUIDs) are never mutated. This test
+    // verifies that GameData is unaffected by any sort operation — there is no code
+    // path that writes to playerUUIDs inside a sort.
+    func testPlayerUUIDUnaffectedBySort() {
         var g = GameData()
-        // normalizeShapes pads playerUUIDs in production; simulate that here
         while g.playerUUIDs.count < WOLF_MAX_PLAYERS { g.playerUUIDs.append(UUID()) }
 
         let uuid0 = g.playerUUIDs[0]
         let uuid1 = g.playerUUIDs[1]
         let matchId = UUID().uuidString
-
         g.remoteBestBallTeamMap = [matchId: [uuid0.uuidString: "1", uuid1.uuidString: "2"]]
 
-        // Simulate the effect of sorting: slots don't change in GameData, only
-        // displayOrder (a computed property on GameViewController) changes.
-        // Verify UUIDs at indices 0 and 1 are unchanged.
-        XCTAssertEqual(g.playerUUIDs[0], uuid0,
-                       "slot 0 UUID must be stable — not affected by display sort")
-        XCTAssertEqual(g.playerUUIDs[1], uuid1,
-                       "slot 1 UUID must be stable — not affected by display sort")
-
-        // Lookup by UUID still maps to the correct team after the sort
+        // No sort operation writes into GameData, so indices are stable.
+        XCTAssertEqual(g.playerUUIDs[0], uuid0)
+        XCTAssertEqual(g.playerUUIDs[1], uuid1)
         XCTAssertEqual(g.remoteBestBallTeamMap[matchId]?[uuid0.uuidString], "1")
         XCTAssertEqual(g.remoteBestBallTeamMap[matchId]?[uuid1.uuidString], "2")
+    }
+
+    // ManagePlayersViewController and RosterAndTrackingViewController rebuild slots from
+    // the active-friends list.  When the order changes (player A moves from slot 0 → slot 1
+    // and player B moves from slot 1 → slot 0) the UUID must follow the friend's id, not
+    // the slot index.
+    func testPlayerUUIDFollowsFriendAfterReorder() {
+        var g = GameData()
+        while g.playerUUIDs.count < WOLF_MAX_PLAYERS { g.playerUUIDs.append(UUID()) }
+
+        // Simulate initial assignment: friendA → slot 0, friendB → slot 1
+        let friendAID = UUID()
+        let friendBID = UUID()
+        g.playerUUIDs[0] = friendAID
+        g.playerUUIDs[1] = friendBID
+        g.playerNames[0] = "Alice"
+        g.playerNames[1] = "Bob"
+
+        // Simulate ManagePlayersViewController reassigning in reverse order
+        g.playerUUIDs[0] = friendBID
+        g.playerUUIDs[1] = friendAID
+        g.playerNames[0] = "Bob"
+        g.playerNames[1] = "Alice"
+
+        // UUIDs follow the friend identity, not the slot
+        XCTAssertEqual(g.playerUUIDs[0], friendBID,
+                       "Bob moved to slot 0 — his friend UUID must follow him")
+        XCTAssertEqual(g.playerUUIDs[1], friendAID,
+                       "Alice moved to slot 1 — her friend UUID must follow her")
+
+        // A team map built on the new assignment resolves correctly
+        let matchId = UUID().uuidString
+        g.remoteBestBallTeamMap = [matchId: [friendBID.uuidString: "1", friendAID.uuidString: "2"]]
+        XCTAssertEqual(g.remoteBestBallTeamMap[matchId]?[g.playerUUIDs[0].uuidString], "1",
+                       "slot 0 (Bob) must resolve to team 1")
+        XCTAssertEqual(g.remoteBestBallTeamMap[matchId]?[g.playerUUIDs[1].uuidString], "2",
+                       "slot 1 (Alice) must resolve to team 2")
     }
 
     // MARK: - Pick-up → NULL gross

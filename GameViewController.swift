@@ -257,6 +257,8 @@ final class GameViewController: UIViewController, MFMessageComposeViewController
     private var liveNassauInstalled = false
     private var liveNassauBottomConstraint: NSLayoutConstraint?
 
+    private weak var syncBannerLabel: UILabel?
+
     private var liveTabBar: UIView?
     private var liveTabBarInstalled = false
     private var activeTabIndex = 0
@@ -492,6 +494,7 @@ final class GameViewController: UIViewController, MFMessageComposeViewController
         updateLiveTabBarVisibility()
         Task { await BestBallSyncQueue.shared.flush() }
         submitBestBallBackfill()
+        refreshSyncBanner()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -536,6 +539,7 @@ final class GameViewController: UIViewController, MFMessageComposeViewController
         // Only float to front when the button lives directly on view (legacy path); when embedded
         // in Row 7 its superview is the stack view and bringSubviewToFront would detach it.
         if let btn = liveNassauButton, btn.superview === view { view.bringSubviewToFront(btn) }
+        installSyncBanner()
     }
 
     // MARK: - Dark green game header
@@ -3804,6 +3808,41 @@ final class GameViewController: UIViewController, MFMessageComposeViewController
         return "All square"
     }
     // MARK: - Best Ball Backfill
+
+    private func installSyncBanner() {
+        guard syncBannerLabel == nil else { return }
+        let label = UILabel()
+        label.font = .systemFont(ofSize: 12, weight: .medium)
+        label.textColor = .white
+        label.textAlignment = .center
+        label.backgroundColor = UIColor.systemOrange.withAlphaComponent(0.9)
+        label.layer.cornerRadius = 10
+        label.clipsToBounds = true
+        label.translatesAutoresizingMaskIntoConstraints = false
+        label.isHidden = true
+        view.addSubview(label)
+        NSLayoutConstraint.activate([
+            label.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            label.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -8),
+            label.heightAnchor.constraint(equalToConstant: 20),
+        ])
+        syncBannerLabel = label
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(refreshSyncBanner),
+            name: .bestBallSyncQueueDidChange, object: nil)
+    }
+
+    @objc private func refreshSyncBanner() {
+        let count = BestBallSyncQueue.shared.pending.count
+        let hasBestBall = !(GameManager.shared.currentGame?.remoteBestBallTeamMap.isEmpty ?? true)
+        if count > 0 && hasBestBall {
+            let word = count == 1 ? "score" : "scores"
+            syncBannerLabel?.text = "  \(count) \(word) not synced  "
+            syncBannerLabel?.isHidden = false
+        } else {
+            syncBannerLabel?.isHidden = true
+        }
+    }
 
     private func submitBestBallBackfill() {
         guard let g = GameManager.shared.currentGame,

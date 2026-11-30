@@ -78,6 +78,7 @@ final class LiveBestBallViewController: UIViewController {
     private weak var totalLabel:         UILabel?
     private weak var resultButton:       UIButton?
     private weak var footerContainer:    UIView?
+    private weak var syncBannerLabel:    UILabel?
 
     // MARK: - Lifecycle
 
@@ -96,11 +97,17 @@ final class LiveBestBallViewController: UIViewController {
         NotificationCenter.default.addObserver(
             self, selector: #selector(appWillResignActive),
             name: UIApplication.willResignActiveNotification, object: nil)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(refreshSyncBanner),
+            name: .bestBallSyncQueueDidChange, object: nil)
+        installSyncBanner()
     }
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         navigationController?.setNavigationBarHidden(true, animated: animated)
+        Task { await BestBallSyncQueue.shared.flush() }
+        refreshSyncBanner()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -617,6 +624,39 @@ final class LiveBestBallViewController: UIViewController {
         guard let lbl = savedLabel else { return }
         lbl.alpha = 1
         UIView.animate(withDuration: 0.5, delay: 1.0) { lbl.alpha = 0 }
+    }
+
+    // MARK: - Sync banner
+
+    private func installSyncBanner() {
+        guard syncBannerLabel == nil else { return }
+        let label = UILabel()
+        label.font = .systemFont(ofSize: 12, weight: .medium)
+        label.textColor = .white
+        label.textAlignment = .center
+        label.backgroundColor = UIColor.systemOrange.withAlphaComponent(0.9)
+        label.layer.cornerRadius = 10
+        label.clipsToBounds = true
+        label.translatesAutoresizingMaskIntoConstraints = false
+        label.isHidden = true
+        view.addSubview(label)
+        NSLayoutConstraint.activate([
+            label.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            label.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -8),
+            label.heightAnchor.constraint(equalToConstant: 20),
+        ])
+        syncBannerLabel = label
+    }
+
+    @objc private func refreshSyncBanner() {
+        let count = BestBallSyncQueue.shared.pending.count
+        if count > 0 {
+            let word = count == 1 ? "score" : "scores"
+            syncBannerLabel?.text = "  \(count) \(word) not synced  "
+            syncBannerLabel?.isHidden = false
+        } else {
+            syncBannerLabel?.isHidden = true
+        }
     }
 
     // MARK: - Footer
