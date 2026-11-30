@@ -91,6 +91,9 @@ final class LiveBestBallViewController: UIViewController {
         NotificationCenter.default.addObserver(
             self, selector: #selector(appDidBecomeActive),
             name: UIApplication.didBecomeActiveNotification, object: nil)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(appWillResignActive),
+            name: UIApplication.willResignActiveNotification, object: nil)
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -107,6 +110,10 @@ final class LiveBestBallViewController: UIViewController {
 
     @objc private func appDidBecomeActive() {
         Task { await refreshScores() }
+    }
+
+    @objc private func appWillResignActive() {
+        flushSaveTimers()
     }
 
     // MARK: - Init helpers
@@ -459,7 +466,7 @@ final class LiveBestBallViewController: UIViewController {
 
     private func startingHole() -> Int {
         for h in 1...18 {
-            if allEntries[key(mySide, "1", h)] == nil { return h }
+            if allEntries[key(mySide, "1", h)] == nil || allEntries[key(mySide, "2", h)] == nil { return h }
         }
         return 18
     }
