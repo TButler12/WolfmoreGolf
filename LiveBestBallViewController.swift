@@ -1,0 +1,774 @@
+import UIKit
+
+final class LiveBestBallViewController: UIViewController {
+
+    var match: MatchRecord!
+
+    // MARK: - Local game state
+
+    private var mySide: String = "A"
+    private var remoteSide: String { mySide == "A" ? "B" : "A" }
+    private var localPars: [Int] = Array(repeating: 4, count: 18)
+    private var localHCs:  [Int] = Array(1...18)
+    private var localCourseName:  String = ""
+    private var remoteCourseName: String = ""
+
+    // MARK: - Players
+
+    private var sideATeam1: BestBallPlayer?
+    private var sideATeam2: BestBallPlayer?
+    private var sideBTeam1: BestBallPlayer?
+    private var sideBTeam2: BestBallPlayer?
+
+    private var localTeam1:  BestBallPlayer? { mySide == "A" ? sideATeam1 : sideBTeam1 }
+    private var localTeam2:  BestBallPlayer? { mySide == "A" ? sideATeam2 : sideBTeam2 }
+    private var remoteTeam1: BestBallPlayer? { mySide == "A" ? sideBTeam1 : sideATeam1 }
+    private var remoteTeam2: BestBallPlayer? { mySide == "A" ? sideBTeam2 : sideATeam2 }
+
+    private var team1Name: String {
+        [sideATeam1?.name, sideBTeam1?.name].compactMap { $0 }.joined(separator: " / ")
+            .nilIfEmpty ?? "Team 1"
+    }
+    private var team2Name: String {
+        [sideATeam2?.name, sideBTeam2?.name].compactMap { $0 }.joined(separator: " / ")
+            .nilIfEmpty ?? "Team 2"
+    }
+
+    // MARK: - Pairing maps (built from match.pairing)
+
+    private var pairing: [[Int]] = []
+    // local hole (1-based) → index in pairing array (0-based)
+    private var localHoleToPairingIndex: [Int: Int] = [:]
+    // pairing index → remote hole (1-based)
+    private var pairingIndexToRemoteHole: [Int: Int] = [:]
+
+    // MARK: - Scores
+
+    struct HoleEntry {
+        var gross:    Int  = 0
+        var pickedUp: Bool = false
+        var hcRank:   Int  = 0   // HC rank for this hole; 0 if unknown
+        var holeScore: HoleScore {
+            if pickedUp    { return .pickedUp }
+            if gross > 0   { return .gross(gross) }
+            return .notEntered
+        }
+    }
+
+    // keyed "side:team:hole", e.g. "A:1:7"
+    private var allEntries: [String: HoleEntry] = [:]
+    private var saveTimers: [String: Timer]      = [:]
+
+    // MARK: - Navigation
+
+    private var currentLocalHole: Int = 1
+
+    // MARK: - UI
+
+    private static let darkGreen = UIColor(red: 0.118, green: 0.227, blue: 0.165, alpha: 1.0)
+    private weak var holeInfoLabel:  UILabel?
+    private weak var courseSubLine:  UILabel?
+    private weak var savedLabel:     UILabel?
+    private var holeDotViews: [UIView] = []
+    private let tableView = UITableView(frame: .zero, style: .insetGrouped)
+    // Footer labels (kept for refresh)
+    private weak var frontStatusLabel:   UILabel?
+    private weak var backStatusLabel:    UILabel?
+    private weak var overallStatusLabel: UILabel?
+    private weak var totalLabel:         UILabel?
+
+    // MARK: - Lifecycle
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .systemGroupedBackground
+        loadLocalGameState()
+        buildPairingMaps()
+        buildHeader()
+        buildTableView()
+        loadPriorScores()
+        subscribeToScores()
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(appDidBecomeActive),
+            name: UIApplication.didBecomeActiveNotification, object: nil)
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        navigationController?.setNavigationBarHidden(true, animated: animated)
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        navigationController?.setNavigationBarHidden(false, animated: animated)
+        flushSaveTimers()
+        SupabaseService.shared.unsubscribeFromRemoteBestBallHoles(matchId: match.id)
+    }
+
+    @objc private func appDidBecomeActive() {
+        Task { await refreshScores() }
+    }
+
+    // MARK: - Init helpers
+
+    private func loadLocalGameState() {
+        guard let g = GameManager.shared.currentGame else { return }
+        mySide = g.remoteNassauSideMap?[match.id] ?? g.remoteNassauSide ?? "A"
+        let pars = g.courseParToPass
+        let hcs  = g.courseHCToPass
+        localPars = pars.isEmpty ? Array(repeating: 4, count: 18) : pars
+        localHCs  = hcs.isEmpty  ? Array(1...18) : hcs
+        localCourseName  = g.course.name
+        remoteCourseName = mySide == "A" ? (match.courseB ?? "Remote") : (match.courseA ?? "Remote")
+
+        let players = match.players ?? []
+        sideATeam1 = players.first { $0.side == "A" && $0.team == "1" }
+        sideATeam2 = players.first { $0.side == "A" && $0.team == "2" }
+        sideBTeam1 = players.first { $0.side == "B" && $0.team == "1" }
+        sideBTeam2 = players.first { $0.side == "B" && $0.team == "2" }
+    }
+
+    private func buildPairingMaps() {
+        guard let raw = match.pairing, !raw.isEmpty else { return }
+        pairing = raw
+        for (idx, pair) in raw.enumerated() {
+            guard pair.count >= 2 else { continue }
+            let hA = pair[0] + 1  // 1-based course A hole
+            let hB = pair[1] + 1  // 1-based course B hole
+            if mySide == "A" {
+                localHoleToPairingIndex[hA] = idx
+                pairingIndexToRemoteHole[idx] = hB
+            } else {
+                localHoleToPairingIndex[hB] = idx
+                pairingIndexToRemoteHole[idx] = hA
+            }
+        }
+    }
+
+    // MARK: - Build Header
+
+    private func buildHeader() {
+        let header = UIView()
+        header.backgroundColor = Self.darkGreen
+        header.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(header)
+        NSLayoutConstraint.activate([
+            header.topAnchor.constraint(equalTo: view.topAnchor),
+            header.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            header.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+        ])
+
+        let backBtn = UIButton(type: .system)
+        backBtn.translatesAutoresizingMaskIntoConstraints = false
+        backBtn.backgroundColor = UIColor.white.withAlphaComponent(0.15)
+        backBtn.layer.cornerRadius = 18
+        backBtn.clipsToBounds = true
+        backBtn.tintColor = .white
+        let chevronCfg = UIImage.SymbolConfiguration(pointSize: 14, weight: .semibold)
+        backBtn.setImage(UIImage(systemName: "chevron.left", withConfiguration: chevronCfg), for: .normal)
+        backBtn.addTarget(self, action: #selector(backTapped), for: .touchUpInside)
+        header.addSubview(backBtn)
+        NSLayoutConstraint.activate([
+            backBtn.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 8),
+            backBtn.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 16),
+            backBtn.widthAnchor.constraint(equalToConstant: 36),
+            backBtn.heightAnchor.constraint(equalToConstant: 36),
+        ])
+
+        let saved = UILabel()
+        saved.translatesAutoresizingMaskIntoConstraints = false
+        saved.text = "✓ Saved"
+        saved.font = .systemFont(ofSize: 12, weight: .semibold)
+        saved.textColor = UIColor(red: 0.4, green: 1.0, blue: 0.6, alpha: 1.0)
+        saved.alpha = 0
+        header.addSubview(saved)
+        savedLabel = saved
+        NSLayoutConstraint.activate([
+            saved.centerYAnchor.constraint(equalTo: backBtn.centerYAnchor),
+            saved.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -16),
+        ])
+
+        let infoLabel = UILabel()
+        infoLabel.translatesAutoresizingMaskIntoConstraints = false
+        infoLabel.textAlignment = .center
+        infoLabel.font = .systemFont(ofSize: 17, weight: .bold)
+        infoLabel.textColor = .white
+        infoLabel.adjustsFontSizeToFitWidth = true
+        infoLabel.minimumScaleFactor = 0.6
+        header.addSubview(infoLabel)
+        holeInfoLabel = infoLabel
+        NSLayoutConstraint.activate([
+            infoLabel.centerXAnchor.constraint(equalTo: header.centerXAnchor),
+            infoLabel.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 14),
+            infoLabel.leadingAnchor.constraint(greaterThanOrEqualTo: backBtn.trailingAnchor, constant: 8),
+            infoLabel.trailingAnchor.constraint(lessThanOrEqualTo: saved.leadingAnchor, constant: -8),
+        ])
+
+        let subLine = UILabel()
+        subLine.translatesAutoresizingMaskIntoConstraints = false
+        subLine.textAlignment = .center
+        subLine.font = .systemFont(ofSize: 12, weight: .regular)
+        subLine.textColor = UIColor.white.withAlphaComponent(0.60)
+        subLine.adjustsFontSizeToFitWidth = true
+        subLine.minimumScaleFactor = 0.7
+        header.addSubview(subLine)
+        courseSubLine = subLine
+        NSLayoutConstraint.activate([
+            subLine.centerXAnchor.constraint(equalTo: header.centerXAnchor),
+            subLine.topAnchor.constraint(equalTo: infoLabel.bottomAnchor, constant: 3),
+            subLine.leadingAnchor.constraint(greaterThanOrEqualTo: header.leadingAnchor, constant: 60),
+            subLine.trailingAnchor.constraint(lessThanOrEqualTo: header.trailingAnchor, constant: -60),
+        ])
+
+        let prevBtn = makePillButton(title: "< Prev", action: #selector(prevHole))
+        let nextBtn = makePillButton(title: "Next >", action: #selector(nextHole))
+
+        let dotsContainer = UIView()
+        dotsContainer.translatesAutoresizingMaskIntoConstraints = false
+        dotsContainer.backgroundColor = .clear
+        header.addSubview(prevBtn)
+        header.addSubview(nextBtn)
+        header.addSubview(dotsContainer)
+        NSLayoutConstraint.activate([
+            prevBtn.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 16),
+            prevBtn.topAnchor.constraint(equalTo: subLine.bottomAnchor, constant: 10),
+            prevBtn.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
+
+            nextBtn.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -16),
+            nextBtn.centerYAnchor.constraint(equalTo: prevBtn.centerYAnchor),
+            nextBtn.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
+
+            dotsContainer.leadingAnchor.constraint(equalTo: prevBtn.trailingAnchor, constant: 6),
+            dotsContainer.trailingAnchor.constraint(equalTo: nextBtn.leadingAnchor, constant: -6),
+            dotsContainer.centerYAnchor.constraint(equalTo: prevBtn.centerYAnchor),
+            dotsContainer.heightAnchor.constraint(equalToConstant: 10),
+
+            header.bottomAnchor.constraint(equalTo: prevBtn.bottomAnchor, constant: 12),
+        ])
+        buildHoleDots(in: dotsContainer)
+        refreshHeader()
+
+        tableView.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(tableView)
+        NSLayoutConstraint.activate([
+            tableView.topAnchor.constraint(equalTo: header.bottomAnchor),
+            tableView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            tableView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            tableView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+        ])
+    }
+
+    private func makePillButton(title: String, action: Selector) -> UIButton {
+        let btn = UIButton(type: .system)
+        btn.translatesAutoresizingMaskIntoConstraints = false
+        btn.setTitle(title, for: .normal)
+        btn.setTitleColor(.white, for: .normal)
+        btn.titleLabel?.font = .systemFont(ofSize: 13, weight: .medium)
+        btn.backgroundColor = UIColor.white.withAlphaComponent(0.15)
+        btn.layer.cornerRadius = 16
+        btn.clipsToBounds = true
+        btn.contentEdgeInsets = UIEdgeInsets(top: 0, left: 12, bottom: 0, right: 12)
+        btn.addTarget(self, action: action, for: .touchUpInside)
+        return btn
+    }
+
+    private func buildHoleDots(in container: UIView) {
+        holeDotViews.forEach { $0.removeFromSuperview() }
+        holeDotViews.removeAll()
+        var prev: UIView?
+        for i in 0..<18 {
+            let dot = UIView()
+            dot.translatesAutoresizingMaskIntoConstraints = false
+            dot.layer.cornerRadius = 3
+            dot.backgroundColor = UIColor.white.withAlphaComponent(0.30)
+            container.addSubview(dot)
+            holeDotViews.append(dot)
+            NSLayoutConstraint.activate([
+                dot.widthAnchor.constraint(equalToConstant: 6),
+                dot.heightAnchor.constraint(equalToConstant: 6),
+                dot.centerYAnchor.constraint(equalTo: container.centerYAnchor),
+            ])
+            if let p = prev {
+                dot.leadingAnchor.constraint(equalTo: p.trailingAnchor, constant: 3).isActive = true
+            } else {
+                dot.leadingAnchor.constraint(greaterThanOrEqualTo: container.leadingAnchor).isActive = true
+            }
+            if i == 17 {
+                dot.trailingAnchor.constraint(lessThanOrEqualTo: container.trailingAnchor).isActive = true
+            }
+            prev = dot
+        }
+    }
+
+    private func refreshHeader() {
+        let H = currentLocalHole
+        let par = localPars[safe: H - 1] ?? 4
+        let hc  = localHCs[safe: H - 1] ?? H
+        holeInfoLabel?.text = "Hole \(H)  ·  Par \(par)  ·  HC \(hc)"
+        for (i, dot) in holeDotViews.enumerated() {
+            dot.backgroundColor = i == H - 1
+                ? .white
+                : UIColor.white.withAlphaComponent(0.30)
+        }
+        // Subline: "Local Course ⇄ Remote Course #N"
+        let pairingIdx = localHoleToPairingIndex[H]
+        let remoteHole = pairingIdx.flatMap { pairingIndexToRemoteHole[$0] }
+        if let rh = remoteHole {
+            courseSubLine?.text = "\(localCourseName) ⇄ \(remoteCourseName) #\(rh)"
+        } else {
+            courseSubLine?.text = "\(localCourseName) ⇄ \(remoteCourseName)"
+        }
+    }
+
+    // MARK: - Build TableView
+
+    private func buildTableView() {
+        tableView.dataSource = self
+        tableView.register(ClubEventScoreCell.self, forCellReuseIdentifier: "ScoreCell")
+        tableView.rowHeight = UITableView.automaticDimension
+        tableView.estimatedRowHeight = 70
+        tableView.tableFooterView = buildFooter()
+    }
+
+    // MARK: - Navigation actions
+
+    @objc private func backTapped() {
+        navigationController?.popViewController(animated: true)
+    }
+
+    @objc private func prevHole() {
+        guard currentLocalHole > 1 else { return }
+        currentLocalHole -= 1
+        refreshHeader()
+        tableView.reloadData()
+    }
+
+    @objc private func nextHole() {
+        guard currentLocalHole < 18 else { return }
+        currentLocalHole += 1
+        refreshHeader()
+        tableView.reloadData()
+    }
+
+    // MARK: - Entry helpers
+
+    private func key(_ side: String, _ team: String, _ hole: Int) -> String {
+        "\(side):\(team):\(hole)"
+    }
+
+    private func entry(_ side: String, _ team: String, _ hole: Int) -> HoleEntry {
+        allEntries[key(side, team, hole)] ?? HoleEntry()
+    }
+
+    // MARK: - Engine helpers
+
+    // Returns the pair result for the current local hole, or nil if pairing is unavailable.
+    private func pairResultForCurrentHole() -> RemoteBestBallEngine.PairedHoleResult? {
+        guard let pairIdx = localHoleToPairingIndex[currentLocalHole],
+              let aT1 = sideATeam1, let aT2 = sideATeam2,
+              let bT1 = sideBTeam1, let bT2 = sideBTeam2,
+              pairIdx < pairing.count, pairing[pairIdx].count >= 2 else { return nil }
+        let pair  = pairing[pairIdx]
+        let hA    = pair[0] + 1
+        let hB    = pair[1] + 1
+        let rank  = (pairIdx % 9) + 1  // 1–9 within the nine
+        let input = buildPairedInput(pairIdx: pairIdx, pairRank: rank, hA: hA, hB: hB,
+                                     aT1: aT1, aT2: aT2, bT1: bT1, bT2: bT2)
+        return RemoteBestBallEngine.score(pairs: [input]).first
+    }
+
+    // Returns all 18 pair results (front in [0..<9], back in [9..<18]).
+    private func allPairResults() -> [RemoteBestBallEngine.PairedHoleResult] {
+        guard !pairing.isEmpty,
+              let aT1 = sideATeam1, let aT2 = sideATeam2,
+              let bT1 = sideBTeam1, let bT2 = sideBTeam2 else { return [] }
+        let inputs = pairing.enumerated().compactMap { (idx, pair) -> RemoteBestBallEngine.PairedHoleInput? in
+            guard pair.count >= 2 else { return nil }
+            let hA   = pair[0] + 1
+            let hB   = pair[1] + 1
+            let rank = (idx % 9) + 1
+            return buildPairedInput(pairIdx: idx, pairRank: rank, hA: hA, hB: hB,
+                                    aT1: aT1, aT2: aT2, bT1: bT1, bT2: bT2)
+        }
+        return RemoteBestBallEngine.score(pairs: inputs)
+    }
+
+    private func buildPairedInput(
+        pairIdx: Int, pairRank: Int,
+        hA: Int, hB: Int,
+        aT1: BestBallPlayer, aT2: BestBallPlayer,
+        bT1: BestBallPlayer, bT2: BestBallPlayer
+    ) -> RemoteBestBallEngine.PairedHoleInput {
+        // HC rank for local course players — always use localHCs
+        let localHCRankA = mySide == "A" ? (localHCs[safe: hA-1] ?? pairRank) : hcFromEntry("A","1",hA, fallback: pairRank)
+        let localHCRankB = mySide == "B" ? (localHCs[safe: hB-1] ?? pairRank) : hcFromEntry("B","1",hB, fallback: pairRank)
+
+        // Both players on the same course share the same HC rank for that hole
+        return RemoteBestBallEngine.PairedHoleInput(
+            pairRank: pairRank,
+            team1CourseA: .init(playingHc: aT1.playingHc, holeHcRank: localHCRankA, score: entry("A","1",hA).holeScore),
+            team1CourseB: .init(playingHc: bT1.playingHc, holeHcRank: localHCRankB, score: entry("B","1",hB).holeScore),
+            team2CourseA: .init(playingHc: aT2.playingHc, holeHcRank: localHCRankA, score: entry("A","2",hA).holeScore),
+            team2CourseB: .init(playingHc: bT2.playingHc, holeHcRank: localHCRankB, score: entry("B","2",hB).holeScore)
+        )
+    }
+
+    private func hcFromEntry(_ side: String, _ team: String, _ hole: Int, fallback: Int) -> Int {
+        let stored = allEntries[key(side, team, hole)]?.hcRank ?? 0
+        return stored > 0 ? stored : fallback
+    }
+
+    private func strokesForPlayer(_ player: BestBallPlayer, localHole: Int, pairIdx: Int?) -> Int {
+        let rank: Int
+        if player.side == mySide {
+            rank = localHCs[safe: localHole - 1] ?? (pairIdx.map { ($0 % 9) + 1 } ?? localHole)
+        } else {
+            let ph = pairIdx.flatMap { pairingIndexToRemoteHole[$0] } ?? 0
+            rank = hcFromEntry(player.side, player.team, ph, fallback: pairIdx.map { ($0 % 9) + 1 } ?? localHole)
+        }
+        return BestBallEngine.rawStrokes(effectiveHC: player.playingHc, holeRank: rank)
+    }
+
+    // MARK: - Load & subscribe
+
+    private func loadPriorScores() {
+        Task {
+            await refreshScores()
+        }
+    }
+
+    private func refreshScores() async {
+        guard let rows = try? await SupabaseService.shared.fetchRemoteBestBallHoles(matchId: match.id) else { return }
+        await MainActor.run {
+            for row in rows {
+                let k = key(row.side, row.team, row.hole)
+                var e = allEntries[k] ?? HoleEntry()
+                if let g = row.grossScore { e.gross = g } else { e.gross = 0 }
+                e.pickedUp = row.pickUp
+                e.hcRank   = row.handicap
+                allEntries[k] = e
+            }
+            if rows.contains(where: { $0.side == mySide }) {
+                currentLocalHole = startingHole()
+            }
+            tableView.reloadData()
+            refreshHeader()
+            refreshFooter()
+        }
+    }
+
+    private func startingHole() -> Int {
+        for h in 1...18 {
+            if allEntries[key(mySide, "1", h)] == nil { return h }
+        }
+        return 18
+    }
+
+    private func subscribeToScores() {
+        let id = match.id
+        SupabaseService.shared.subscribeToRemoteBestBallHoles(matchId: id) { [weak self] row in
+            guard let self else { return }
+            let k = self.key(row.side, row.team, row.hole)
+            var e = self.allEntries[k] ?? HoleEntry()
+            if let g = row.grossScore { e.gross = g } else { e.gross = 0 }
+            e.pickedUp = row.pickUp
+            e.hcRank   = row.handicap
+            self.allEntries[k] = e
+            self.tableView.reloadData()
+            self.refreshFooter()
+        }
+        SupabaseService.shared.subscribeToRemoteBestBallHoleUpdates(matchId: id) { [weak self] row in
+            guard let self else { return }
+            let k = self.key(row.side, row.team, row.hole)
+            var e = self.allEntries[k] ?? HoleEntry()
+            if let g = row.grossScore { e.gross = g } else { e.gross = 0 }
+            e.pickedUp = row.pickUp
+            e.hcRank   = row.handicap
+            self.allEntries[k] = e
+            self.tableView.reloadData()
+            self.refreshFooter()
+        }
+    }
+
+    // MARK: - Save
+
+    private func scheduleLocalSave(team: String, hole: Int) {
+        let k = key(mySide, team, hole)
+        saveTimers[k]?.invalidate()
+        saveTimers[k] = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: false) { [weak self] _ in
+            self?.performSave(team: team, hole: hole)
+            self?.saveTimers[k] = nil
+        }
+    }
+
+    private func performSave(team: String, hole: Int) {
+        let e = entry(mySide, team, hole)
+        let player = team == "1" ? localTeam1 : localTeam2
+        let hcRank = localHCs[safe: hole - 1] ?? hole
+        let submission = BestBallHoleSubmission(
+            team:       team,
+            grossScore: e.pickedUp ? nil : (e.gross > 0 ? e.gross : nil),
+            pickUp:     e.pickedUp,
+            handicap:   hcRank,
+            playerHc:   player?.courseHc,
+            playerName: player?.name
+        )
+        Task {
+            do {
+                try await SupabaseService.shared.submitBestBallHole(
+                    matchId: match.id, side: mySide, hole: hole, submission: submission)
+                await MainActor.run { flashSaved() }
+            } catch {
+                // silent — next save attempt will retry
+            }
+        }
+    }
+
+    private func flushSaveTimers() {
+        for (k, timer) in saveTimers {
+            timer.invalidate()
+            // Parse key back to team/hole and save immediately
+            let parts = k.split(separator: ":").map(String.init)
+            if parts.count == 3, let hole = Int(parts[2]) {
+                performSave(team: parts[1], hole: hole)
+            }
+        }
+        saveTimers.removeAll()
+    }
+
+    private func flashSaved() {
+        guard let lbl = savedLabel else { return }
+        lbl.alpha = 1
+        UIView.animate(withDuration: 0.5, delay: 1.0) { lbl.alpha = 0 }
+    }
+
+    // MARK: - Footer
+
+    private func buildFooter() -> UIView {
+        let container = UIView()
+        container.frame = CGRect(x: 0, y: 0, width: 0, height: 180)
+
+        let stack = UIStackView()
+        stack.axis = .vertical
+        stack.spacing = 0
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: container.topAnchor, constant: 12),
+            stack.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 16),
+            stack.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -16),
+        ])
+
+        let (frontRow, frontLbl) = makeFooterRow(label: "Front 9")
+        let (backRow,  backLbl)  = makeFooterRow(label: "Back 9")
+        let (overRow,  overLbl)  = makeFooterRow(label: "Overall")
+        let (totRow,   totLbl)   = makeFooterRow(label: "Total", bold: true)
+        [frontRow, backRow, overRow, totRow].forEach { stack.addArrangedSubview($0) }
+
+        frontStatusLabel   = frontLbl
+        backStatusLabel    = backLbl
+        overallStatusLabel = overLbl
+        totalLabel         = totLbl
+
+        refreshFooter()
+        return container
+    }
+
+    private func makeFooterRow(label: String, bold: Bool = false) -> (UIView, UILabel) {
+        let row = UIView()
+        row.translatesAutoresizingMaskIntoConstraints = false
+        row.heightAnchor.constraint(equalToConstant: 36).isActive = true
+
+        let sep = UIView()
+        sep.backgroundColor = .separator
+        sep.translatesAutoresizingMaskIntoConstraints = false
+        row.addSubview(sep)
+        NSLayoutConstraint.activate([
+            sep.topAnchor.constraint(equalTo: row.topAnchor),
+            sep.leadingAnchor.constraint(equalTo: row.leadingAnchor),
+            sep.trailingAnchor.constraint(equalTo: row.trailingAnchor),
+            sep.heightAnchor.constraint(equalToConstant: 0.5),
+        ])
+
+        let nameLabel = UILabel()
+        nameLabel.text = label
+        nameLabel.font = bold ? .systemFont(ofSize: 14, weight: .semibold)
+                               : .systemFont(ofSize: 14, weight: .regular)
+        nameLabel.textColor = .secondaryLabel
+        nameLabel.translatesAutoresizingMaskIntoConstraints = false
+        row.addSubview(nameLabel)
+
+        let statusLabel = UILabel()
+        statusLabel.font = bold ? .systemFont(ofSize: 14, weight: .semibold)
+                                 : .systemFont(ofSize: 14, weight: .regular)
+        statusLabel.textAlignment = .right
+        statusLabel.translatesAutoresizingMaskIntoConstraints = false
+        row.addSubview(statusLabel)
+
+        NSLayoutConstraint.activate([
+            nameLabel.leadingAnchor.constraint(equalTo: row.leadingAnchor),
+            nameLabel.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            nameLabel.widthAnchor.constraint(equalToConstant: 72),
+
+            statusLabel.leadingAnchor.constraint(equalTo: nameLabel.trailingAnchor, constant: 8),
+            statusLabel.trailingAnchor.constraint(equalTo: row.trailingAnchor),
+            statusLabel.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+        ])
+        return (row, statusLabel)
+    }
+
+    private func refreshFooter() {
+        let results = allPairResults()
+        guard !results.isEmpty else {
+            frontStatusLabel?.text   = "—"
+            backStatusLabel?.text    = "—"
+            overallStatusLabel?.text = "—"
+            totalLabel?.text         = "—"
+            return
+        }
+        let front = Array(results.prefix(9))
+        let back  = Array(results.dropFirst(9))
+        let all   = results
+        let stake = match.stake ?? 2.0
+
+        frontStatusLabel?.text   = segmentLine(front, stake: stake)
+        backStatusLabel?.text    = segmentLine(back,  stake: stake)
+        overallStatusLabel?.text = segmentLine(all,   stake: stake)
+
+        let fm = RemoteBestBallEngine.money(
+            status: RemoteBestBallEngine.runningStatus(from: front),
+            complete: front.allSatisfy { $0.status != .pending }, stake: stake)
+        let bm = RemoteBestBallEngine.money(
+            status: RemoteBestBallEngine.runningStatus(from: back),
+            complete: back.allSatisfy { $0.status != .pending }, stake: stake)
+        let om = RemoteBestBallEngine.money(
+            status: RemoteBestBallEngine.runningStatus(from: all),
+            complete: all.allSatisfy { $0.status != .pending }, stake: stake)
+        let total = fm + bm + om
+        if total > 0 {
+            totalLabel?.text = "\(team1Name) +\(moneyStr(total))"
+            totalLabel?.textColor = .label
+        } else if total < 0 {
+            totalLabel?.text = "\(team2Name) +\(moneyStr(-total))"
+            totalLabel?.textColor = .label
+        } else {
+            totalLabel?.text = "Even"
+            totalLabel?.textColor = .secondaryLabel
+        }
+    }
+
+    private func segmentLine(_ results: [RemoteBestBallEngine.PairedHoleResult], stake: Double) -> String {
+        let status = RemoteBestBallEngine.runningStatus(from: results)
+        let completedCount = results.filter { $0.status != .pending }.count
+        let totalCount = results.count
+        let complete = completedCount == totalCount
+        guard !status.isEmpty else {
+            return completedCount == 0 ? "—" : "All Square (thru \(completedCount))"
+        }
+        let last = status.last!
+        let thru = complete ? "" : " (thru \(completedCount))"
+        let money = RemoteBestBallEngine.money(status: status, complete: complete, stake: stake)
+        let moneyPart = money != 0 ? "  \(money > 0 ? "+" : "")\(moneyStr(money))" : ""
+        if last > 0 { return "\(team1Name) \(last) UP\(thru)\(moneyPart)" }
+        if last < 0 { return "\(team2Name) \(-last) UP\(thru)\(moneyPart)" }
+        return "All Square\(thru)"
+    }
+
+    private func moneyStr(_ v: Double) -> String {
+        v == floor(v) ? "$\(Int(abs(v)))" : String(format: "$%.2f", abs(v))
+    }
+}
+
+// MARK: - UITableViewDataSource
+
+extension LiveBestBallViewController: UITableViewDataSource {
+
+    func numberOfSections(in tableView: UITableView) -> Int { 2 }
+
+    func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { 2 }
+
+    func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
+        section == 0 ? "Team 1" : "Team 2"
+    }
+
+    func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        let cell = tableView.dequeueReusableCell(withIdentifier: "ScoreCell", for: indexPath) as! ClubEventScoreCell
+
+        let H         = currentLocalHole
+        let pairIdx   = localHoleToPairingIndex[H]
+        let remoteHole = pairIdx.flatMap { pairingIndexToRemoteHole[$0] } ?? 0
+        let team      = indexPath.section == 0 ? "1" : "2"
+        let isLocalRow = indexPath.row == 0
+
+        let pairResult = pairResultForCurrentHole()
+        let myCourseSide: RemoteBestBallEngine.PlayerCourse = mySide == "A" ? .a : .b
+        let theirCourseSide: RemoteBestBallEngine.PlayerCourse = mySide == "A" ? .b : .a
+
+        if isLocalRow {
+            let player  = team == "1" ? localTeam1 : localTeam2
+            let e       = entry(mySide, team, H)
+            let par     = localPars[safe: H - 1] ?? 4
+            let strokes = player.map { strokesForPlayer($0, localHole: H, pairIdx: pairIdx) } ?? 0
+            let teamResult = team == "1" ? pairResult?.team1 : pairResult?.team2
+            let isCounting = teamResult?.countingCourse == myCourseSide
+
+            cell.configure(
+                name:      player?.name ?? "—",
+                subtitle:  localCourseName,
+                strokes:   strokes,
+                par:       par,
+                gross:     e.gross,
+                pickedUp:  e.pickedUp,
+                isCounting: isCounting,
+                readOnly:  false,
+                onGrossChange: { [weak self] newGross in
+                    guard let self else { return }
+                    var updated = self.allEntries[self.key(self.mySide, team, H)] ?? HoleEntry()
+                    updated.gross    = newGross
+                    updated.pickedUp = false
+                    updated.hcRank   = self.localHCs[safe: H - 1] ?? H
+                    self.allEntries[self.key(self.mySide, team, H)] = updated
+                    self.scheduleLocalSave(team: team, hole: H)
+                    self.refreshFooter()
+                },
+                onPickedUpToggle: { [weak self] pickedUp in
+                    guard let self else { return }
+                    var updated = self.allEntries[self.key(self.mySide, team, H)] ?? HoleEntry()
+                    updated.pickedUp = pickedUp
+                    if pickedUp { updated.gross = 0 }
+                    updated.hcRank = self.localHCs[safe: H - 1] ?? H
+                    self.allEntries[self.key(self.mySide, team, H)] = updated
+                    self.scheduleLocalSave(team: team, hole: H)
+                    self.refreshFooter()
+                }
+            )
+        } else {
+            // Remote read-only row
+            let player   = team == "1" ? remoteTeam1 : remoteTeam2
+            let e        = remoteHole > 0 ? entry(remoteSide, team, remoteHole) : HoleEntry()
+            let strokes  = player.map { strokesForPlayer($0, localHole: H, pairIdx: pairIdx) } ?? 0
+            let teamResult = team == "1" ? pairResult?.team1 : pairResult?.team2
+            let isCounting = teamResult?.countingCourse == theirCourseSide
+
+            cell.configure(
+                name:      player?.name ?? "—",
+                subtitle:  remoteCourseName,
+                strokes:   strokes,
+                par:       4,
+                gross:     e.gross,
+                pickedUp:  e.pickedUp,
+                isCounting: isCounting,
+                readOnly:  true,
+                onGrossChange:    { _ in },
+                onPickedUpToggle: { _ in }
+            )
+        }
+        return cell
+    }
+}
+
+// MARK: - String helper
+
+private extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
+}

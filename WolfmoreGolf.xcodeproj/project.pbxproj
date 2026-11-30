@@ -28,6 +28,7 @@
 		BB01CC02DD03EE04FF050004 /* RemoteBestBallEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB01CC02DD03EE04FF050003 /* RemoteBestBallEngineTests.swift */; };
 		CC01DD02EE03FF04001100BB /* RemoteBestBallSetupViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC01DD02EE03FF04001100AA /* RemoteBestBallSetupViewController.swift */; };
 		CC01DD02EE03FF04001100DD /* RemoteBestBallJoinViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC01DD02EE03FF04001100CC /* RemoteBestBallJoinViewController.swift */; };
+		DD01EE02FF03AA04001100BB /* LiveBestBallViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD01EE02FF03AA04001100AA /* LiveBestBallViewController.swift */; };
 		8D9FC2DE921E57070232E08A /* ClubEventSessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 957458B003258B3956D3DDE3 /* ClubEventSessionStore.swift */; };
 		959FB9F3C8AC46B3A1A08B24 /* PermanentRosterViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E57883BB48434BF48D592404 /* PermanentRosterViewController.swift */; };
 		9AA636CA5B404B6B983CF7FE /* BestBallEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 304C63A729FA453F916DC262 /* BestBallEngineTests.swift */; };
@@ -230,6 +231,7 @@
 		BB01CC02DD03EE04FF050003 /* RemoteBestBallEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteBestBallEngineTests.swift; sourceTree = "<group>"; };
 		CC01DD02EE03FF04001100AA /* RemoteBestBallSetupViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteBestBallSetupViewController.swift; sourceTree = "<group>"; };
 		CC01DD02EE03FF04001100CC /* RemoteBestBallJoinViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteBestBallJoinViewController.swift; sourceTree = "<group>"; };
+		DD01EE02FF03AA04001100AA /* LiveBestBallViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveBestBallViewController.swift; sourceTree = "<group>"; };
 		132A36A89650472DA654B343 /* TournamentSummaryViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TournamentSummaryViewController.swift; sourceTree = "<group>"; };
 		1D7D681FBEA3C05DBD4C6D7E /* UpdateChecker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateChecker.swift; sourceTree = "<group>"; };
 		24850A1976D148AC91569699 /* ClubEventRosterViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClubEventRosterViewController.swift; sourceTree = "<group>"; };
@@ -525,6 +527,7 @@
 				AB00000800000000000000AA /* RemoteNassauSetupViewController.swift */,
 				CC01DD02EE03FF04001100AA /* RemoteBestBallSetupViewController.swift */,
 				CC01DD02EE03FF04001100CC /* RemoteBestBallJoinViewController.swift */,
+				DD01EE02FF03AA04001100AA /* LiveBestBallViewController.swift */,
 				AB00000900000000000000AA /* NassauPressDetector.swift */,
 				F6E008222F8E62C600763694 /* RoundHistoryStore.swift */,
 				F6E0081D2F8DBF2A00763694 /* ImportRemoteRoundViewController.swift */,
@@ -1038,6 +1041,7 @@
 				AB00000800000000000000FF /* RemoteNassauSetupViewController.swift in Sources */,
 				CC01DD02EE03FF04001100BB /* RemoteBestBallSetupViewController.swift in Sources */,
 				CC01DD02EE03FF04001100DD /* RemoteBestBallJoinViewController.swift in Sources */,
+				DD01EE02FF03AA04001100BB /* LiveBestBallViewController.swift in Sources */,
 				AB00000900000000000000FF /* NassauPressDetector.swift in Sources */,
 				F6E008232F8E62C600763694 /* RoundHistoryStore.swift in Sources */,
 				F63960752F60D62500EC0C30 /* PlayerSetupStore.swift in Sources */,

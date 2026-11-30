@@ -481,6 +481,30 @@ final class SupabaseService {
             .execute()
     }
 
+    // Single-row variant used by LiveBestBallViewController (saves each player independently).
+    func submitBestBallHole(
+        matchId:    String,
+        side:       String,
+        hole:       Int,
+        submission: BestBallHoleSubmission
+    ) async throws {
+        let row = BestBallHoleRow(
+            match_id:    matchId,
+            side:        side,
+            team:        submission.team,
+            hole:        hole,
+            gross_score: submission.grossScore,
+            pick_up:     submission.pickUp,
+            handicap:    submission.handicap,
+            player_hc:   submission.playerHc,
+            player_name: submission.playerName
+        )
+        try await client
+            .from("remote_nassau_hole_scores")
+            .upsert([row], onConflict: "match_id,side,team,hole")
+            .execute()
+    }
+
     func fetchRemoteNassauHoles(matchId: String) async throws -> [RemoteNassauHoleScore] {
         let response: PostgrestResponse<[RemoteNassauHoleScore]> = try await client
             .from("remote_nassau_hole_scores")

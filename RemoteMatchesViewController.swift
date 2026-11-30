@@ -196,12 +196,9 @@ extension RemoteMatchesViewController: UITableViewDelegate {
         tableView.deselectRow(at: indexPath, animated: true)
         let m = match(at: indexPath)
         if m.games?.contains("best_ball_v1") == true {
-            let alert = UIAlertController(
-                title: "Best Ball",
-                message: "Live scoring for Best Ball matches is coming soon.",
-                preferredStyle: .alert)
-            alert.addAction(UIAlertAction(title: "OK", style: .default))
-            present(alert, animated: true)
+            let vc = LiveBestBallViewController()
+            vc.match = m
+            navigationController?.pushViewController(vc, animated: true)
             return
         }
         let vc = LiveNassauViewController()
