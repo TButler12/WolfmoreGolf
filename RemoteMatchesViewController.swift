@@ -37,13 +37,9 @@ final class RemoteMatchesViewController: UIViewController {
             guard let self else { return }
             WolfActions.startBestBallMatch(from: self)
         })
-        sheet.addAction(UIAlertAction(title: "Join Nassau Match", style: .default) { [weak self] _ in
+        sheet.addAction(UIAlertAction(title: "Join Match", style: .default) { [weak self] _ in
             guard let self else { return }
-            WolfActions.joinLiveMatch(from: self)
-        })
-        sheet.addAction(UIAlertAction(title: "Join Best Ball Match", style: .default) { [weak self] _ in
-            guard let self else { return }
-            WolfActions.joinBestBallMatch(from: self)
+            WolfActions.joinRemoteMatch(from: self)
         })
         sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel))
         if let pop = sheet.popoverPresentationController {

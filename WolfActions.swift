@@ -567,9 +567,10 @@ enum WolfActions {
         }
     }
 
-    static func joinBestBallMatch(from presenter: UIViewController) {
+    // Single join entry point: fetches match, routes to Nassau or Best Ball join based on games tag.
+    static func joinRemoteMatch(from presenter: UIViewController) {
         let prompt = UIAlertController(
-            title: "Join Best Ball",
+            title: "Join Match",
             message: "Enter the 6-character match code",
             preferredStyle: .alert
         )
@@ -583,30 +584,28 @@ enum WolfActions {
                   let code = prompt.textFields?.first?.text?
                       .trimmingCharacters(in: .whitespacesAndNewlines),
                   !code.isEmpty else { return }
-            fetchAndShowBestBallJoin(code: code, from: presenter)
+            routeJoin(code: code, from: presenter)
         })
         presenter.present(prompt, animated: true)
     }
 
-    private static func fetchAndShowBestBallJoin(code: String, from presenter: UIViewController) {
+    private static func routeJoin(code: String, from presenter: UIViewController) {
         Task {
             do {
                 let match = try await SupabaseService.shared.fetchMatch(code: code)
-                guard match.games?.contains("best_ball_v1") == true else {
-                    await MainActor.run {
-                        let alert = UIAlertController(title: "Not a Best Ball Match",
-                            message: "This code is for a Nassau match. Use \"Join Nassau\" to join.",
-                            preferredStyle: .alert)
-                        alert.addAction(UIAlertAction(title: "OK", style: .default))
-                        presenter.present(alert, animated: true)
-                    }
-                    return
+                if match.games?.contains("best_ball_v1") == true {
+                    await MainActor.run { showBestBallJoinVC(match: match, from: presenter) }
+                } else {
+                    await MainActor.run { showJoinPlayerPicker(code: code, from: presenter) }
                 }
-                await MainActor.run { showBestBallJoinVC(match: match, from: presenter) }
             } catch {
                 await MainActor.run { showLiveMatchError(error, code: code, from: presenter) }
             }
         }
+    }
+
+    static func joinBestBallMatch(from presenter: UIViewController) {
+        joinRemoteMatch(from: presenter)
     }
 
     @MainActor
