@@ -338,16 +338,12 @@ final class LiveConnectedViewController: UITableViewController {
                      tint: wolfGold) { [weak self] in
                 self?.openCalcutta()
             },
-            CardItem(title: "Remote Nassau",
-                     subtitle: "Match vs. a remote player",
+            CardItem(title: "Remote Match",
+                     subtitle: "Nassau or 2v2 best ball vs. another course",
                      icon: "flag.2.crossed.fill",
                      tint: wolfGreen) { [weak self] in
                 guard let self else { return }
-                guard GameManager.shared.currentGame != nil else {
-                    self.showError("Start a game first before creating a Nassau match.")
-                    return
-                }
-                WolfActions.startLiveMatch(from: self)
+                WolfActions.startRemoteMatch(from: self)
             },
             CardItem(title: "Live Wolf",
                      subtitle: "Broadcast your scores",
@@ -397,12 +393,12 @@ final class LiveConnectedViewController: UITableViewController {
                 }
                 WolfActions.presentJoinEventBoard(from: self)
             },
-            Row(title: "Join Remote Nassau Match",
-                subtitle: "Accept a live invite",
+            Row(title: "Join Remote Match",
+                subtitle: "Nassau or Best Ball",
                 icon: "flag.2.crossed.fill",
                 tint: wolfGreen) { [weak self] in
                 guard let self else { return }
-                WolfActions.joinLiveMatch(from: self)
+                WolfActions.joinRemoteMatch(from: self)
             },
             Row(title: "Watch a Group or Event Board",
                 subtitle: "Watch live scores",

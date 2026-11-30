@@ -174,6 +174,73 @@ enum WolfActions {
         presenter.present(nav, animated: true)
     }
 
+    // Unified entry point: presents a segmented sheet (Nassau 1v1 | Best Ball 2v2).
+    static func startRemoteMatch(from presenter: UIViewController) {
+        guard let g = GameManager.shared.currentGame else {
+            let alert = UIAlertController(
+                title: "No Active Game",
+                message: "Start a game first before creating a remote match.",
+                preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "OK", style: .default))
+            presenter.present(alert, animated: true)
+            return
+        }
+        let nassau = g.nassauState
+        let baseStake = nassau?.settings.baseStake ?? Double(g.baseGameStake)
+
+        // Nassau child
+        let nassauPlayers: [(slot: Int, name: String)] = (0..<MAX_PLAYERS).compactMap { idx in
+            guard idx < g.playerActivated.count, g.playerActivated[idx],
+                  idx < g.playerNames.count else { return nil }
+            let name = g.playerNames[idx].trimmingCharacters(in: .whitespacesAndNewlines)
+            return name.isEmpty ? nil : (slot: idx, name: name)
+        }
+        let nassauConfig = RemoteNassauSetupViewController.Config(
+            activePlayers: nassauPlayers,
+            initialStake: baseStake,
+            initialPressMode: nassau?.settings.pressMode ?? .auto,
+            initialTrigger: nassau?.settings.autoPressTriggerDown ?? 2
+        )
+        let nassauVC = RemoteNassauSetupViewController(config: nassauConfig)
+        nassauVC.onConfirm = { [weak presenter] slot, name, stake, pressMode, trigger in
+            guard let presenter else { return }
+            performCreate(slot: slot, name: name, stake: stake, pressMode: pressMode,
+                          trigger: trigger, courseName: g.course.name, from: presenter)
+        }
+
+        // Best Ball child — only created when 2+ players are active
+        let bbPlayers: [RemoteBestBallSetupViewController.PlayerInfo] = (0..<MAX_PLAYERS).compactMap { idx in
+            guard idx < g.playerActivated.count, g.playerActivated[idx],
+                  idx < g.playerNames.count else { return nil }
+            let name = g.playerNames[idx].trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !name.isEmpty else { return nil }
+            let hc = g.hcPlayers[safe: idx] ?? 0
+            return RemoteBestBallSetupViewController.PlayerInfo(slot: idx, name: name, courseHc: hc)
+        }
+        var bestBallVC: RemoteBestBallSetupViewController? = nil
+        if bbPlayers.count >= 2 {
+            let bbConfig = RemoteBestBallSetupViewController.Config(
+                activePlayers: bbPlayers,
+                initialStake:  baseStake
+            )
+            let vc = RemoteBestBallSetupViewController(config: bbConfig)
+            vc.onConfirm = { [weak presenter] team1, team2, stake, allowance in
+                guard let presenter else { return }
+                performBestBallCreate(team1: team1, team2: team2, stake: stake, allowance: allowance,
+                                      courseName: g.course.name, from: presenter)
+            }
+            bestBallVC = vc
+        }
+
+        let container = RemoteMatchSetupViewController(nassauVC: nassauVC, bestBallVC: bestBallVC)
+        let nav = UINavigationController(rootViewController: container)
+        if let sheet = nav.sheetPresentationController {
+            sheet.detents = [.large()]
+            sheet.prefersGrabberVisible = true
+        }
+        presenter.present(nav, animated: true)
+    }
+
     private static func performCreate(slot: Int, name: String, stake: Double,
                                       pressMode: NassauPressMode, trigger: Int,
                                       courseName: String, from presenter: UIViewController) {
