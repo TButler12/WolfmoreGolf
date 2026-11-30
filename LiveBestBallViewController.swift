@@ -76,6 +76,8 @@ final class LiveBestBallViewController: UIViewController {
     private weak var backStatusLabel:    UILabel?
     private weak var overallStatusLabel: UILabel?
     private weak var totalLabel:         UILabel?
+    private weak var resultButton:       UIButton?
+    private weak var footerContainer:    UIView?
 
     // MARK: - Lifecycle
 
@@ -554,6 +556,7 @@ final class LiveBestBallViewController: UIViewController {
     private func buildFooter() -> UIView {
         let container = UIView()
         container.frame = CGRect(x: 0, y: 0, width: 0, height: 180)
+        footerContainer = container
 
         let stack = UIStackView()
         stack.axis = .vertical
@@ -577,8 +580,45 @@ final class LiveBestBallViewController: UIViewController {
         overallStatusLabel = overLbl
         totalLabel         = totLbl
 
+        let btn = UIButton(type: .system)
+        btn.setTitle("View Final Result", for: .normal)
+        btn.titleLabel?.font = .systemFont(ofSize: 15, weight: .semibold)
+        btn.backgroundColor = Self.darkGreen
+        btn.setTitleColor(.white, for: .normal)
+        btn.layer.cornerRadius = 10
+        btn.clipsToBounds = true
+        btn.isHidden = true
+        btn.translatesAutoresizingMaskIntoConstraints = false
+        btn.addTarget(self, action: #selector(viewFinalResultTapped), for: .touchUpInside)
+        container.addSubview(btn)
+        resultButton = btn
+        NSLayoutConstraint.activate([
+            btn.topAnchor.constraint(equalTo: stack.bottomAnchor, constant: 14),
+            btn.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 16),
+            btn.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -16),
+            btn.heightAnchor.constraint(equalToConstant: 44),
+        ])
+
         refreshFooter()
         return container
+    }
+
+    @objc private func viewFinalResultTapped() {
+        let results = allPairResults()
+        guard results.count == 18 else { return }
+        let front = Array(results.prefix(9))
+        let back  = Array(results.dropFirst(9))
+
+        let vc = BestBallFinalResultViewController()
+        vc.team1Name    = team1Name
+        vc.team2Name    = team2Name
+        vc.stake        = match.stake ?? 2.0
+        vc.frontResults = front
+        vc.backResults  = back
+        vc.team1Players = [localTeam1?.name, remoteTeam1?.name].compactMap { $0 }
+        vc.team2Players = [localTeam2?.name, remoteTeam2?.name].compactMap { $0 }
+        vc.modalPresentationStyle = .pageSheet
+        present(vc, animated: true)
     }
 
     private func makeFooterRow(label: String, bold: Bool = false) -> (UIView, UILabel) {
@@ -661,6 +701,14 @@ final class LiveBestBallViewController: UIViewController {
         } else {
             totalLabel?.text = "Even"
             totalLabel?.textColor = .secondaryLabel
+        }
+
+        let complete = results.count == 18 && results.allSatisfy { $0.status != .pending }
+        let wasHidden = resultButton?.isHidden ?? true
+        resultButton?.isHidden = !complete
+        if wasHidden != !complete {
+            footerContainer?.frame.size.height = complete ? 254 : 180
+            tableView.tableFooterView = tableView.tableFooterView
         }
     }
 
