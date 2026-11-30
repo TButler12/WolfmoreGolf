@@ -72,6 +72,12 @@ struct GameData: Codable {
     var remoteNassauSideMap: [String: String]? = nil
     // Per-match local player slot (matchId → seat index). nil on old saves; falls back to myPlayerIndex.
     var remoteNassauLocalSlotMap: [String: Int]? = nil
+    // Stable UUIDs for each player slot — parallel to playerNames/hcPlayers/playerActivated.
+    // Generated once per slot by normalizeShapes; never reset. Survives sort/reorder.
+    var playerUUIDs: [UUID] = []
+    // Per Best Ball match: maps player UUID string → team ("1" or "2") for local players.
+    // Key = matchId, inner key = UUID.uuidString, inner value = "1" or "2"
+    var remoteBestBallTeamMap: [String: [String: String]] = [:]
     // Wolf Live session ID and shareable code (nil = not broadcasting)
     var liveSessionId: String? = nil
     var liveSessionCode: String? = nil

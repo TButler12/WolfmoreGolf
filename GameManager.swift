@@ -430,6 +430,7 @@ final class GameManager {
         if g.playerNames.count < WOLF_MAX_PLAYERS     { g.playerNames     = pad(g.playerNames,     to: WOLF_MAX_PLAYERS, fill: "") }
         if g.hcPlayers.count < WOLF_MAX_PLAYERS       { g.hcPlayers       = pad(g.hcPlayers,       to: WOLF_MAX_PLAYERS, fill: 0) }
         if g.playerActivated.count < WOLF_MAX_PLAYERS { g.playerActivated = pad(g.playerActivated, to: WOLF_MAX_PLAYERS, fill: false) }
+        while g.playerUUIDs.count < WOLF_MAX_PLAYERS  { g.playerUUIDs.append(UUID()) }
 
         // Course data always stays at STANDARD_HOLES (18-hole course repeated for 36-hole rounds)
         if g.courseParToPass.count != STANDARD_HOLES { g.courseParToPass = pad(g.courseParToPass, to: STANDARD_HOLES, fill: 4) }

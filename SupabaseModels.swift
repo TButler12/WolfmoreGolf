@@ -63,6 +63,28 @@ struct BestBallPlayer: Codable {
     let name: String
     let courseHc: Int
     let playingHc: Int     // round(courseHc × allowance)
+    let playerID: UUID?    // stable ID from GameData.playerUUIDs; nil on old records
+
+    init(side: String, team: String, name: String,
+         courseHc: Int, playingHc: Int, playerID: UUID? = nil) {
+        self.side = side; self.team = team; self.name = name
+        self.courseHc = courseHc; self.playingHc = playingHc; self.playerID = playerID
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        side      = try  c.decode(String.self, forKey: .side)
+        team      = try  c.decode(String.self, forKey: .team)
+        name      = try  c.decode(String.self, forKey: .name)
+        courseHc  = try  c.decode(Int.self,    forKey: .courseHc)
+        playingHc = try  c.decode(Int.self,    forKey: .playingHc)
+        playerID  = try? c.decode(UUID.self,   forKey: .playerID)
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case side, team, name, courseHc, playingHc
+        case playerID = "playerId"
+    }
 }
 
 struct HoleScoreRecord: Codable {

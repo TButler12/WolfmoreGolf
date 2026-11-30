@@ -505,6 +505,17 @@ final class SupabaseService {
             .execute()
     }
 
+    func clearBestBallHole(matchId: String, side: String, team: String, hole: Int) async throws {
+        try await client
+            .from("remote_nassau_hole_scores")
+            .delete()
+            .eq("match_id", value: matchId)
+            .eq("side", value: side)
+            .eq("team", value: team)
+            .eq("hole", value: hole)
+            .execute()
+    }
+
     func fetchRemoteNassauHoles(matchId: String) async throws -> [RemoteNassauHoleScore] {
         let response: PostgrestResponse<[RemoteNassauHoleScore]> = try await client
             .from("remote_nassau_hole_scores")

@@ -490,6 +490,8 @@ final class GameViewController: UIViewController, MFMessageComposeViewController
             liveNassauButton?.isHidden = true
         }
         updateLiveTabBarVisibility()
+        Task { await BestBallSyncQueue.shared.flush() }
+        submitBestBallBackfill()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -3801,6 +3803,35 @@ final class GameViewController: UIViewController, MFMessageComposeViewController
         if value < 0 { return "\(-value) down" }
         return "All square"
     }
+    // MARK: - Best Ball Backfill
+
+    private func submitBestBallBackfill() {
+        guard let g = GameManager.shared.currentGame,
+              !g.remoteBestBallTeamMap.isEmpty else { return }
+        for hole in 0..<g.totalHoles {
+            guard g.holeCommitted[safe: hole] == true else { continue }
+            let hc = g.course.holeHandicaps[safe: hole] ?? (hole + 1)
+            for matchId in g.remoteMatchIds {
+                guard let teamMap = g.remoteBestBallTeamMap[matchId],
+                      let side = g.remoteNassauSideMap?[matchId] else { continue }
+                for (slot, uuid) in g.playerUUIDs.enumerated() {
+                    guard let team = teamMap[uuid.uuidString] else { continue }
+                    guard g.playerActivated[safe: slot] == true else { continue }
+                    guard let gross = g.scores[safe: slot]?[safe: hole] ?? nil, gross > 0 else { continue }
+                    let playerHc = g.hcPlayers[safe: slot] ?? 0
+                    let name     = g.playerNames[safe: slot]
+                    let sub = BestBallHoleSubmission(
+                        team: team, grossScore: gross, pickUp: false,
+                        handicap: hc, playerHc: playerHc, playerName: name)
+                    Task {
+                        try? await SupabaseService.shared.submitBestBallHole(
+                            matchId: matchId, side: side, hole: hole + 1, submission: sub)
+                    }
+                }
+            }
+        }
+    }
+
     // MARK: - Remote Nassau Import
 
     private func promptForRemoteRound(completion: @escaping (SharedRound) -> Void) {
@@ -4157,6 +4188,51 @@ final class GameViewController: UIViewController, MFMessageComposeViewController
                             print("DEBUG remote nassau write SUCCESS: matchId=\(matchId) side=\(side) hole=\(hole + 1)")
                         } catch {
                             print("ERROR remote nassau write FAILED: matchId=\(matchId) side=\(side) hole=\(hole + 1) error=\(error)")
+                        }
+                    }
+                }
+            }
+        }
+
+        // 5d) Best Ball per-hole write — auto-submit from scorecard for linked local players
+        if let g = GameManager.shared.currentGame, !g.remoteBestBallTeamMap.isEmpty {
+            let hc = g.course.holeHandicaps[safe: hole] ?? (hole + 1)
+            for matchId in g.remoteMatchIds {
+                guard let teamMap = g.remoteBestBallTeamMap[matchId],
+                      let side = g.remoteNassauSideMap?[matchId] else { continue }
+                for (slot, uuid) in g.playerUUIDs.enumerated() {
+                    guard let team = teamMap[uuid.uuidString] else { continue }
+                    guard g.playerActivated[safe: slot] == true else { continue }
+                    let scoreOpt: Int? = g.scores[safe: slot]?[safe: hole] ?? nil
+                    if let gross = scoreOpt, gross > 0 {
+                        let playerHc = g.hcPlayers[safe: slot] ?? 0
+                        let name     = g.playerNames[safe: slot]
+                        let sub = BestBallHoleSubmission(
+                            team: team, grossScore: gross, pickUp: false,
+                            handicap: hc, playerHc: playerHc, playerName: name)
+                        Task {
+                            do {
+                                try await SupabaseService.shared.submitBestBallHole(
+                                    matchId: matchId, side: side, hole: hole + 1, submission: sub)
+                            } catch {
+                                BestBallSyncQueue.shared.enqueue(PendingBestBallOp(
+                                    kind: .upsert, matchId: matchId, side: side, team: team,
+                                    hole: hole + 1, grossScore: gross, pickUp: false,
+                                    handicap: hc, playerHc: g.hcPlayers[safe: slot] ?? 0,
+                                    playerName: g.playerNames[safe: slot]))
+                            }
+                        }
+                    } else if scoreOpt == nil {
+                        Task {
+                            do {
+                                try await SupabaseService.shared.clearBestBallHole(
+                                    matchId: matchId, side: side, team: team, hole: hole + 1)
+                            } catch {
+                                BestBallSyncQueue.shared.enqueue(PendingBestBallOp(
+                                    kind: .delete, matchId: matchId, side: side, team: team,
+                                    hole: hole + 1, grossScore: nil, pickUp: false,
+                                    handicap: 0, playerHc: nil, playerName: nil))
+                            }
                         }
                     }
                 }

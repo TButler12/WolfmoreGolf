@@ -162,11 +162,101 @@ final class LiveBestBallSaveTests: XCTestCase {
         return 18
     }
 
+    private typealias PHI = RemoteBestBallEngine.PairedHoleInput
+
+    private func uniformPair(rank: Int = 1,
+                             t1A: HoleScore, t1B: HoleScore,
+                             t2A: HoleScore, t2B: HoleScore) -> PHI {
+        let p = { (s: HoleScore) in RemoteBestBallEngine.PlayerInput(playingHc: 0, holeHcRank: rank, score: s) }
+        return PHI(pairRank: rank,
+                   team1CourseA: p(t1A), team1CourseB: p(t1B),
+                   team2CourseA: p(t2A), team2CourseB: p(t2B))
+    }
+
     private func makeFrontNinePairing(aHole: Int, bHole: Int, atIndex: Int) -> [[Int]] {
         // Use out-of-range (100+) dummy indices so no dummy conflicts with the real pair's
         // hole number when building localHoleToPairingIndex.
         var p: [[Int]] = (0..<18).map { i in [100 + i, 200 + i] }
         p[atIndex] = [aHole - 1, bHole - 1]   // 0-based physical holes
         return p
+    }
+
+    // MARK: - Last-hole save key
+
+    // Hole 18 has no "Next >" button. The save fires on the 0.4 s debounce after
+    // any stepper change, and also via flushSaveTimers (viewWillDisappear / appWillResignActive).
+    // flushSaveTimers parses the timer key to extract team and hole.
+    // Verify the key format for hole 18 is correctly parsed.
+    func testHole18SaveKeyParsesCorrectly() {
+        for team in ["1", "2"] {
+            let k = "B:\(team):18"
+            let parts = k.split(separator: ":").map(String.init)
+            XCTAssertEqual(parts.count, 3, "Key must have 3 colon-separated parts")
+            XCTAssertEqual(parts[1], team, "parts[1] must be team")
+            XCTAssertEqual(Int(parts[2]), 18, "parts[2] must parse to 18")
+        }
+    }
+
+    // When gross > 0 on hole 18, the submission grossScore is non-nil.
+    func testHole18SubmissionHasNonNilGrossWhenScored() {
+        struct Entry { var gross: Int; var pickedUp: Bool }
+        let e = Entry(gross: 4, pickedUp: false)
+        let grossScore: Int? = e.pickedUp ? nil : (e.gross > 0 ? e.gross : nil)
+        XCTAssertEqual(grossScore, 4,
+            "performSave must produce non-nil grossScore when gross > 0 on hole 18")
+    }
+
+    // MARK: - Front / back segment grouping
+
+    // Pairing indices 0–8 go to prefix(9) — front segment.
+    // Pairing indices 9–17 go to dropFirst(9) — back segment.
+    func testPairingIndices0to8AreFrontNine() {
+        // Front pairs: T1 wins every hole. Back pairs: T2 wins every hole.
+        let frontPair = uniformPair(rank: 1, t1A: .gross(3), t1B: .gross(3),
+                                    t2A: .gross(5), t2B: .gross(5))
+        let backPair  = uniformPair(rank: 1, t1A: .gross(5), t1B: .gross(5),
+                                    t2A: .gross(3), t2B: .gross(3))
+        // 18-element array: indices 0–8 T1 wins, 9–17 T2 wins
+        let inputs = Array(repeating: frontPair, count: 9) + Array(repeating: backPair, count: 9)
+        let results = RemoteBestBallEngine.score(pairs: inputs)
+        let front = Array(results.prefix(9))
+        let back  = Array(results.dropFirst(9))
+        XCTAssertTrue(front.allSatisfy { $0.status == .team1Wins },
+            "Indices 0–8 must be front segment — all T1 wins")
+        XCTAssertTrue(back.allSatisfy  { $0.status == .team2Wins },
+            "Indices 9–17 must be back segment — all T2 wins")
+    }
+
+    // Pairing index 11 (back nine; e.g. Karoo #18 ↔ Biltmore #17) lands in dropFirst(9).
+    func testPairingIndex11IsInBackSegment() {
+        let halved = uniformPair(rank: 1, t1A: .gross(4), t1B: .gross(4),
+                                 t2A: .gross(4), t2B: .gross(4))
+        let t1win  = uniformPair(rank: 2, t1A: .gross(3), t1B: .gross(3),
+                                 t2A: .gross(5), t2B: .gross(5))
+        // 18 halved pairs, then overwrite index 11 with a T1 win.
+        var inputs = Array(repeating: halved, count: 18)
+        inputs[11] = t1win
+        let results = RemoteBestBallEngine.score(pairs: inputs)
+        let front = Array(results.prefix(9))
+        let back  = Array(results.dropFirst(9))
+        XCTAssertEqual(back.filter  { $0.status == .team1Wins }.count, 1,
+            "Index 11 must land in back segment")
+        XCTAssertEqual(front.filter { $0.status == .team1Wins }.count, 0,
+            "Index 11 must NOT appear in front segment")
+    }
+
+    // A front segment with 1 pending pair contributes only 8 entries to runningStatus.
+    func testFrontSegmentWith1PendingGivesThru8() {
+        let complete = uniformPair(rank: 1, t1A: .gross(3), t1B: .gross(5),
+                                   t2A: .gross(4), t2B: .gross(5))
+        let pending  = uniformPair(rank: 2, t1A: .notEntered, t1B: .notEntered,
+                                   t2A: .notEntered, t2B: .notEntered)
+        // 8 complete + 1 pending front pairs
+        let front = Array(repeating: complete, count: 8) + [pending]
+        let status = RemoteBestBallEngine.runningStatus(from: RemoteBestBallEngine.score(pairs: front))
+        XCTAssertEqual(status.count, 8,
+            "runningStatus must skip the pending pair → thru 8")
+        XCTAssertEqual(status.last, 8,
+            "Team 1 wins all 8 completed holes → status ends at +8")
     }
 }

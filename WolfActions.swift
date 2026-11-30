@@ -571,15 +571,21 @@ enum WolfActions {
         courseName: String,
         from presenter: UIViewController
     ) {
+        // Capture stable UUIDs before entering the Task so they aren't affected by
+        // any normalizeShapes call that might regenerate missing slots mid-flight.
+        let uuid1 = GameManager.shared.currentGame?.playerUUIDs[safe: team1.slot]
+        let uuid2 = GameManager.shared.currentGame?.playerUUIDs[safe: team2.slot]
         Task {
             do {
                 let playing1 = Int((Double(team1.courseHc) * allowance).rounded())
                 let playing2 = Int((Double(team2.courseHc) * allowance).rounded())
                 let players: [BestBallPlayer] = [
                     BestBallPlayer(side: "A", team: "1", name: team1.name,
-                                   courseHc: team1.courseHc, playingHc: playing1),
+                                   courseHc: team1.courseHc, playingHc: playing1,
+                                   playerID: uuid1),
                     BestBallPlayer(side: "A", team: "2", name: team2.name,
-                                   courseHc: team2.courseHc, playingHc: playing2)
+                                   courseHc: team2.courseHc, playingHc: playing2,
+                                   playerID: uuid2)
                 ]
                 let match = try await SupabaseService.shared.createBestBallMatch(
                     courseA:   courseName,
@@ -608,6 +614,11 @@ enum WolfActions {
                     var slotMap = g.remoteNassauLocalSlotMap ?? [:]
                     slotMap[match.id] = team1.slot
                     g.remoteNassauLocalSlotMap = slotMap
+                    // Store UUID → team mapping so GameViewController can auto-submit scores
+                    var teamMap: [String: String] = [:]
+                    if let u1 = uuid1 { teamMap[u1.uuidString] = "1" }
+                    if let u2 = uuid2 { teamMap[u2.uuidString] = "2" }
+                    if !teamMap.isEmpty { g.remoteBestBallTeamMap[match.id] = teamMap }
                 }
                 NotificationCenter.default.post(name: NSNotification.Name("RemoteMatchDidStart"), object: nil)
                 await MainActor.run {
@@ -737,15 +748,19 @@ enum WolfActions {
         allowance: Double,
         from presenter: UIViewController
     ) {
+        let uuid1 = GameManager.shared.currentGame?.playerUUIDs[safe: team1.slot]
+        let uuid2 = GameManager.shared.currentGame?.playerUUIDs[safe: team2.slot]
         Task {
             do {
                 let playing1 = Int((Double(team1.courseHc) * allowance).rounded())
                 let playing2 = Int((Double(team2.courseHc) * allowance).rounded())
                 let players: [BestBallPlayer] = [
                     BestBallPlayer(side: "B", team: "1", name: team1.name,
-                                   courseHc: team1.courseHc, playingHc: playing1),
+                                   courseHc: team1.courseHc, playingHc: playing1,
+                                   playerID: uuid1),
                     BestBallPlayer(side: "B", team: "2", name: team2.name,
-                                   courseHc: team2.courseHc, playingHc: playing2)
+                                   courseHc: team2.courseHc, playingHc: playing2,
+                                   playerID: uuid2)
                 ]
                 let joined = try await SupabaseService.shared.joinBestBallMatch(
                     code:    match.code,
@@ -772,6 +787,10 @@ enum WolfActions {
                     var slotMap = g.remoteNassauLocalSlotMap ?? [:]
                     slotMap[joined.id] = team1.slot
                     g.remoteNassauLocalSlotMap = slotMap
+                    var teamMap: [String: String] = [:]
+                    if let u1 = uuid1 { teamMap[u1.uuidString] = "1" }
+                    if let u2 = uuid2 { teamMap[u2.uuidString] = "2" }
+                    if !teamMap.isEmpty { g.remoteBestBallTeamMap[joined.id] = teamMap }
                 }
                 NotificationCenter.default.post(name: NSNotification.Name("RemoteMatchDidStart"), object: nil)
                 await MainActor.run {

@@ -111,7 +111,11 @@ final class LiveBestBallViewController: UIViewController {
     }
 
     @objc private func appDidBecomeActive() {
-        Task { await refreshScores() }
+        // Unsubscribe stale channels, then re-subscribe with fresh ones.
+        // onReady triggers refreshScores() once the INSERT channel is live,
+        // catching any events missed during the sleep/network-drop window.
+        SupabaseService.shared.unsubscribeFromRemoteBestBallHoles(matchId: match.id)
+        subscribeToScores()
     }
 
     @objc private func appWillResignActive() {
@@ -314,11 +318,7 @@ final class LiveBestBallViewController: UIViewController {
         let par = localPars[safe: H - 1] ?? 4
         let hc  = localHCs[safe: H - 1] ?? H
         holeInfoLabel?.text = "Hole \(H)  ·  Par \(par)  ·  HC \(hc)"
-        for (i, dot) in holeDotViews.enumerated() {
-            dot.backgroundColor = i == H - 1
-                ? .white
-                : UIColor.white.withAlphaComponent(0.30)
-        }
+        refreshDots()
         // Subline: "Local Course ⇄ Remote Course #N"
         let pairingIdx = localHoleToPairingIndex[H]
         let remoteHole = pairingIdx.flatMap { pairingIndexToRemoteHole[$0] }
@@ -326,6 +326,22 @@ final class LiveBestBallViewController: UIViewController {
             courseSubLine?.text = "\(localCourseName) ⇄ \(remoteCourseName) #\(rh)"
         } else {
             courseSubLine?.text = "\(localCourseName) ⇄ \(remoteCourseName)"
+        }
+    }
+
+    private func refreshDots() {
+        for (i, dot) in holeDotViews.enumerated() {
+            let hole = i + 1
+            if hole == currentLocalHole {
+                dot.backgroundColor = .white
+            } else if isLocalHoleScored(hole) {
+                dot.backgroundColor = UIColor.white.withAlphaComponent(0.85)
+            } else if isRemotePairScored(for: hole) {
+                // Remote side has scored their paired hole but we haven't yet.
+                dot.backgroundColor = UIColor.systemOrange.withAlphaComponent(0.90)
+            } else {
+                dot.backgroundColor = UIColor.white.withAlphaComponent(0.30)
+            }
         }
     }
 
@@ -342,7 +358,27 @@ final class LiveBestBallViewController: UIViewController {
     // MARK: - Navigation actions
 
     @objc private func backTapped() {
-        navigationController?.popViewController(animated: true)
+        let missing = (1...18).filter { !isLocalHoleScored($0) }
+        guard !missing.isEmpty else {
+            navigationController?.popViewController(animated: true)
+            return
+        }
+        let holeList = missing.map { "#\($0)" }.joined(separator: ", ")
+        let alert = UIAlertController(
+            title: "Holes Not Scored",
+            message: "\(localCourseName) holes \(holeList) have no score. Jump there to fix?",
+            preferredStyle: .alert
+        )
+        alert.addAction(UIAlertAction(title: "Go to Hole \(missing[0])", style: .default) { [weak self] _ in
+            guard let self else { return }
+            self.currentLocalHole = missing[0]
+            self.refreshHeader()
+            self.tableView.reloadData()
+        })
+        alert.addAction(UIAlertAction(title: "Leave Anyway", style: .destructive) { [weak self] _ in
+            self?.navigationController?.popViewController(animated: true)
+        })
+        present(alert, animated: true)
     }
 
     @objc private func prevHole() {
@@ -430,12 +466,40 @@ final class LiveBestBallViewController: UIViewController {
     private func strokesForPlayer(_ player: BestBallPlayer, localHole: Int, pairIdx: Int?) -> Int {
         let rank: Int
         if player.side == mySide {
-            rank = localHCs[safe: localHole - 1] ?? (pairIdx.map { ($0 % 9) + 1 } ?? localHole)
+            let pairRankFallback = pairIdx.map { ($0 % 9) + 1 } ?? localHole
+            rank = localHCs[safe: localHole - 1] ?? pairRankFallback
         } else {
             let ph = pairIdx.flatMap { pairingIndexToRemoteHole[$0] } ?? 0
-            rank = hcFromEntry(player.side, player.team, ph, fallback: pairIdx.map { ($0 % 9) + 1 } ?? localHole)
+            let pairRankFallback = pairIdx.map { ($0 % 9) + 1 } ?? localHole
+            rank = hcFromEntry(player.side, player.team, ph, fallback: pairRankFallback)
         }
         return BestBallEngine.rawStrokes(effectiveHC: player.playingHc, holeRank: rank)
+    }
+
+    private func hasScore(_ e: HoleEntry?) -> Bool {
+        guard let e else { return false }
+        return e.gross > 0 || e.pickedUp
+    }
+
+    private func isLocalHoleScored(_ hole: Int) -> Bool {
+        hasScore(allEntries[key(mySide, "1", hole)]) &&
+        hasScore(allEntries[key(mySide, "2", hole)])
+    }
+
+    private func isRemotePairScored(for localHole: Int) -> Bool {
+        guard let idx = localHoleToPairingIndex[localHole],
+              let rh  = pairingIndexToRemoteHole[idx] else { return false }
+        return hasScore(allEntries[key(remoteSide, "1", rh)]) &&
+               hasScore(allEntries[key(remoteSide, "2", rh)])
+    }
+
+    // Returns true when this local player's gross score is managed by the scorecard
+    // (GameViewController auto-submits from the round; steppers are hidden here).
+    private func isLinkedToScorecard(_ player: BestBallPlayer?) -> Bool {
+        guard let pid = player?.playerID,
+              let g   = GameManager.shared.currentGame,
+              let map = g.remoteBestBallTeamMap[match.id] else { return false }
+        return map[pid.uuidString] != nil
     }
 
     // MARK: - Load & subscribe
@@ -669,6 +733,7 @@ final class LiveBestBallViewController: UIViewController {
     }
 
     private func refreshFooter() {
+        refreshDots()
         let results = allPairResults()
         guard !results.isEmpty else {
             frontStatusLabel?.text   = "—"
@@ -682,9 +747,11 @@ final class LiveBestBallViewController: UIViewController {
         let all   = results
         let stake = match.stake ?? 2.0
 
-        frontStatusLabel?.text   = segmentLine(front, stake: stake)
-        backStatusLabel?.text    = segmentLine(back,  stake: stake)
-        overallStatusLabel?.text = segmentLine(all,   stake: stake)
+        let frontPairing   = pairing.count >= 9  ? Array(pairing.prefix(9))    : pairing
+        let backPairing    = pairing.count >= 18 ? Array(pairing.dropFirst(9)) : []
+        frontStatusLabel?.text   = segmentLine(front, pairingSlice: frontPairing, stake: stake)
+        backStatusLabel?.text    = segmentLine(back,  pairingSlice: backPairing,  stake: stake)
+        overallStatusLabel?.text = segmentLine(all,   pairingSlice: pairing,      stake: stake)
 
         let fm = RemoteBestBallEngine.money(
             status: RemoteBestBallEngine.runningStatus(from: front),
@@ -716,21 +783,39 @@ final class LiveBestBallViewController: UIViewController {
         }
     }
 
-    private func segmentLine(_ results: [RemoteBestBallEngine.PairedHoleResult], stake: Double) -> String {
+    private func segmentLine(
+        _ results: [RemoteBestBallEngine.PairedHoleResult],
+        pairingSlice: [[Int]],
+        stake: Double
+    ) -> String {
         let status = RemoteBestBallEngine.runningStatus(from: results)
         let completedCount = results.filter { $0.status != .pending }.count
         let totalCount = results.count
         let complete = completedCount == totalCount
+        let pendingSuffix: String = {
+            guard !complete,
+                  let pIdx = results.firstIndex(where: { $0.status == .pending }),
+                  pIdx < pairingSlice.count else { return "" }
+            let pair = pairingSlice[pIdx]
+            let lIdx = mySide == "A" ? 0 : 1
+            let rIdx = mySide == "A" ? 1 : 0
+            let lh = pair[lIdx] + 1
+            let rh = pair[rIdx] + 1
+            if !isLocalHoleScored(lh)        { return " · you haven't scored #\(lh)" }
+            if !isRemotePairScored(for: lh)  { return " · waiting on \(remoteCourseName) #\(rh)" }
+            return ""
+        }()
         guard !status.isEmpty else {
-            return completedCount == 0 ? "—" : "All Square (thru \(completedCount))"
+            if completedCount == 0 { return "—" }
+            return "All Square (thru \(completedCount))\(pendingSuffix)"
         }
         let last = status.last!
         let thru = complete ? "" : " (thru \(completedCount))"
         let money = RemoteBestBallEngine.money(status: status, complete: complete, stake: stake)
         let moneyPart = money != 0 ? "  \(money > 0 ? "+" : "")\(moneyStr(money))" : ""
-        if last > 0 { return "\(team1Name) \(last) UP\(thru)\(moneyPart)" }
-        if last < 0 { return "\(team2Name) \(-last) UP\(thru)\(moneyPart)" }
-        return "All Square\(thru)"
+        if last > 0 { return "\(team1Name) \(last) UP\(thru)\(moneyPart)\(pendingSuffix)" }
+        if last < 0 { return "\(team2Name) \(-last) UP\(thru)\(moneyPart)\(pendingSuffix)" }
+        return "All Square\(thru)\(moneyPart)\(pendingSuffix)"
     }
 
     private func moneyStr(_ v: Double) -> String {
@@ -764,23 +849,25 @@ extension LiveBestBallViewController: UITableViewDataSource {
         let theirCourseSide: RemoteBestBallEngine.PlayerCourse = mySide == "A" ? .b : .a
 
         if isLocalRow {
-            let player  = team == "1" ? localTeam1 : localTeam2
-            let e       = entry(mySide, team, H)
-            let par     = localPars[safe: H - 1] ?? 4
-            let strokes = player.map { strokesForPlayer($0, localHole: H, pairIdx: pairIdx) } ?? 0
-            let teamResult = team == "1" ? pairResult?.team1 : pairResult?.team2
-            let isCounting = teamResult?.countingCourse == myCourseSide
+            let player    = team == "1" ? localTeam1 : localTeam2
+            let e         = entry(mySide, team, H)
+            let par       = localPars[safe: H - 1] ?? 4
+            let strokes   = player.map { strokesForPlayer($0, localHole: H, pairIdx: pairIdx) } ?? 0
+            let teamResult  = team == "1" ? pairResult?.team1 : pairResult?.team2
+            let isCounting  = teamResult?.countingCourse == myCourseSide
+            let isLinked    = isLinkedToScorecard(player)
 
             cell.configure(
-                name:      player?.name ?? "—",
-                subtitle:  localCourseName,
-                strokes:   strokes,
-                par:       par,
-                gross:     e.gross,
-                pickedUp:  e.pickedUp,
-                isCounting: isCounting,
-                readOnly:  false,
-                onGrossChange: { [weak self] newGross in
+                name:         player?.name ?? "—",
+                subtitle:     localCourseName,
+                strokes:      strokes,
+                par:          par,
+                gross:        e.gross,
+                pickedUp:     e.pickedUp,
+                isCounting:   isCounting,
+                readOnly:     false,
+                grossReadOnly: isLinked,
+                onGrossChange: isLinked ? { _ in } : { [weak self] newGross in
                     guard let self else { return }
                     var updated = self.allEntries[self.key(self.mySide, team, H)] ?? HoleEntry()
                     updated.gross    = newGross

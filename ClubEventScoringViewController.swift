@@ -1007,7 +1007,8 @@ final class ClubEventScoreCell: UITableViewCell {
                    gross:    Int,
                    pickedUp: Bool,
                    isCounting: Bool,
-                   readOnly: Bool = false,
+                   readOnly:      Bool = false,
+                   grossReadOnly: Bool = false,
                    onGrossChange:    @escaping (Int)  -> Void,
                    onPickedUpToggle: @escaping (Bool) -> Void) {
         self.currentGross     = gross
@@ -1023,12 +1024,15 @@ final class ClubEventScoreCell: UITableViewCell {
         if readOnly {
             dotsLabel.text      = "scored above ↑"
             dotsLabel.textColor = .secondaryLabel
+        } else if grossReadOnly {
+            dotsLabel.text      = "from scorecard"
+            dotsLabel.textColor = .secondaryLabel
         } else {
             dotsLabel.text      = strokes > 0 ? String(repeating: "●", count: strokes) : ""
             dotsLabel.textColor = .systemOrange
         }
-        minusButton.isHidden  = readOnly
-        plusButton.isHidden   = readOnly
+        minusButton.isHidden  = readOnly || grossReadOnly
+        plusButton.isHidden   = readOnly || grossReadOnly
         pickUpButton.isHidden = readOnly
         updateDisplay()
     }
