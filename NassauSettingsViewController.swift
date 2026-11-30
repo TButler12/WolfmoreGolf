@@ -166,7 +166,7 @@ final class NassauSettingsViewController: UIViewController, UITextFieldDelegate,
         remoteBtn.translatesAutoresizingMaskIntoConstraints = false
         remoteBtn.heightAnchor.constraint(equalToConstant: 48).isActive = true
         var remoteCfg = UIButton.Configuration.filled()
-        remoteCfg.title = "Remote Nassau"
+        remoteCfg.title = "Remote Match"
         remoteCfg.baseBackgroundColor = UIColor(red: 0.967, green: 0.941, blue: 0.690, alpha: 1)
         remoteCfg.baseForegroundColor = .label
         remoteCfg.cornerStyle = .large
@@ -359,7 +359,7 @@ final class NassauSettingsViewController: UIViewController, UITextFieldDelegate,
     private func showAcceptanceConfirmation() {
         let ac = UIAlertController(
             title: "Challenge Accepted! 🏌️",
-            message: "Play your round, then open Remote Nassau → View Matches and tap \"Apply Round & Calculate Results\".",
+            message: "Play your round, then open Remote Match → View Matches and tap \"Apply Round & Calculate Results\".",
             preferredStyle: .alert
         )
         ac.addAction(UIAlertAction(title: "Let's Play!", style: .default))

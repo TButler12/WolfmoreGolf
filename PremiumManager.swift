@@ -48,7 +48,7 @@ final class PremiumManager {
         var displayName: String {
             switch self {
             case .aiSummary:    return "AI Summary"
-            case .remoteNassau: return "Remote Nassau"
+            case .remoteNassau: return "Remote Match"
             case .liveWolf:     return "Live Wolf"
             }
         }

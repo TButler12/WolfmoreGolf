@@ -110,13 +110,13 @@ enum WolfActions {
         }
         pm.recordUse(.remoteNassau)
         pm.nudgeIfNeeded(for: .remoteNassau, from: presenter)
-        let ac = UIAlertController(title: "Remote Nassau", message: nil, preferredStyle: .actionSheet)
+        let ac = UIAlertController(title: "Remote Match", message: nil, preferredStyle: .actionSheet)
 
-        ac.addAction(UIAlertAction(title: "▶ Start Live Match", style: .default) { [weak presenter] _ in
+        ac.addAction(UIAlertAction(title: "▶ Start Remote Match", style: .default) { [weak presenter] _ in
             guard let presenter else { return }
             startLiveMatch(from: presenter)
         })
-        ac.addAction(UIAlertAction(title: "↩ Join Live Match", style: .default) { [weak presenter] _ in
+        ac.addAction(UIAlertAction(title: "↩ Join Remote Match", style: .default) { [weak presenter] _ in
             guard let presenter else { return }
             joinLiveMatch(from: presenter)
         })
@@ -176,6 +176,13 @@ enum WolfActions {
 
     // Unified entry point: presents a segmented sheet (Nassau 1v1 | Best Ball 2v2).
     static func startRemoteMatch(from presenter: UIViewController) {
+        let pm = PremiumManager.shared
+        guard pm.canUse(.remoteNassau) else {
+            presenter.present(PaywallViewController(feature: .remoteNassau), animated: true)
+            return
+        }
+        pm.recordUse(.remoteNassau)
+        pm.nudgeIfNeeded(for: .remoteNassau, from: presenter)
         guard let g = GameManager.shared.currentGame else {
             let alert = UIAlertController(
                 title: "No Active Game",
@@ -312,7 +319,7 @@ enum WolfActions {
 
     static func joinLiveMatch(from presenter: UIViewController) {
         let prompt = UIAlertController(
-            title: "Join Remote Nassau",
+            title: "Join Remote Match",
             message: "Enter the 6-character match code",
             preferredStyle: .alert
         )
@@ -350,7 +357,7 @@ enum WolfActions {
         }
 
         let picker = UIAlertController(
-            title: "Join Remote Nassau",
+            title: "Join Remote Match",
             message: "Who is playing this match?",
             preferredStyle: .actionSheet
         )
@@ -434,7 +441,7 @@ enum WolfActions {
             let isV2      = preview.games?.contains("press_v2") == true
             let rules     = rulesDescription(stake: stake, pressMode: pressMode, trigger: trigger, isV2: isV2)
             let msg = "Host: \(host)\n\(rules)\n\nRules are locked — set by the host."
-            let alert = UIAlertController(title: "Join Remote Nassau?", message: msg, preferredStyle: .alert)
+            let alert = UIAlertController(title: "Join Remote Match?", message: msg, preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in cont.resume(returning: false) })
             alert.addAction(UIAlertAction(title: "Join",   style: .default) { _ in cont.resume(returning: true)  })
             presenter.present(alert, animated: true)
@@ -636,6 +643,13 @@ enum WolfActions {
 
     // Single join entry point: fetches match, routes to Nassau or Best Ball join based on games tag.
     static func joinRemoteMatch(from presenter: UIViewController) {
+        let pm = PremiumManager.shared
+        guard pm.canUse(.remoteNassau) else {
+            presenter.present(PaywallViewController(feature: .remoteNassau), animated: true)
+            return
+        }
+        pm.recordUse(.remoteNassau)
+        pm.nudgeIfNeeded(for: .remoteNassau, from: presenter)
         let prompt = UIAlertController(
             title: "Join Match",
             message: "Enter the 6-character match code",

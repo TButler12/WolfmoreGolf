@@ -364,6 +364,17 @@ final class LiveConnectedViewController: UITableViewController {
             },
         ]))
 
+        result.append(Section(header: "MY MATCHES", rows: [
+            Row(title: "My Remote Matches",
+                subtitle: "Match history and active matches",
+                icon: "flag.2.crossed.fill",
+                tint: wolfGreen) { [weak self] in
+                guard let self else { return }
+                let vc = RemoteMatchesViewController()
+                self.navigationController?.pushViewController(vc, animated: true)
+            },
+        ]))
+
         result.append(Section(header: "JOIN", rows: [
             Row(title: "Join Club Event",
                 subtitle: "Enter a code, pick your group",

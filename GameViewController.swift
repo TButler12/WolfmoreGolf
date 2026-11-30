@@ -1176,7 +1176,7 @@ final class GameViewController: UIViewController, MFMessageComposeViewController
         let amber = UIColor(red: 0.831, green: 0.725, blue: 0.416, alpha: 1.0)
         let headerGreen = UIColor(red: 0.118, green: 0.227, blue: 0.165, alpha: 1.0)
         var cfg = UIButton.Configuration.filled()
-        cfg.title = "Remote Nassau"
+        cfg.title = "Remote Match"
         cfg.image = UIImage(systemName: "dot.radiowaves.left.and.right")
         cfg.imagePlacement = .leading
         cfg.imagePadding = 6
@@ -3684,7 +3684,7 @@ final class GameViewController: UIViewController, MFMessageComposeViewController
     private func showAcceptanceConfirmation() {
         let ac = UIAlertController(
             title: "Challenge Accepted! 🏌️",
-            message: "Play your round, then open Remote Nassau → View Matches and tap \"Apply Round & Calculate Results\".",
+            message: "Play your round, then open Remote Match → View Matches and tap \"Apply Round & Calculate Results\".",
             preferredStyle: .alert
         )
         ac.addAction(UIAlertAction(title: "Let's Play!", style: .default))
@@ -5806,7 +5806,7 @@ When scoring: set Prox if needed, choose the Wolf player, then tap Update Scores
             WolfActions.presentWatchLive(from: self)
         })
         let nassauAction = UIAlertAction(
-            title: "Remote Nassau\nImport an invite to join a live Nassau match",
+            title: "Remote Match\nImport an invite to join a remote match",
             style: .default) { [weak self] _ in
             guard let self else { return }
             WolfActions.joinLiveMatch(from: self)

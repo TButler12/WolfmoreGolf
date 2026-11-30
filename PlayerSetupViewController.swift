@@ -844,7 +844,7 @@ final class PlayerSetupViewController: UIViewController, UITextFieldDelegate {
         cfg.imagePadding = 6
         cfg.imagePlacement = .leading
         cfg.baseForegroundColor = green
-        cfg.attributedTitle = AttributedString("Remote Nassau", attributes: AttributeContainer([
+        cfg.attributedTitle = AttributedString("Remote Match", attributes: AttributeContainer([
             .font: UIFont.systemFont(ofSize: 17, weight: .medium),
             .foregroundColor: green
         ]))
