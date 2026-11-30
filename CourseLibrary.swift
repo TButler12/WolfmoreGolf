@@ -940,10 +940,16 @@ private let OLD_HEAD_ID = UUID(uuidString: "D101A001-0000-0000-0000-000000000010
 let OLD_HEAD_PARS: [Int] = [4,4,5,3,4,4, 5,4,4, 4,5,3, 4,5,3, 4,4,4]
 let OLD_HEAD_HCS:  [Int] = [11,7,13,1,15,5, 3,17,9, 2,12,8, 14,4,10, 6,18,16]
 
+// MARK: Royal County Down (Annesley Links)
+private let ROYAL_COUNTY_DOWN_ANNESLEY_ID = UUID(uuidString: "D101A001-0000-0000-0000-000000000041")!
+let ROYAL_COUNTY_DOWN_ANNESLEY_PARS:    [Int] = [4,4,3,4,4,4,3,4,4, 4,3,4,3,3,4,4,4,4]
+let ROYAL_COUNTY_DOWN_ANNESLEY_HCS:     [Int] = [11,5,9,17,7,1,15,13,3, 6,18,4,8,14,10,2,16,12]
+let ROYAL_COUNTY_DOWN_ANNESLEY_RED_HCS: [Int] = [13,5,17,9,3,1,15,11,7, 4,18,6,14,16,8,2,12,10]
+
 // MARK: Royal County Down (Championship)
 private let ROYAL_COUNTY_DOWN_CHAMP_ID = UUID(uuidString: "D101A001-0000-0000-0000-000000000011")!
-let ROYAL_COUNTY_DOWN_CHAMP_PARS: [Int] = [4,5,3,4,4,3, 5,4,4, 4,4,4, 3,5,4, 4,4,5]
-let ROYAL_COUNTY_DOWN_CHAMP_HCS:  [Int] = [9,1,17,5,3,15, 7,11,13, 14,2,10, 16,12,6, 8,18,4]
+let ROYAL_COUNTY_DOWN_CHAMP_PARS: [Int] = [5,4,4,3,4,4, 3,4,4, 3,4,5, 4,3,4, 4,4,5]
+let ROYAL_COUNTY_DOWN_CHAMP_HCS:  [Int] = [13,9,3,15,7,11, 17,1,5, 18,8,16, 4,12,2, 14,10,6]
 
 // MARK: Royal Oaks CC (Scheffler)
 private let ROYAL_OAKS_SCHEFFLER_ID = UUID(uuidString: "D101A001-0000-0000-0000-000000000012")!
@@ -952,8 +958,13 @@ let ROYAL_OAKS_SCHEFFLER_HCS:  [Int] = [6,8,2,16,10,12,4,18,14,5,3,17, 1,11,13,1
 
 // MARK: Royal Portrush (Dunluce)
 private let ROYAL_PORTRUSH_DUNLUCE_ID = UUID(uuidString: "D101A001-0000-0000-0000-000000000013")!
-let ROYAL_PORTRUSH_DUNLUCE_PARS: [Int] = [4,5,3,4,4,3, 5,4,4, 4,4,4, 3,5,4, 4,4,5]
-let ROYAL_PORTRUSH_DUNLUCE_HCS:  [Int] = [15,7,17,1,5,13, 9,3,11, 12,6,18, 14,16,4, 10,8,2]
+let ROYAL_PORTRUSH_DUNLUCE_PARS: [Int] = [4,5,3,4,4,3, 5,4,4, 4,4,5, 3,4,4, 3,4,4]
+let ROYAL_PORTRUSH_DUNLUCE_HCS:  [Int] = [11,5,17,1,15,7, 3,13,9, 12,8,4, 18,2,14, 6,16,10]
+
+// MARK: Royal Portrush (Valley)
+private let ROYAL_PORTRUSH_VALLEY_ID = UUID(uuidString: "D101A001-0000-0000-0000-000000000040")!
+let ROYAL_PORTRUSH_VALLEY_PARS: [Int] = [4,4,3,5,4,4,4,5,3, 4,5,4,3,4,3,5,3,4]
+let ROYAL_PORTRUSH_VALLEY_HCS:  [Int] = [11,7,15,9,1,5,13,3,17, 2,10,4,18,12,16,8,6,14]
 
 // MARK: Summit Club (Morikawa)
 private let SUMMIT_CLUB_MORIKAWA_ID = UUID(uuidString: "D101A001-0000-0000-0000-000000000014")!
@@ -18282,6 +18293,21 @@ private enum BuiltIns {
             address: "36 Golf Links Rd, Newcastle BT33 0AN, Northern Ireland"
         ),
         c(
+            ROYAL_COUNTY_DOWN_ANNESLEY_ID,
+            "Royal County Down (Annesley Links)",
+            ROYAL_COUNTY_DOWN_ANNESLEY_PARS,
+            ROYAL_COUNTY_DOWN_ANNESLEY_HCS,
+            country: "Northern Ireland",
+            state: nil,
+            type: "Private",
+            phone: "+44 28 4372 3314",
+            website: "https://www.royalcountydown.org",
+            address: "36 Golf Links Rd, Newcastle BT33 0AN, Northern Ireland",
+            teeSets: [
+                TeeSet(name: "Red", pars: ROYAL_COUNTY_DOWN_ANNESLEY_PARS, hcs: ROYAL_COUNTY_DOWN_ANNESLEY_RED_HCS),
+            ]
+        ),
+        c(
             ROYAL_PORTRUSH_DUNLUCE_ID,
             "Royal Portrush (Dunluce)",
             ROYAL_PORTRUSH_DUNLUCE_PARS,
@@ -18289,7 +18315,20 @@ private enum BuiltIns {
             country: "Northern Ireland",
             state: nil,
             architect: "Harry Colt / Martin Ebert redesign",
-            type: "Public",
+            type: "Private",
+            phone: "+44 28 7082 2311",
+            website: "https://www.royalportrushgolfclub.com",
+            address: "Dunluce Rd, Portrush BT56 8JQ, Northern Ireland"
+        ),
+        c(
+            ROYAL_PORTRUSH_VALLEY_ID,
+            "Royal Portrush (Valley)",
+            ROYAL_PORTRUSH_VALLEY_PARS,
+            ROYAL_PORTRUSH_VALLEY_HCS,
+            country: "Northern Ireland",
+            state: nil,
+            architect: "Harry Colt",
+            type: "Private",
             phone: "+44 28 7082 2311",
             website: "https://www.royalportrushgolfclub.com",
             address: "Dunluce Rd, Portrush BT56 8JQ, Northern Ireland"
