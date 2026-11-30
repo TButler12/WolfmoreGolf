@@ -475,7 +475,7 @@ final class LiveBestBallViewController: UIViewController {
 
     private func subscribeToScores() {
         let id = match.id
-        SupabaseService.shared.subscribeToRemoteBestBallHoles(matchId: id) { [weak self] row in
+        SupabaseService.shared.subscribeToRemoteBestBallHoles(matchId: id, onScore: { [weak self] row in
             guard let self else { return }
             let k = self.key(row.side, row.team, row.hole)
             var e = self.allEntries[k] ?? HoleEntry()
@@ -485,7 +485,11 @@ final class LiveBestBallViewController: UIViewController {
             self.allEntries[k] = e
             self.tableView.reloadData()
             self.refreshFooter()
-        }
+        }, onReady: { [weak self] in
+            // Re-fetch once the channel is live to pick up any rows inserted
+            // between the initial fetch and subscription activation.
+            Task { await self?.refreshScores() }
+        })
         SupabaseService.shared.subscribeToRemoteBestBallHoleUpdates(matchId: id) { [weak self] row in
             guard let self else { return }
             let k = self.key(row.side, row.team, row.hole)

@@ -677,9 +677,13 @@ final class SupabaseService {
     }
 
     // MARK: - Subscribe to remote Best Ball hole scores
+    // onReady is called on the main thread once the INSERT channel is fully subscribed.
+    // LiveBestBallViewController uses this to re-fetch after the channel is live, closing
+    // the race window between the initial fetch and channel activation.
     func subscribeToRemoteBestBallHoles(
         matchId: String,
-        onScore: @escaping (RemoteNassauHoleScore) -> Void
+        onScore: @escaping (RemoteNassauHoleScore) -> Void,
+        onReady: (() -> Void)? = nil
     ) {
         let channel = client.channel("rbbi-\(matchId)-\(UUID().uuidString)")
         holeScoreChannels["rbbi-\(matchId)"] = channel
@@ -699,6 +703,7 @@ final class SupabaseService {
         Task {
             do {
                 try await channel.subscribeWithError()
+                await MainActor.run { onReady?() }
             } catch {
                 print("ERROR remote best ball INSERT subscribe failed: \(error)")
             }
