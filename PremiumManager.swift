@@ -109,10 +109,14 @@ final class PremiumManager {
     }
 
     func canUse(_ feature: Feature) -> Bool {
-        isPremium || usageCount(for: feature) < feature.freeLimit
+        #if DEBUG
+        if debugForcePremiumActive { return true }
+        #endif
+        return isPremium || usageCount(for: feature) < feature.freeLimit
     }
 
     func recordUse(_ feature: Feature) {
+        guard !isPremium else { return }  // never consume free quota for premium (incl. debug) sessions
         let key = feature.usageKey
         UserDefaults.standard.set(UserDefaults.standard.integer(forKey: key) + 1, forKey: key)
         NotificationCenter.default.post(name: .premiumStatusChanged, object: nil)
