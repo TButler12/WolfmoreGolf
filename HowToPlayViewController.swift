@@ -142,6 +142,7 @@ fileprivate func makeWhichOneShouldICreateBody() -> NSAttributedString {
         ("Tournament",          "Official event with standings, locked settings, and multi-day support"),
         ("Club Event",          "Best ball + skins across multiple groups with a shared leaderboard"),
         ("Remote Nassau",       "1v1 Nassau match against a player on a different course"),
+        ("Remote Best Ball",    "2v2 match play across two courses — holes paired by HC rank, best net ball wins"),
         ("Calcutta",            "Auction pool — bid on players and calculate payouts after the round"),
         ("Co-Organizer Code",   "Enter a code to claim organizer access for someone else's event")
     ]
@@ -257,7 +258,7 @@ final class HowToPlayViewController: UIViewController {
             symbolColor: UIColor(red: 0.20, green: 0.38, blue: 0.55, alpha: 1),
             title: "Which One Should I Create?",
             body: "",
-            badges: ["Go Live", "Event Board", "Tournament", "Club Event", "Remote Nassau", "Calcutta"],
+            badges: ["Go Live", "Event Board", "Tournament", "Club Event", "Remote Nassau", "Remote Best Ball", "Calcutta"],
             attributedBody: makeWhichOneShouldICreateBody()
         ),
         HowToPlayPage(
@@ -273,6 +274,13 @@ final class HowToPlayViewController: UIViewController {
             title: "Remote Nassau Match",
             body: "Remote Nassau is a 1v1 Nassau bet — front 9, back 9, and total — between two players playing separate rounds, even on different courses. To start a match, tap the Remote Nassau button on the scoring screen (or go to Live & Tournaments → Create Remote Nassau Match), then share the invite code with your opponent. Your opponent joins from Live & Tournaments → Join Remote Nassau Match and pastes the code. Scores sync automatically as you each play. When both rounds are done, tap View Matches to see who won each bet.",
             badges: ["Remote Nassau", "Join Match", "Sync Scores"]
+        ),
+        HowToPlayPage(
+            systemImage: "person.2.fill",
+            symbolColor: UIColor(red: 0.18, green: 0.52, blue: 0.35, alpha: 1),
+            title: "Remote Best Ball",
+            body: "Remote Best Ball is a 2v2 match play bet across two separate courses. Each team has one player per course. Holes are paired by handicap rank — HC 1 on each course plays against each other, HC 2 against HC 2, and so on. The best net score from each team wins the hole. Front 9, back 9, and overall each carry a separate bet.\n\nTo start, tap Remote Best Ball on the scoring screen, pick your two players, set the stake and handicap allowance (100% or 90%), then share the invite code. The other team joins with the same code. Scores are entered on each player's scorecard and sync automatically.",
+            badges: ["Remote Best Ball", "2v2", "Match Play", "HC Pairing"]
         ),
         HowToPlayPage(
             systemImage: "trophy.fill",

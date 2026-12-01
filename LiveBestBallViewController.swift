@@ -79,6 +79,7 @@ final class LiveBestBallViewController: UIViewController {
     private weak var resultButton:       UIButton?
     private weak var footerContainer:    UIView?
     private weak var syncBannerLabel:    UILabel?
+    private weak var codeLineBtn:        UIButton?
 
     // MARK: - Lifecycle
 
@@ -240,6 +241,20 @@ final class LiveBestBallViewController: UIViewController {
             subLine.trailingAnchor.constraint(lessThanOrEqualTo: header.trailingAnchor, constant: -60),
         ])
 
+        let codeBtn = UIButton(type: .system)
+        codeBtn.translatesAutoresizingMaskIntoConstraints = false
+        let codeText = "Code \(match.code)"
+        codeBtn.setTitle(codeText, for: .normal)
+        codeBtn.titleLabel?.font = .monospacedSystemFont(ofSize: 11, weight: .medium)
+        codeBtn.setTitleColor(UIColor.white.withAlphaComponent(0.55), for: .normal)
+        codeBtn.addTarget(self, action: #selector(codeTapped), for: .touchUpInside)
+        header.addSubview(codeBtn)
+        codeLineBtn = codeBtn
+        NSLayoutConstraint.activate([
+            codeBtn.topAnchor.constraint(equalTo: subLine.bottomAnchor, constant: 2),
+            codeBtn.centerXAnchor.constraint(equalTo: header.centerXAnchor),
+        ])
+
         let prevBtn = makePillButton(title: "< Prev", action: #selector(prevHole))
         let nextBtn = makePillButton(title: "Next >", action: #selector(nextHole))
 
@@ -251,7 +266,7 @@ final class LiveBestBallViewController: UIViewController {
         header.addSubview(dotsContainer)
         NSLayoutConstraint.activate([
             prevBtn.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 16),
-            prevBtn.topAnchor.constraint(equalTo: subLine.bottomAnchor, constant: 10),
+            prevBtn.topAnchor.constraint(equalTo: codeBtn.bottomAnchor, constant: 6),
             prevBtn.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
 
             nextBtn.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -16),
@@ -363,6 +378,19 @@ final class LiveBestBallViewController: UIViewController {
     }
 
     // MARK: - Navigation actions
+
+    @objc private func codeTapped() {
+        let code = match.code
+        let link = "wolfmore://match?code=\(code)"
+        UIPasteboard.general.string = link
+        let avc = UIActivityViewController(activityItems: [link], applicationActivities: nil)
+        if let pop = avc.popoverPresentationController {
+            pop.sourceView = view
+            pop.sourceRect = CGRect(x: view.bounds.midX, y: 100, width: 0, height: 0)
+            pop.permittedArrowDirections = []
+        }
+        present(avc, animated: true)
+    }
 
     @objc private func backTapped() {
         let missing = (1...18).filter { !isLocalHoleScored($0) }

@@ -43,6 +43,7 @@ final class LiveNassauViewController: UIViewController {
     private let statusLabel = UILabel()
     private let tableView   = UITableView(frame: .zero, style: .insetGrouped)
     private var finalButton: UIButton?
+    private var codeButton:  UIButton?
 
     // MARK: - Lifecycle
 
@@ -108,6 +109,16 @@ final class LiveNassauViewController: UIViewController {
         statusLabel.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(statusLabel)
 
+        let codeBtn = UIButton(type: .system)
+        let codeText = match.map { "Code \($0.code)" } ?? "Code —"
+        codeBtn.setTitle(codeText, for: .normal)
+        codeBtn.titleLabel?.font = .monospacedSystemFont(ofSize: 12, weight: .medium)
+        codeBtn.setTitleColor(.secondaryLabel, for: .normal)
+        codeBtn.addTarget(self, action: #selector(codeTapped), for: .touchUpInside)
+        codeBtn.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(codeBtn)
+        codeButton = codeBtn
+
         tableView.dataSource          = self
         tableView.delegate            = self
         tableView.register(UITableViewCell.self, forCellReuseIdentifier: "SegCell")
@@ -132,7 +143,10 @@ final class LiveNassauViewController: UIViewController {
             statusLabel.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             statusLabel.trailingAnchor.constraint(equalTo: view.trailingAnchor),
 
-            tableView.topAnchor.constraint(equalTo: statusLabel.bottomAnchor, constant: 4),
+            codeBtn.topAnchor.constraint(equalTo: statusLabel.bottomAnchor, constant: 2),
+            codeBtn.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+
+            tableView.topAnchor.constraint(equalTo: codeBtn.bottomAnchor, constant: 2),
             tableView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             tableView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             tableView.bottomAnchor.constraint(equalTo: btn.topAnchor, constant: -12),
@@ -727,6 +741,21 @@ final class LiveNassauViewController: UIViewController {
         )
         ac.addAction(UIAlertAction(title: "Done", style: .default))
         present(ac, animated: true)
+    }
+
+    // MARK: - Code share
+
+    @objc private func codeTapped() {
+        guard let code = match?.code else { return }
+        let link = "wolfmore://match?code=\(code)"
+        UIPasteboard.general.string = link
+        let avc = UIActivityViewController(activityItems: [link], applicationActivities: nil)
+        if let pop = avc.popoverPresentationController {
+            pop.sourceView = view
+            pop.sourceRect = CGRect(x: view.bounds.midX, y: 60, width: 0, height: 0)
+            pop.permittedArrowDirections = []
+        }
+        present(avc, animated: true)
     }
 
     // MARK: - Refresh
