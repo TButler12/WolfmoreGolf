@@ -379,4 +379,45 @@ final class BestBallScorecardSyncTests: XCTestCase {
         XCTAssertEqual(q.pending.count, 16,
                        "calling enqueueBackfill twice must not produce duplicate ops")
     }
+
+    // The scorecard shows par as a *display default* in the text field for unplayed holes
+    // (GameViewController line 3150: `scoreFields[s].text = v.map(String.init) ?? String(par)`).
+    // That assignment is programmatic and never triggers scoreEdited (.editingChanged).
+    // g.scores[slot][hole] stays nil until the user taps "Update Scores" or types in the field.
+    // enqueueBackfill must therefore only queue holes that are non-nil and > 0.
+    func testBackfillSkipsUnplayedHoles_onlyEnteredHolesQueued() {
+        let q = BestBallSyncQueue(key: "test_bb_backfill_\(UUID().uuidString)")
+        defer { q.reset() }
+
+        var g = GameData()
+        while g.playerUUIDs.count < WOLF_MAX_PLAYERS { g.playerUUIDs.append(UUID()) }
+        for i in 0..<2 {
+            g.playerNames[i]     = "Player \(i + 1)"
+            g.playerActivated[i] = true
+            g.hcPlayers[i]       = i + 10
+        }
+
+        // Holes 1–4 entered (0-based: 0–3); holes 5–18 (0-based: 4–17) left nil
+        for slot in 0..<2 {
+            for hole in 0..<4 {
+                g.scores[slot][hole] = hole + 4   // e.g. 4, 5, 6, 7
+            }
+            // holes 4-17 remain nil — the scorecard would show par as display text,
+            // but g.scores[slot][4..17] is never written
+        }
+
+        let matchId = UUID().uuidString
+        g.remoteMatchIds        = [matchId]
+        g.remoteBestBallTeamMap = [matchId: [g.playerUUIDs[0].uuidString: "1",
+                                             g.playerUUIDs[1].uuidString: "2"]]
+        g.remoteNassauSideMap   = [matchId: "A"]
+        g.courseHCToPass        = Array(1...18)
+
+        q.enqueueBackfill(for: g)
+
+        XCTAssertEqual(q.pending.count, 8,
+                       "2 players × 4 entered holes = 8; unplayed holes (nil in g.scores) must not be queued")
+        XCTAssertEqual(Set(q.pending.map { $0.hole }), Set(1...4),
+                       "only holes 1–4 must appear; display-default par on 5–18 must not leak")
+    }
 }
