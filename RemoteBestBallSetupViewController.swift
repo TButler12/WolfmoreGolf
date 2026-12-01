@@ -8,6 +8,7 @@ final class RemoteBestBallSetupViewController: UIViewController {
         let slot:     Int
         let name:     String
         let courseHc: Int
+        let uuid:     UUID?
     }
 
     struct Config {

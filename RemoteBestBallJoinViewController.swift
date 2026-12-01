@@ -155,7 +155,8 @@ extension RemoteBestBallJoinViewController: UITableViewDataSource, UITableViewDe
         case (0, 0):
             cell.textLabel?.text       = "Host Course"
             let course = config.match.courseA ?? ""
-            cell.detailTextLabel?.text = course.isEmpty ? "—" : course
+            let isPlaceholder = course.isEmpty || course.caseInsensitiveCompare("WolfMore") == .orderedSame
+            cell.detailTextLabel?.text = isPlaceholder ? "—" : course
         case (0, 1):
             cell.textLabel?.text       = "Team 1 (Host)"
             cell.detailTextLabel?.text = hostTeam1Name

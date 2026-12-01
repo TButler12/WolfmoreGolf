@@ -222,8 +222,9 @@ enum WolfActions {
                   idx < g.playerNames.count else { return nil }
             let name = g.playerNames[idx].trimmingCharacters(in: .whitespacesAndNewlines)
             guard !name.isEmpty else { return nil }
-            let hc = g.hcPlayers[safe: idx] ?? 0
-            return RemoteBestBallSetupViewController.PlayerInfo(slot: idx, name: name, courseHc: hc)
+            let hc   = g.hcPlayers[safe: idx] ?? 0
+            let uuid = g.playerUUIDs[safe: idx]
+            return RemoteBestBallSetupViewController.PlayerInfo(slot: idx, name: name, courseHc: hc, uuid: uuid)
         }
         var bestBallVC: RemoteBestBallSetupViewController? = nil
         if bbPlayers.count >= 2 {
@@ -235,7 +236,7 @@ enum WolfActions {
             vc.onConfirm = { [weak presenter] team1, team2, stake, allowance in
                 guard let presenter else { return }
                 performBestBallCreate(team1: team1, team2: team2, stake: stake, allowance: allowance,
-                                      courseName: g.course.name, from: presenter)
+                                      courseName: bestBallCourseName(for: team1.slot, in: g), from: presenter)
             }
             bestBallVC = vc
         }
@@ -512,8 +513,9 @@ enum WolfActions {
                   idx < g.playerNames.count else { return nil }
             let name = g.playerNames[idx].trimmingCharacters(in: .whitespacesAndNewlines)
             guard !name.isEmpty else { return nil }
-            let hc = g.hcPlayers[safe: idx] ?? 0
-            return RemoteBestBallSetupViewController.PlayerInfo(slot: idx, name: name, courseHc: hc)
+            let hc   = g.hcPlayers[safe: idx] ?? 0
+            let uuid = g.playerUUIDs[safe: idx]
+            return RemoteBestBallSetupViewController.PlayerInfo(slot: idx, name: name, courseHc: hc, uuid: uuid)
         }
         guard activePlayers.count >= 2 else {
             let alert = UIAlertController(
@@ -533,7 +535,7 @@ enum WolfActions {
         setupVC.onConfirm = { [weak presenter] team1, team2, stake, allowance in
             guard let presenter else { return }
             performBestBallCreate(team1: team1, team2: team2, stake: stake, allowance: allowance,
-                                  courseName: g.course.name, from: presenter)
+                                  courseName: bestBallCourseName(for: team1.slot, in: g), from: presenter)
         }
         let nav = UINavigationController(rootViewController: setupVC)
         if let sheet = nav.sheetPresentationController {
@@ -551,10 +553,8 @@ enum WolfActions {
         courseName: String,
         from presenter: UIViewController
     ) {
-        // Capture stable UUIDs before entering the Task so they aren't affected by
-        // any normalizeShapes call that might regenerate missing slots mid-flight.
-        let uuid1 = GameManager.shared.currentGame?.playerUUIDs[safe: team1.slot]
-        let uuid2 = GameManager.shared.currentGame?.playerUUIDs[safe: team2.slot]
+        let uuid1 = team1.uuid
+        let uuid2 = team2.uuid
         Task {
             do {
                 let playing1 = Int((Double(team1.courseHc) * allowance).rounded())
@@ -684,8 +684,9 @@ enum WolfActions {
                   idx < g.playerNames.count else { return nil }
             let name = g.playerNames[idx].trimmingCharacters(in: .whitespacesAndNewlines)
             guard !name.isEmpty else { return nil }
-            let hc = g.hcPlayers[safe: idx] ?? 0
-            return RemoteBestBallSetupViewController.PlayerInfo(slot: idx, name: name, courseHc: hc)
+            let hc   = g.hcPlayers[safe: idx] ?? 0
+            let uuid = g.playerUUIDs[safe: idx]
+            return RemoteBestBallSetupViewController.PlayerInfo(slot: idx, name: name, courseHc: hc, uuid: uuid)
         }
         guard activePlayers.count >= 2 else {
             let alert = UIAlertController(
@@ -696,17 +697,17 @@ enum WolfActions {
             presenter.present(alert, animated: true)
             return
         }
-        let course = g.course.name.trimmingCharacters(in: .whitespacesAndNewlines)
         let config = RemoteBestBallJoinViewController.Config(
             match:         match,
             activePlayers: activePlayers,
-            joinerCourse:  course
+            joinerCourse:  bestBallCourseName(for: activePlayers[0].slot, in: g)
         )
         let joinVC = RemoteBestBallJoinViewController(config: config)
         joinVC.onConfirm = { [weak presenter] team1, team2 in
             guard let presenter else { return }
             executeJoinBestBall(match: match, team1: team1, team2: team2,
-                                course: course, allowance: match.hcAllowance ?? 1.0, from: presenter)
+                                course: bestBallCourseName(for: team1.slot, in: g),
+                                allowance: match.hcAllowance ?? 1.0, from: presenter)
         }
         let nav = UINavigationController(rootViewController: joinVC)
         if let sheet = nav.sheetPresentationController {
@@ -724,8 +725,8 @@ enum WolfActions {
         allowance: Double,
         from presenter: UIViewController
     ) {
-        let uuid1 = GameManager.shared.currentGame?.playerUUIDs[safe: team1.slot]
-        let uuid2 = GameManager.shared.currentGame?.playerUUIDs[safe: team2.slot]
+        let uuid1 = team1.uuid
+        let uuid2 = team2.uuid
         Task {
             do {
                 let playing1 = Int((Double(team1.courseHc) * allowance).rounded())
@@ -780,6 +781,20 @@ enum WolfActions {
                 await MainActor.run { showLiveMatchError(error, from: presenter) }
             }
         }
+    }
+
+    // MARK: - Best Ball helpers
+
+    // Returns "Course Name" or "Course Name (Tee Set)" for the given player slot.
+    // Returns "" when no course has been selected (name is the "WolfMore" placeholder).
+    private static func bestBallCourseName(for slot: Int, in g: GameData) -> String {
+        let name = g.course.name
+        guard name != "WolfMore", !name.isEmpty else { return "" }
+        let idx = g.playerTeeSetIndex[safe: slot] ?? 0
+        if idx > 0, let tee = g.course.teeSets[safe: idx - 1] {
+            return "\(name) (\(tee.name))"
+        }
+        return name
     }
 
     // MARK: - Match play gate helpers

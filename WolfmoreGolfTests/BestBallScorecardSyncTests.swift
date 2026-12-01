@@ -166,4 +166,99 @@ final class BestBallScorecardSyncTests: XCTestCase {
         XCTAssertEqual(decoded.matchId, "m3")
         XCTAssertEqual(decoded.hole, 4)
     }
+
+    // MARK: - Picking players 3 and 4 (slots 2 and 3)
+
+    // Simulates a 4-player round where the host assigns slot 2 to Team 1 and
+    // slot 3 to Team 2.  The resulting team map must resolve those slots' UUIDs
+    // and must NOT resolve slots 0 or 1.
+    func testPickingSlot2And3MapsCorrectStableIDs() {
+        var g = GameData()
+        while g.playerUUIDs.count < WOLF_MAX_PLAYERS { g.playerUUIDs.append(UUID()) }
+        for i in 0..<4 {
+            g.playerNames[i]     = "Player \(i + 1)"
+            g.playerActivated[i] = true
+            g.hcPlayers[i]       = i + 10
+        }
+
+        let uuid2 = g.playerUUIDs[2]
+        let uuid3 = g.playerUUIDs[3]
+
+        // Simulate performBestBallCreate picking slots 2 and 3
+        let team1 = RemoteBestBallSetupViewController.PlayerInfo(
+            slot: 2, name: g.playerNames[2], courseHc: g.hcPlayers[2],
+            uuid: g.playerUUIDs[safe: 2])
+        let team2 = RemoteBestBallSetupViewController.PlayerInfo(
+            slot: 3, name: g.playerNames[3], courseHc: g.hcPlayers[3],
+            uuid: g.playerUUIDs[safe: 3])
+
+        let matchId = UUID().uuidString
+        var teamMap: [String: String] = [:]
+        if let u1 = team1.uuid { teamMap[u1.uuidString] = "1" }
+        if let u2 = team2.uuid { teamMap[u2.uuidString] = "2" }
+        g.remoteBestBallTeamMap[matchId] = teamMap
+
+        XCTAssertEqual(teamMap[uuid2.uuidString], "1",
+                       "slot 2 UUID must map to team 1")
+        XCTAssertEqual(teamMap[uuid3.uuidString], "2",
+                       "slot 3 UUID must map to team 2")
+
+        // GameViewController scorecard lookup uses playerUUIDs[slot] — verify those resolve too
+        XCTAssertEqual(g.remoteBestBallTeamMap[matchId]?[g.playerUUIDs[2].uuidString], "1",
+                       "playerUUIDs[2] must resolve to team 1 in the stored map")
+        XCTAssertEqual(g.remoteBestBallTeamMap[matchId]?[g.playerUUIDs[3].uuidString], "2",
+                       "playerUUIDs[3] must resolve to team 2 in the stored map")
+
+        // Slots 0 and 1 were NOT picked — they must not appear in the team map
+        XCTAssertNil(g.remoteBestBallTeamMap[matchId]?[g.playerUUIDs[0].uuidString],
+                     "slot 0 must not be in the team map when slots 2 and 3 were picked")
+        XCTAssertNil(g.remoteBestBallTeamMap[matchId]?[g.playerUUIDs[1].uuidString],
+                     "slot 1 must not be in the team map when slots 2 and 3 were picked")
+    }
+
+    // Simulates the joiner picking slots 2 and 3 from their own 4-player round.
+    // UUID from PlayerInfo.uuid must be used directly — not looked up from playerUUIDs[slot]
+    // at join time — so the stable ID travels with whoever was picked.
+    func testJoinerPickingSlot2And3MapsCorrectStableIDs() {
+        var g = GameData()
+        while g.playerUUIDs.count < WOLF_MAX_PLAYERS { g.playerUUIDs.append(UUID()) }
+        for i in 0..<4 {
+            g.playerNames[i]     = "Joiner \(i + 1)"
+            g.playerActivated[i] = true
+            g.hcPlayers[i]       = i + 15
+        }
+
+        let uuid2 = g.playerUUIDs[2]
+        let uuid3 = g.playerUUIDs[3]
+
+        // Simulate executeJoinBestBall: uuid comes from PlayerInfo.uuid, not a slot lookup
+        let team1 = RemoteBestBallSetupViewController.PlayerInfo(
+            slot: 2, name: g.playerNames[2], courseHc: g.hcPlayers[2],
+            uuid: g.playerUUIDs[safe: 2])
+        let team2 = RemoteBestBallSetupViewController.PlayerInfo(
+            slot: 3, name: g.playerNames[3], courseHc: g.hcPlayers[3],
+            uuid: g.playerUUIDs[safe: 3])
+
+        // If a slot reassignment happened between picker display and join (edge case),
+        // the UUID is already locked in PlayerInfo — no late lookup
+        g.playerUUIDs[2] = UUID()  // simulate reassignment
+        g.playerUUIDs[3] = UUID()
+
+        let matchId = UUID().uuidString
+        var teamMap: [String: String] = [:]
+        if let u1 = team1.uuid { teamMap[u1.uuidString] = "1" }
+        if let u2 = team2.uuid { teamMap[u2.uuidString] = "2" }
+        g.remoteBestBallTeamMap[matchId] = teamMap
+
+        XCTAssertEqual(teamMap[uuid2.uuidString], "1",
+                       "UUID captured at picker time for slot 2 must map to team 1")
+        XCTAssertEqual(teamMap[uuid3.uuidString], "2",
+                       "UUID captured at picker time for slot 3 must map to team 2")
+
+        // The reassigned UUIDs are NOT in the map — the original UUIDs are
+        XCTAssertNil(teamMap[g.playerUUIDs[2].uuidString],
+                     "UUID assigned after picker close must not appear in team map")
+        XCTAssertNil(teamMap[g.playerUUIDs[3].uuidString],
+                     "UUID assigned after picker close must not appear in team map")
+    }
 }
