@@ -114,11 +114,11 @@ enum WolfActions {
 
         ac.addAction(UIAlertAction(title: "▶ Start Remote Match", style: .default) { [weak presenter] _ in
             guard let presenter else { return }
-            startLiveMatch(from: presenter)
+            showStartRemoteMatchSheet(from: presenter)
         })
-        ac.addAction(UIAlertAction(title: "↩ Join Remote Match", style: .default) { [weak presenter] _ in
+        ac.addAction(UIAlertAction(title: "↩ Join with Code", style: .default) { [weak presenter] _ in
             guard let presenter else { return }
-            joinLiveMatch(from: presenter)
+            joinRemoteMatch(from: presenter)
         })
         ac.addAction(UIAlertAction(title: "View Matches", style: .default) { [weak presenter] _ in
             guard let presenter else { return }
@@ -142,6 +142,32 @@ enum WolfActions {
             pop.permittedArrowDirections = []
         }
         presenter.present(ac, animated: true)
+    }
+
+    // Shows a Nassau vs Best Ball picker, used by the scoring page Remote Match sheet.
+    static func showStartRemoteMatchSheet(from presenter: UIViewController) {
+        let pm = PremiumManager.shared
+        guard pm.canUse(.remoteNassau) else {
+            presenter.present(PaywallViewController(feature: .remoteNassau), animated: true)
+            return
+        }
+        let sheet = UIAlertController(title: "Start Remote Match", message: nil, preferredStyle: .actionSheet)
+        sheet.addAction(UIAlertAction(title: "Nassau 1v1", style: .default) { [weak presenter] _ in
+            guard let presenter else { return }
+            startLiveMatch(from: presenter)
+        })
+        sheet.addAction(UIAlertAction(title: "Best Ball 2v2", style: .default) { [weak presenter] _ in
+            guard let presenter else { return }
+            startBestBallMatch(from: presenter)
+        })
+        sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        if let pop = sheet.popoverPresentationController {
+            pop.sourceView = presenter.view
+            pop.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY,
+                                    width: 0, height: 0)
+            pop.permittedArrowDirections = []
+        }
+        presenter.present(sheet, animated: true)
     }
 
     static func startLiveMatch(from presenter: UIViewController) {
@@ -315,27 +341,6 @@ enum WolfActions {
                 await MainActor.run { showLiveMatchError(error, from: presenter) }
             }
         }
-    }
-
-    static func joinLiveMatch(from presenter: UIViewController) {
-        let prompt = UIAlertController(
-            title: "Join Remote Match",
-            message: "Enter the 6-character match code",
-            preferredStyle: .alert
-        )
-        prompt.addTextField { tf in
-            tf.placeholder            = "WOLF42"
-            tf.autocapitalizationType = .allCharacters
-        }
-        prompt.addAction(UIAlertAction(title: "Cancel", style: .cancel))
-        prompt.addAction(UIAlertAction(title: "Join", style: .default) { [weak presenter] _ in
-            guard let presenter,
-                  let code = prompt.textFields?.first?.text?
-                      .trimmingCharacters(in: .whitespacesAndNewlines),
-                  !code.isEmpty else { return }
-            showJoinPlayerPicker(code: code, from: presenter)
-        })
-        presenter.present(prompt, animated: true)
     }
 
     private static func showJoinPlayerPicker(code: String, from presenter: UIViewController) {
@@ -694,10 +699,6 @@ enum WolfActions {
                 await MainActor.run { showLiveMatchError(error, code: code, from: presenter) }
             }
         }
-    }
-
-    static func joinBestBallMatch(from presenter: UIViewController) {
-        joinRemoteMatch(from: presenter)
     }
 
     @MainActor

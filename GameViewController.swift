@@ -485,12 +485,8 @@ final class GameViewController: UIViewController, MFMessageComposeViewController
         paintEverythingForCurrentHole()
         refreshTotalMoneyLabels()
         refreshTournamentBanner()
-        if GameManager.shared.currentGame?.remoteMatchId != nil {
-            installLiveNassauButtonIfNeeded()
-            liveNassauButton?.isHidden = false
-        } else {
-            liveNassauButton?.isHidden = true
-        }
+        installLiveNassauButtonIfNeeded()
+        liveNassauButton?.isHidden = false
         updateLiveTabBarVisibility()
         Task { await BestBallSyncQueue.shared.flush() }
         submitBestBallBackfill()
@@ -1192,7 +1188,7 @@ final class GameViewController: UIViewController, MFMessageComposeViewController
         let btn = UIButton(configuration: cfg)
         btn.addTarget(self, action: #selector(liveNassauTapped), for: .touchUpInside)
         btn.translatesAutoresizingMaskIntoConstraints = false
-        btn.isHidden = GameManager.shared.currentGame?.remoteMatchId == nil
+        btn.isHidden = false
         view.addSubview(btn)
 
         let bottomCon = btn.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -16)
@@ -1229,22 +1225,47 @@ final class GameViewController: UIViewController, MFMessageComposeViewController
     }
 
     @objc private func liveNassauTapped() {
-        guard let matchId = GameManager.shared.currentGame?.remoteMatchId else { return }
-        Task {
-            do {
-                let match = try await SupabaseService.shared.fetchMatch(id: matchId)
-                await MainActor.run {
-                    guard let nav = self.navigationController else { return }
-                    RemoteMatchRouter.open(match, from: nav)
+        let g = GameManager.shared.currentGame
+        let sheet = UIAlertController(title: "Remote Match", message: nil, preferredStyle: .actionSheet)
+
+        if let matchId = g?.remoteMatchId {
+            sheet.addAction(UIAlertAction(title: "Open Active Match", style: .default) { [weak self] _ in
+                guard let self else { return }
+                Task {
+                    do {
+                        let match = try await SupabaseService.shared.fetchMatch(id: matchId)
+                        await MainActor.run {
+                            guard let nav = self.navigationController else { return }
+                            RemoteMatchRouter.open(match, from: nav)
+                        }
+                    } catch {
+                        await MainActor.run {
+                            let ac = UIAlertController(title: "Error", message: error.localizedDescription,
+                                                       preferredStyle: .alert)
+                            ac.addAction(UIAlertAction(title: "OK", style: .default))
+                            self.present(ac, animated: true)
+                        }
+                    }
                 }
-            } catch {
-                await MainActor.run {
-                    let ac = UIAlertController(title: "Error", message: error.localizedDescription, preferredStyle: .alert)
-                    ac.addAction(UIAlertAction(title: "OK", style: .default))
-                    self.present(ac, animated: true)
-                }
-            }
+            })
         }
+
+        sheet.addAction(UIAlertAction(title: "Start Remote Match", style: .default) { [weak self] _ in
+            guard let self else { return }
+            WolfActions.showStartRemoteMatchSheet(from: self)
+        })
+        sheet.addAction(UIAlertAction(title: "Join with Code", style: .default) { [weak self] _ in
+            guard let self else { return }
+            WolfActions.joinRemoteMatch(from: self)
+        })
+        sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+
+        if let pop = sheet.popoverPresentationController {
+            pop.sourceView = view
+            pop.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.maxY - 40, width: 0, height: 0)
+            pop.permittedArrowDirections = []
+        }
+        present(sheet, animated: true)
     }
 
     // MARK: - Live Tab Bar
@@ -5923,7 +5944,7 @@ When scoring: set Prox if needed, choose the Wolf player, then tap Update Scores
             title: "Remote Match\nImport an invite to join a remote match",
             style: .default) { [weak self] _ in
             guard let self else { return }
-            WolfActions.joinLiveMatch(from: self)
+            WolfActions.joinRemoteMatch(from: self)
         }
         nassauAction.setValue(UIColor(red: 0.10, green: 0.33, blue: 0.18, alpha: 1.0), forKey: "titleTextColor")
         sheet.addAction(nassauAction)
