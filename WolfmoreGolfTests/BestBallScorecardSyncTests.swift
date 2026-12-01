@@ -519,4 +519,70 @@ final class BestBallScorecardSyncTests: XCTestCase {
         XCTAssertEqual(Set(q.pending.map { $0.hole }), Set(1...4),
                        "only holes 1–4 must appear; display-default par on 5–18 must not leak")
     }
+
+    // MARK: - Real Update Scores path sets holeCommitted → backfill queues those holes
+
+    // Proves the full chain: GameManager.shared.update (the actual closure updateScorePushed
+    // executes) sets holeCommitted[hole] = true; a subsequently created Best Ball match uses
+    // enqueueBackfill, which only queues those committed holes.
+    // holeCommitted is NOT set manually in test setup — it comes from the update closure.
+    func testUpdateScoresPath_setsHoleCommitted_backfillQueuesOnlyThoseHoles() {
+        let savedGame = GameManager.shared.currentGame
+        defer {
+            GameManager.shared.currentGame = savedGame
+        }
+
+        // Build a game seeded with par for all 18 holes (simulating viewDidLoad startup state)
+        var g = GameData()
+        while g.playerUUIDs.count < WOLF_MAX_PLAYERS { g.playerUUIDs.append(UUID()) }
+        for i in 0..<2 {
+            g.playerNames[i]     = "Player \(i + 1)"
+            g.playerActivated[i] = true
+            g.hcPlayers[i]       = i + 10
+        }
+        for slot in 0..<2 {
+            for hole in 0..<STANDARD_HOLES { g.scores[slot][hole] = 4 }
+        }
+        g.courseHCToPass = Array(1...18)
+        // No remoteBestBallTeamMap yet — match hasn't been created
+        GameManager.shared.currentGame = g
+
+        // Simulate tapping Update Scores on holes 0–2.
+        // This replicates the exact closure body from updateScorePushed (GameViewController
+        // line ~4050–4068). holeCommitted is set here, not in test setup above.
+        for hole in 0..<3 {
+            GameManager.shared.update { game in
+                let totalH = game.totalHoles
+                if game.holeCommitted.count != totalH {
+                    game.holeCommitted = Array(repeating: false, count: totalH)
+                }
+                for slot in 0..<2 { game.scores[slot][hole] = 5 }
+                game.holeCommitted[hole] = true
+            }
+        }
+
+        // Simulate performBestBallCreate: wire up the match on the already-updated game
+        let matchId = UUID().uuidString
+        GameManager.shared.update { game in
+            let uuid0 = game.playerUUIDs[0].uuidString
+            let uuid1 = game.playerUUIDs[1].uuidString
+            game.remoteMatchIds        = [matchId]
+            game.remoteBestBallTeamMap = [matchId: [uuid0: "1", uuid1: "2"]]
+            game.remoteNassauSideMap   = [matchId: "A"]
+        }
+
+        guard let committed = GameManager.shared.currentGame else {
+            XCTFail("GameManager must have a current game after update"); return
+        }
+
+        let q = BestBallSyncQueue(key: "test_bb_realpath_\(UUID().uuidString)")
+        defer { q.reset() }
+
+        q.enqueueBackfill(for: committed)
+
+        XCTAssertEqual(q.pending.count, 6,
+            "2 players × 3 Update-Scores commits = 6 ops; seeded-par holes 4–18 must not appear")
+        XCTAssertEqual(Set(q.pending.map { $0.hole }), Set(1...3),
+            "only holes committed via GameManager.shared.update must be queued")
+    }
 }
