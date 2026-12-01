@@ -55,6 +55,10 @@ final class BestBallSyncQueue {
             guard let teamMap = game.remoteBestBallTeamMap[matchId],
                   let side = game.remoteNassauSideMap?[matchId] else { continue }
             for hole in 0..<game.totalHoles {
+                // Only send holes the scorer explicitly committed via Update Scores.
+                // seedScoresWithParsForActivePlayers fills g.scores with par for every hole
+                // at app launch; holeCommitted remains false until Update Scores is tapped.
+                guard game.holeCommitted[safe: hole] == true else { continue }
                 let courseIdx = game.courseHoleIndex(for: hole)
                 let hc = game.courseHCToPass[safe: courseIdx] ?? (courseIdx + 1)
                 for (slot, uuid) in game.playerUUIDs.enumerated() {

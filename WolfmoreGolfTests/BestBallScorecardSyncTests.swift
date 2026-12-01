@@ -310,37 +310,79 @@ final class BestBallScorecardSyncTests: XCTestCase {
                      "UUID assigned after picker close must not appear in team map")
     }
 
-    // MARK: - Score-commit guard (Bug 1: par display-default must not leak as a real score)
+    // MARK: - Backfill gated on holeCommitted (Bug 1: par-seeded scores must not leak)
 
-    // GameViewController line 3150 sets `scoreFields[s].text = v.map(String.init) ?? String(par)`
-    // for unscored holes. If the user taps Update Scores without typing, the displayed par was
-    // committed as a real score (confirmed in production DB for match JJUFQB — 18 rows instead
-    // of 6). The fix: bestBallResolveCommitScore returns nil when fieldIsDirty is false and
-    // existingScore is nil, regardless of what text is displayed.
+    // GameManager.seedScoresWithParsForActivePlayers fills g.scores with par for ALL 18 holes
+    // at app launch (called from GameViewController.viewDidLoad for non-tournament games).
+    // enqueueBackfill must only send holes the scorer explicitly committed via Update Scores
+    // (holeCommitted[hole] == true). Without this gate all 18 seeded par scores leak to Supabase
+    // even when only N holes were actually played — confirmed for match JJUFQB.
 
-    func testResolveCommitScore_parDefault_unscoredHole_returnsNil() {
-        // Field shows "4" (par), hole unscored (nil), user never typed (not dirty).
-        // Before fix: Int("4") = 4 — par default committed as a real score. FAILS.
-        // After fix: returns nil — par hint is not persisted.
-        XCTAssertNil(
-            bestBallResolveCommitScore(displayedText: "4", existingScore: nil, fieldIsDirty: false),
-            "par display-default for unscored hole must not be committed")
+    func testBackfill_parSeededAllHoles_noCommits_queuesNothing() {
+        // Simulates app launch: seedScoresWithParsForActivePlayers writes par (4) for all 18 holes,
+        // but the user has not tapped Update Scores on any hole (holeCommitted all false).
+        // Before fix: all 18 seeded pars were submitted. After fix: 0 ops.
+        let q = BestBallSyncQueue(key: "test_bb_seed_\(UUID().uuidString)")
+        defer { q.reset() }
+
+        var g = GameData()
+        while g.playerUUIDs.count < WOLF_MAX_PLAYERS { g.playerUUIDs.append(UUID()) }
+        for i in 0..<2 {
+            g.playerNames[i]     = "Player \(i + 1)"
+            g.playerActivated[i] = true
+            g.hcPlayers[i]       = i + 10
+        }
+        // Seed all 18 holes with par (simulating seedScoresWithParsForActivePlayers)
+        for slot in 0..<2 {
+            for hole in 0..<STANDARD_HOLES { g.scores[slot][hole] = 4 }
+        }
+        // holeCommitted stays all-false — no Update Scores tapped
+        let matchId = UUID().uuidString
+        g.remoteMatchIds        = [matchId]
+        g.remoteBestBallTeamMap = [matchId: [g.playerUUIDs[0].uuidString: "1",
+                                             g.playerUUIDs[1].uuidString: "2"]]
+        g.remoteNassauSideMap   = [matchId: "A"]
+        g.courseHCToPass        = Array(1...18)
+
+        q.enqueueBackfill(for: g)
+
+        XCTAssertEqual(q.pending.count, 0,
+            "par-seeded scores with no holeCommitted must not be submitted (confirmed bug JJUFQB)")
     }
 
-    func testResolveCommitScore_userTypedPar_dirty_commits() {
-        // User explicitly typed "4" (even though it matches par default).
-        XCTAssertEqual(
-            bestBallResolveCommitScore(displayedText: "4", existingScore: nil, fieldIsDirty: true),
-            4,
-            "explicitly entered par score must be committed")
-    }
+    func testBackfill_parSeededAllHoles_sixCommitted_queues12Rows() {
+        // User scored holes 1–6 (tapping Update Scores each time → holeCommitted[0..5] = true).
+        // Holes 7–18 have seeded par in g.scores but holeCommitted is false — must be skipped.
+        let q = BestBallSyncQueue(key: "test_bb_seed2_\(UUID().uuidString)")
+        defer { q.reset() }
 
-    func testResolveCommitScore_existingScore_reconfirm_commits() {
-        // Hole was previously scored — re-tapping Update Scores must write the new value.
-        XCTAssertEqual(
-            bestBallResolveCommitScore(displayedText: "5", existingScore: 4, fieldIsDirty: false),
-            5,
-            "re-committing a previously scored hole must write the new displayed value")
+        var g = GameData()
+        while g.playerUUIDs.count < WOLF_MAX_PLAYERS { g.playerUUIDs.append(UUID()) }
+        for i in 0..<2 {
+            g.playerNames[i]     = "Player \(i + 1)"
+            g.playerActivated[i] = true
+            g.hcPlayers[i]       = i + 10
+        }
+        // Seed all 18 holes with par (simulating seedScoresWithParsForActivePlayers)
+        for slot in 0..<2 {
+            for hole in 0..<STANDARD_HOLES { g.scores[slot][hole] = 4 }
+        }
+        // Mark only holes 0–5 as committed (Update Scores tapped for holes 1–6)
+        for hole in 0..<6 { g.holeCommitted[hole] = true }
+
+        let matchId = UUID().uuidString
+        g.remoteMatchIds        = [matchId]
+        g.remoteBestBallTeamMap = [matchId: [g.playerUUIDs[0].uuidString: "1",
+                                             g.playerUUIDs[1].uuidString: "2"]]
+        g.remoteNassauSideMap   = [matchId: "A"]
+        g.courseHCToPass        = Array(1...18)
+
+        q.enqueueBackfill(for: g)
+
+        XCTAssertEqual(q.pending.count, 12,
+            "2 players × 6 committed holes = 12 ops; seeded-par holes 7–18 must not appear")
+        XCTAssertEqual(Set(q.pending.map { $0.hole }), Set(1...6),
+            "only holes 1–6 (holeCommitted) must be queued")
     }
 
     // MARK: - Nassau-submit guard (Bug 2: Nassau path must not fire for Best Ball matches)
@@ -377,12 +419,13 @@ final class BestBallScorecardSyncTests: XCTestCase {
             g.playerActivated[i] = true
             g.hcPlayers[i]       = i + 10
         }
-        // Score holes 1–8 (0-based: 0–7) for both players; holes 9–17 unscored (nil)
+        // Score holes 1–8 (0-based: 0–7) and mark them committed; holes 9–17 unscored (nil)
         for slot in 0..<2 {
             for hole in 0..<8 {
                 g.scores[slot][hole] = hole + 4
             }
         }
+        for hole in 0..<8 { g.holeCommitted[hole] = true }
         let matchId = UUID().uuidString
         let uuid0   = g.playerUUIDs[0]
         let uuid1   = g.playerUUIDs[1]
@@ -454,14 +497,13 @@ final class BestBallScorecardSyncTests: XCTestCase {
             g.hcPlayers[i]       = i + 10
         }
 
-        // Holes 1–4 entered (0-based: 0–3); holes 5–18 (0-based: 4–17) left nil
+        // Holes 1–4 entered and committed; holes 5–18 left nil and uncommitted
         for slot in 0..<2 {
             for hole in 0..<4 {
                 g.scores[slot][hole] = hole + 4   // e.g. 4, 5, 6, 7
             }
-            // holes 4-17 remain nil — the scorecard would show par as display text,
-            // but g.scores[slot][4..17] is never written
         }
+        for hole in 0..<4 { g.holeCommitted[hole] = true }
 
         let matchId = UUID().uuidString
         g.remoteMatchIds        = [matchId]

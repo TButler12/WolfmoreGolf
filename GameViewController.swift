@@ -154,8 +154,7 @@ final class GameViewController: UIViewController, MFMessageComposeViewController
     private var hasPromptedFront9Submit = false
     private var proxButtons: [UIButton] { [p0, p1, p2, p3, p4] + [p5, p6].compactMap { $0 } }
 
-    private var currentHole: Int = 0 { didSet { if currentHole != oldValue { dirtyScoreSeats = [] } } }
-    private var dirtyScoreSeats: Set<Int> = []
+    private var currentHole: Int = 0
 
     // Programmatic header labels replacing the fixed "Hole / Par" storyboard labels
     private weak var holeInfoLabel: UILabel?
@@ -4062,10 +4061,7 @@ final class GameViewController: UIViewController, MFMessageComposeViewController
             for s in 0..<slots {
                 let seat = scoreFields[s].tag
                 guard (0..<g.activePlayerLimit).contains(seat) else { continue }
-                g.scores[seat][hole] = bestBallResolveCommitScore(
-                    displayedText: scoreFields[s].text,
-                    existingScore: g.scores[seat][hole],
-                    fieldIsDirty:  dirtyScoreSeats.contains(seat))
+                g.scores[seat][hole] = Int(scoreFields[s].text ?? "")
             }
 
             g.holeCommitted[hole] = true
@@ -5704,7 +5700,6 @@ final class GameViewController: UIViewController, MFMessageComposeViewController
     @objc private func scoreChanged(_ sender: UITextField) {
         sender.backgroundColor = .secondarySystemBackground
         let seat = sender.tag
-        dirtyScoreSeats.insert(seat)
         let val = Int(sender.text ?? "")          // nil if blank or non-numeric
 
         GameManager.shared.update { g in
