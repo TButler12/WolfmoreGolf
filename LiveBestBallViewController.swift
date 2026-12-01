@@ -107,6 +107,9 @@ final class LiveBestBallViewController: UIViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         navigationController?.setNavigationBarHidden(true, animated: animated)
+        if let g = GameManager.shared.currentGame {
+            BestBallSyncQueue.shared.enqueueBackfill(for: g)
+        }
         Task { await BestBallSyncQueue.shared.flush() }
         refreshSyncBanner()
     }

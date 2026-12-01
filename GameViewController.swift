@@ -3866,30 +3866,9 @@ final class GameViewController: UIViewController, MFMessageComposeViewController
     }
 
     private func submitBestBallBackfill() {
-        guard let g = GameManager.shared.currentGame,
-              !g.remoteBestBallTeamMap.isEmpty else { return }
-        for hole in 0..<g.totalHoles {
-            guard g.holeCommitted[safe: hole] == true else { continue }
-            let hc = g.course.holeHandicaps[safe: hole] ?? (hole + 1)
-            for matchId in g.remoteMatchIds {
-                guard let teamMap = g.remoteBestBallTeamMap[matchId],
-                      let side = g.remoteNassauSideMap?[matchId] else { continue }
-                for (slot, uuid) in g.playerUUIDs.enumerated() {
-                    guard let team = teamMap[uuid.uuidString] else { continue }
-                    guard g.playerActivated[safe: slot] == true else { continue }
-                    guard let gross = g.scores[safe: slot]?[safe: hole] ?? nil, gross > 0 else { continue }
-                    let playerHc = g.hcPlayers[safe: slot] ?? 0
-                    let name     = g.playerNames[safe: slot]
-                    let sub = BestBallHoleSubmission(
-                        team: team, grossScore: gross, pickUp: false,
-                        handicap: hc, playerHc: playerHc, playerName: name)
-                    Task {
-                        try? await SupabaseService.shared.submitBestBallHole(
-                            matchId: matchId, side: side, hole: hole + 1, submission: sub)
-                    }
-                }
-            }
-        }
+        guard let g = GameManager.shared.currentGame else { return }
+        BestBallSyncQueue.shared.enqueueBackfill(for: g)
+        Task { await BestBallSyncQueue.shared.flush() }
     }
 
     // MARK: - Remote Nassau Import

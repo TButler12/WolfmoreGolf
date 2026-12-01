@@ -603,6 +603,10 @@ enum WolfActions {
                     if let u2 = uuid2 { teamMap[u2.uuidString] = "2" }
                     if !teamMap.isEmpty { g.remoteBestBallTeamMap[match.id] = teamMap }
                 }
+                if let g = GameManager.shared.currentGame {
+                    BestBallSyncQueue.shared.enqueueBackfill(for: g)
+                    Task { await BestBallSyncQueue.shared.flush() }
+                }
                 NotificationCenter.default.post(name: NSNotification.Name("RemoteMatchDidStart"), object: nil)
                 await MainActor.run {
                     let link = "wolfmore://match?code=\(match.code)"
@@ -775,6 +779,10 @@ enum WolfActions {
                     if let u1 = uuid1 { teamMap[u1.uuidString] = "1" }
                     if let u2 = uuid2 { teamMap[u2.uuidString] = "2" }
                     if !teamMap.isEmpty { g.remoteBestBallTeamMap[joined.id] = teamMap }
+                }
+                if let g = GameManager.shared.currentGame {
+                    BestBallSyncQueue.shared.enqueueBackfill(for: g)
+                    Task { await BestBallSyncQueue.shared.flush() }
                 }
                 NotificationCenter.default.post(name: NSNotification.Name("RemoteMatchDidStart"), object: nil)
                 await MainActor.run {

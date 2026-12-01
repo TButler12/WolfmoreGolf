@@ -309,4 +309,74 @@ final class BestBallScorecardSyncTests: XCTestCase {
         XCTAssertNil(teamMap[g.playerUUIDs[3].uuidString],
                      "UUID assigned after picker close must not appear in team map")
     }
+
+    // MARK: - Mid-round backfill
+
+    private func makeBackfillGame(side: String) -> (game: GameData, matchId: String) {
+        var g = GameData()
+        while g.playerUUIDs.count < WOLF_MAX_PLAYERS { g.playerUUIDs.append(UUID()) }
+        for i in 0..<2 {
+            g.playerNames[i]     = "Player \(i + 1)"
+            g.playerActivated[i] = true
+            g.hcPlayers[i]       = i + 10
+        }
+        // Score holes 1–8 (0-based: 0–7) for both players; holes 9–17 unscored (nil)
+        for slot in 0..<2 {
+            for hole in 0..<8 {
+                g.scores[slot][hole] = hole + 4
+            }
+        }
+        let matchId = UUID().uuidString
+        let uuid0   = g.playerUUIDs[0]
+        let uuid1   = g.playerUUIDs[1]
+        g.remoteMatchIds        = [matchId]
+        g.remoteBestBallTeamMap = [matchId: [uuid0.uuidString: "1", uuid1.uuidString: "2"]]
+        g.remoteNassauSideMap   = [matchId: side]
+        g.courseHCToPass        = Array(1...18)
+        return (g, matchId)
+    }
+
+    func testBackfillAfterCreate_enqueues16Rows() {
+        let q = BestBallSyncQueue(key: "test_bb_backfill_\(UUID().uuidString)")
+        defer { q.reset() }
+        let (game, matchId) = makeBackfillGame(side: "A")
+
+        q.enqueueBackfill(for: game)
+
+        XCTAssertEqual(q.pending.count, 16,
+                       "2 players × 8 scored holes = 16 ops")
+        XCTAssertTrue(q.pending.allSatisfy { $0.matchId == matchId },
+                      "every op must carry the correct matchId")
+        XCTAssertTrue(q.pending.allSatisfy { $0.side == "A" },
+                      "create side must be A")
+        XCTAssertEqual(Set(q.pending.map { $0.hole }), Set(1...8),
+                       "ops must cover exactly holes 1–8")
+    }
+
+    func testBackfillAfterJoin_enqueues16Rows() {
+        let q = BestBallSyncQueue(key: "test_bb_backfill_\(UUID().uuidString)")
+        defer { q.reset() }
+        let (game, matchId) = makeBackfillGame(side: "B")
+
+        q.enqueueBackfill(for: game)
+
+        XCTAssertEqual(q.pending.count, 16,
+                       "2 players × 8 scored holes = 16 ops")
+        XCTAssertTrue(q.pending.allSatisfy { $0.matchId == matchId })
+        XCTAssertTrue(q.pending.allSatisfy { $0.side == "B" },
+                      "join side must be B")
+        XCTAssertEqual(Set(q.pending.map { $0.hole }), Set(1...8))
+    }
+
+    func testBackfillIdempotent_noDuplicates() {
+        let q = BestBallSyncQueue(key: "test_bb_backfill_\(UUID().uuidString)")
+        defer { q.reset() }
+        let (game, _) = makeBackfillGame(side: "A")
+
+        q.enqueueBackfill(for: game)
+        q.enqueueBackfill(for: game)   // second call must not add duplicates
+
+        XCTAssertEqual(q.pending.count, 16,
+                       "calling enqueueBackfill twice must not produce duplicate ops")
+    }
 }

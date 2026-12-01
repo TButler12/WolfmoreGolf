@@ -47,6 +47,34 @@ final class BestBallSyncQueue {
         save()
     }
 
+    /// Enqueues an upsert for every already-scored hole for every linked player.
+    /// Safe to call multiple times — enqueue() deduplicates by (matchId, side, team, hole).
+    func enqueueBackfill(for game: GameData) {
+        guard !game.remoteBestBallTeamMap.isEmpty else { return }
+        for matchId in game.remoteMatchIds {
+            guard let teamMap = game.remoteBestBallTeamMap[matchId],
+                  let side = game.remoteNassauSideMap?[matchId] else { continue }
+            for hole in 0..<game.totalHoles {
+                let courseIdx = game.courseHoleIndex(for: hole)
+                let hc = game.courseHCToPass[safe: courseIdx] ?? (courseIdx + 1)
+                for (slot, uuid) in game.playerUUIDs.enumerated() {
+                    guard game.playerActivated[safe: slot] == true else { continue }
+                    guard let team = teamMap[uuid.uuidString] else { continue }
+                    guard let gross = game.scores[safe: slot]?[safe: hole] ?? nil,
+                          gross > 0 else { continue }
+                    let playerHc = game.hcPlayers[safe: slot] ?? 0
+                    let name = game.playerNames[safe: slot]
+                    enqueue(PendingBestBallOp(
+                        kind: .upsert,
+                        matchId: matchId, side: side, team: team,
+                        hole: hole + 1,
+                        grossScore: gross, pickUp: false,
+                        handicap: hc, playerHc: playerHc, playerName: name))
+                }
+            }
+        }
+    }
+
     // Clears per-op backoff then flushes immediately.
     // Call when connectivity is restored or the app comes to foreground —
     // events that make the previous failure reason irrelevant.
