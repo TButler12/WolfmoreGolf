@@ -393,27 +393,7 @@ final class LiveBestBallViewController: UIViewController {
     }
 
     @objc private func backTapped() {
-        let missing = (1...18).filter { !isLocalHoleScored($0) }
-        guard !missing.isEmpty else {
-            navigationController?.popViewController(animated: true)
-            return
-        }
-        let holeList = missing.map { "#\($0)" }.joined(separator: ", ")
-        let alert = UIAlertController(
-            title: "Holes Not Scored",
-            message: "\(localCourseName) holes \(holeList) have no score. Jump there to fix?",
-            preferredStyle: .alert
-        )
-        alert.addAction(UIAlertAction(title: "Go to Hole \(missing[0])", style: .default) { [weak self] _ in
-            guard let self else { return }
-            self.currentLocalHole = missing[0]
-            self.refreshHeader()
-            self.tableView.reloadData()
-        })
-        alert.addAction(UIAlertAction(title: "Leave Anyway", style: .destructive) { [weak self] _ in
-            self?.navigationController?.popViewController(animated: true)
-        })
-        present(alert, animated: true)
+        navigationController?.popViewController(animated: true)
     }
 
     @objc private func prevHole() {
