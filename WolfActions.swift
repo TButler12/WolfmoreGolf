@@ -147,6 +147,7 @@ enum WolfActions {
 
     static func startLiveMatch(from presenter: UIViewController) {
         guard let g = GameManager.shared.currentGame else { return }
+        guard !blockIfNoRealCourse(g.course.name, from: presenter) else { return }
         let nassau = g.nassauState
         let activePlayers: [(slot: Int, name: String)] = (0..<MAX_PLAYERS).compactMap { idx in
             guard idx < g.playerActivated.count, g.playerActivated[idx],
@@ -193,6 +194,7 @@ enum WolfActions {
             presenter.present(alert, animated: true)
             return
         }
+        guard !blockIfNoRealCourse(g.course.name, from: presenter) else { return }
         let nassau = g.nassauState
         let baseStake = nassau?.settings.baseStake ?? Double(g.baseGameStake)
 
@@ -508,6 +510,7 @@ enum WolfActions {
 
     static func startBestBallMatch(from presenter: UIViewController) {
         guard let g = GameManager.shared.currentGame else { return }
+        guard !blockIfNoRealCourse(g.course.name, from: presenter) else { return }
         let activePlayers: [RemoteBestBallSetupViewController.PlayerInfo] = (0..<MAX_PLAYERS).compactMap { idx in
             guard idx < g.playerActivated.count, g.playerActivated[idx],
                   idx < g.playerNames.count else { return nil }
@@ -665,10 +668,14 @@ enum WolfActions {
         Task {
             do {
                 let match = try await SupabaseService.shared.fetchMatch(code: code)
-                if match.games?.contains("best_ball_v1") == true {
-                    await MainActor.run { showBestBallJoinVC(match: match, from: presenter) }
-                } else {
-                    await MainActor.run { showJoinPlayerPicker(code: code, from: presenter) }
+                await MainActor.run {
+                    let courseName = GameManager.shared.currentGame?.course.name ?? ""
+                    guard !blockIfNoRealCourse(courseName, from: presenter) else { return }
+                    if match.games?.contains("best_ball_v1") == true {
+                        showBestBallJoinVC(match: match, from: presenter)
+                    } else {
+                        showJoinPlayerPicker(code: code, from: presenter)
+                    }
                 }
             } catch {
                 await MainActor.run { showLiveMatchError(error, code: code, from: presenter) }
@@ -781,6 +788,25 @@ enum WolfActions {
                 await MainActor.run { showLiveMatchError(error, from: presenter) }
             }
         }
+    }
+
+    // MARK: - Course guard
+
+    /// Returns true (and presents an alert) when the current course is the "WolfMore"
+    /// placeholder.  Both Best Ball and Nassau require a real course — hole handicaps are
+    /// needed to rank and pair holes correctly.
+    @discardableResult
+    private static func blockIfNoRealCourse(_ courseName: String, from presenter: UIViewController) -> Bool {
+        guard courseName == "WolfMore" || courseName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return false
+        }
+        let alert = UIAlertController(
+            title: "Course Required",
+            message: "Select your course before starting a Remote Match — hole handicaps are needed to pair holes.",
+            preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "OK", style: .default))
+        presenter.present(alert, animated: true)
+        return true
     }
 
     // MARK: - Best Ball helpers

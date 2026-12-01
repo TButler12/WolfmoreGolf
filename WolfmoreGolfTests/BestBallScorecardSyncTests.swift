@@ -167,6 +167,54 @@ final class BestBallScorecardSyncTests: XCTestCase {
         XCTAssertEqual(decoded.hole, 4)
     }
 
+    // MARK: - Picker offers all round players
+
+    // Replicates the activePlayers build from startBestBallMatch / showBestBallJoinVC and
+    // the pickPlayer filter logic from RemoteBestBallSetupViewController / JoinViewController.
+    // For a 4-player round the picker must offer all 4 players, excluding only the player
+    // already on the opposing team.
+    func testPickerOffersAllFourPlayersInFoursome() {
+        var g = GameData()
+        while g.playerUUIDs.count < WOLF_MAX_PLAYERS { g.playerUUIDs.append(UUID()) }
+        for i in 0..<4 {
+            g.playerNames[i]     = "Player \(i + 1)"
+            g.playerActivated[i] = true
+            g.hcPlayers[i]       = i + 10
+        }
+
+        // Build activePlayers exactly as startBestBallMatch does
+        let activePlayers: [RemoteBestBallSetupViewController.PlayerInfo] = (0..<MAX_PLAYERS).compactMap { idx in
+            guard idx < g.playerActivated.count, g.playerActivated[idx],
+                  idx < g.playerNames.count else { return nil }
+            let name = g.playerNames[idx].trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !name.isEmpty else { return nil }
+            return RemoteBestBallSetupViewController.PlayerInfo(
+                slot: idx, name: name, courseHc: g.hcPlayers[safe: idx] ?? 0,
+                uuid: g.playerUUIDs[safe: idx])
+        }
+
+        XCTAssertEqual(activePlayers.count, 4,
+                       "4 activated players must all appear in activePlayers")
+
+        // pickPlayer(for: 1) logic: team2 is at slot 1 by default; available = all except slot 1
+        let team2DefaultSlot = activePlayers[1].slot   // == 1
+        let availableForTeam1 = activePlayers.filter { $0.slot != team2DefaultSlot }
+        XCTAssertEqual(availableForTeam1.count, 3,
+                       "Team 1 picker must offer 3 players (all except Team 2's current player)")
+        XCTAssertTrue(availableForTeam1.contains { $0.slot == 0 }, "slot 0 must be available for Team 1")
+        XCTAssertTrue(availableForTeam1.contains { $0.slot == 2 }, "slot 2 must be available for Team 1")
+        XCTAssertTrue(availableForTeam1.contains { $0.slot == 3 }, "slot 3 must be available for Team 1")
+
+        // pickPlayer(for: 2) logic: team1 is at slot 0 by default; available = all except slot 0
+        let team1DefaultSlot = activePlayers[0].slot   // == 0
+        let availableForTeam2 = activePlayers.filter { $0.slot != team1DefaultSlot }
+        XCTAssertEqual(availableForTeam2.count, 3,
+                       "Team 2 picker must offer 3 players (all except Team 1's current player)")
+        XCTAssertTrue(availableForTeam2.contains { $0.slot == 1 }, "slot 1 must be available for Team 2")
+        XCTAssertTrue(availableForTeam2.contains { $0.slot == 2 }, "slot 2 must be available for Team 2")
+        XCTAssertTrue(availableForTeam2.contains { $0.slot == 3 }, "slot 3 must be available for Team 2")
+    }
+
     // MARK: - Picking players 3 and 4 (slots 2 and 3)
 
     // Simulates a 4-player round where the host assigns slot 2 to Team 1 and
