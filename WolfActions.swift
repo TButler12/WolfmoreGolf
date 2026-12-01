@@ -114,7 +114,7 @@ enum WolfActions {
 
         ac.addAction(UIAlertAction(title: "▶ Start Remote Match", style: .default) { [weak presenter] _ in
             guard let presenter else { return }
-            showStartRemoteMatchSheet(from: presenter)
+            startRemoteMatch(from: presenter)
         })
         ac.addAction(UIAlertAction(title: "↩ Join with Code", style: .default) { [weak presenter] _ in
             guard let presenter else { return }
@@ -144,31 +144,6 @@ enum WolfActions {
         presenter.present(ac, animated: true)
     }
 
-    // Shows a Nassau vs Best Ball picker, used by the scoring page Remote Match sheet.
-    static func showStartRemoteMatchSheet(from presenter: UIViewController) {
-        let pm = PremiumManager.shared
-        guard pm.canUse(.remoteNassau) else {
-            presenter.present(PaywallViewController(feature: .remoteNassau), animated: true)
-            return
-        }
-        let sheet = UIAlertController(title: "Start Remote Match", message: nil, preferredStyle: .actionSheet)
-        sheet.addAction(UIAlertAction(title: "Nassau 1v1", style: .default) { [weak presenter] _ in
-            guard let presenter else { return }
-            startLiveMatch(from: presenter)
-        })
-        sheet.addAction(UIAlertAction(title: "Best Ball 2v2", style: .default) { [weak presenter] _ in
-            guard let presenter else { return }
-            startBestBallMatch(from: presenter)
-        })
-        sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel))
-        if let pop = sheet.popoverPresentationController {
-            pop.sourceView = presenter.view
-            pop.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY,
-                                    width: 0, height: 0)
-            pop.permittedArrowDirections = []
-        }
-        presenter.present(sheet, animated: true)
-    }
 
     static func startLiveMatch(from presenter: UIViewController) {
         guard let g = GameManager.shared.currentGame else { return }
@@ -313,7 +288,7 @@ enum WolfActions {
                 }
                 NotificationCenter.default.post(name: NSNotification.Name("RemoteMatchDidStart"), object: nil)
                 await MainActor.run {
-                    let link = "wolfmore://nassau?code=\(match.code)"
+                    let link = "wolfmore://match?code=\(match.code)"
                     let alert = UIAlertController(
                         title: "Live Match Created",
                         message: "Share this link with your opponent:\n\(link)",
@@ -490,7 +465,7 @@ enum WolfActions {
             do {
                 let match = try await SupabaseService.shared.fetchMatch(id: matchId)
                 await MainActor.run {
-                    let link = "wolfmore://nassau?code=\(match.code)"
+                    let link = "wolfmore://match?code=\(match.code)"
                     let avc = UIActivityViewController(activityItems: [link], applicationActivities: nil)
                     if let pop = avc.popoverPresentationController {
                         pop.sourceView = presenter.view
@@ -627,7 +602,7 @@ enum WolfActions {
                 }
                 NotificationCenter.default.post(name: NSNotification.Name("RemoteMatchDidStart"), object: nil)
                 await MainActor.run {
-                    let link = "wolfmore://nassau?code=\(match.code)"
+                    let link = "wolfmore://match?code=\(match.code)"
                     let alert = UIAlertController(
                         title: "Best Ball Match Created",
                         message: "Share this code with your opponents:\n\(link)",

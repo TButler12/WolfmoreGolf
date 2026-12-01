@@ -1252,7 +1252,7 @@ final class GameViewController: UIViewController, MFMessageComposeViewController
 
         sheet.addAction(UIAlertAction(title: "Start Remote Match", style: .default) { [weak self] _ in
             guard let self else { return }
-            WolfActions.showStartRemoteMatchSheet(from: self)
+            WolfActions.startRemoteMatch(from: self)
         })
         sheet.addAction(UIAlertAction(title: "Join with Code", style: .default) { [weak self] _ in
             guard let self else { return }

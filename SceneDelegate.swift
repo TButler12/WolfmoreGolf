@@ -179,7 +179,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         } else if host == "event" {
             WolfActions.joinEventFromDeepLink(code: code, from: root)
 
-        } else if host == "nassau" {
+        } else if host == "match" || host == "nassau" {
+            // "match" is the current scheme; "nassau" kept for older invite links
             guard GameManager.shared.currentGame != nil else {
                 let alert = UIAlertController(
                     title: "No Round in Progress",
