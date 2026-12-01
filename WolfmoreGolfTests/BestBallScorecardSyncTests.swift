@@ -310,6 +310,63 @@ final class BestBallScorecardSyncTests: XCTestCase {
                      "UUID assigned after picker close must not appear in team map")
     }
 
+    // MARK: - Score-commit guard (Bug 1: par display-default must not leak as a real score)
+
+    // GameViewController line 3150 sets `scoreFields[s].text = v.map(String.init) ?? String(par)`
+    // for unscored holes. If the user taps Update Scores without typing, the displayed par was
+    // committed as a real score (confirmed in production DB for match JJUFQB — 18 rows instead
+    // of 6). The fix: bestBallResolveCommitScore returns nil when fieldIsDirty is false and
+    // existingScore is nil, regardless of what text is displayed.
+
+    func testResolveCommitScore_parDefault_unscoredHole_returnsNil() {
+        // Field shows "4" (par), hole unscored (nil), user never typed (not dirty).
+        // Before fix: Int("4") = 4 — par default committed as a real score. FAILS.
+        // After fix: returns nil — par hint is not persisted.
+        XCTAssertNil(
+            bestBallResolveCommitScore(displayedText: "4", existingScore: nil, fieldIsDirty: false),
+            "par display-default for unscored hole must not be committed")
+    }
+
+    func testResolveCommitScore_userTypedPar_dirty_commits() {
+        // User explicitly typed "4" (even though it matches par default).
+        XCTAssertEqual(
+            bestBallResolveCommitScore(displayedText: "4", existingScore: nil, fieldIsDirty: true),
+            4,
+            "explicitly entered par score must be committed")
+    }
+
+    func testResolveCommitScore_existingScore_reconfirm_commits() {
+        // Hole was previously scored — re-tapping Update Scores must write the new value.
+        XCTAssertEqual(
+            bestBallResolveCommitScore(displayedText: "5", existingScore: 4, fieldIsDirty: false),
+            5,
+            "re-committing a previously scored hole must write the new displayed value")
+    }
+
+    // MARK: - Nassau-submit guard (Bug 2: Nassau path must not fire for Best Ball matches)
+
+    // Section 5c of GameViewController (updateScorePushed) submits to remote_nassau_hole_scores
+    // for every matchId without checking whether the match is a Best Ball game. For match JJUFQB
+    // this created team='' rows alongside the team='1'/'2' rows from section 5d.
+
+    func testShouldUseNassauSubmit_bestBallMatch_returnsFalse() {
+        let matchId = "bb123"
+        let teamMap = [matchId: ["uuid1": "1", "uuid2": "2"]]
+        // Before fix: shouldUseNassauSubmit always returns true. FAILS.
+        // After fix: returns false for Best Ball match.
+        XCTAssertFalse(
+            shouldUseNassauSubmit(matchId: matchId, bestBallTeamMap: teamMap),
+            "Nassau submit must be blocked for Best Ball matches")
+    }
+
+    func testShouldUseNassauSubmit_nassauMatch_returnsTrue() {
+        let nassauMatchId = "nassau456"
+        let teamMap: [String: [String: String]] = [:]  // no Best Ball entries
+        XCTAssertTrue(
+            shouldUseNassauSubmit(matchId: nassauMatchId, bestBallTeamMap: teamMap),
+            "Nassau submit must proceed for Nassau-only matches")
+    }
+
     // MARK: - Mid-round backfill
 
     private func makeBackfillGame(side: String) -> (game: GameData, matchId: String) {

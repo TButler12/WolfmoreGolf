@@ -154,7 +154,8 @@ final class GameViewController: UIViewController, MFMessageComposeViewController
     private var hasPromptedFront9Submit = false
     private var proxButtons: [UIButton] { [p0, p1, p2, p3, p4] + [p5, p6].compactMap { $0 } }
 
-    private var currentHole: Int = 0
+    private var currentHole: Int = 0 { didSet { if currentHole != oldValue { dirtyScoreSeats = [] } } }
+    private var dirtyScoreSeats: Set<Int> = []
 
     // Programmatic header labels replacing the fixed "Hole / Par" storyboard labels
     private weak var holeInfoLabel: UILabel?
@@ -4061,7 +4062,10 @@ final class GameViewController: UIViewController, MFMessageComposeViewController
             for s in 0..<slots {
                 let seat = scoreFields[s].tag
                 guard (0..<g.activePlayerLimit).contains(seat) else { continue }
-                g.scores[seat][hole] = Int(scoreFields[s].text ?? "")
+                g.scores[seat][hole] = bestBallResolveCommitScore(
+                    displayedText: scoreFields[s].text,
+                    existingScore: g.scores[seat][hole],
+                    fieldIsDirty:  dirtyScoreSeats.contains(seat))
             }
 
             g.holeCommitted[hole] = true
@@ -4188,6 +4192,7 @@ final class GameViewController: UIViewController, MFMessageComposeViewController
         }
 
         // 5c) Remote Nassau per-hole write — upsert into remote_nassau_hole_scores
+        //     Skip for Best Ball matches; those are handled exclusively by section 5d.
         if let g = GameManager.shared.currentGame {
             let matchIds: [String] = {
                 let ids = g.remoteMatchIds
@@ -4198,6 +4203,8 @@ final class GameViewController: UIViewController, MFMessageComposeViewController
                 let hc = g.course.holeHandicaps[safe: hole] ?? (hole + 1)
                 Task {
                     for matchId in matchIds {
+                        guard shouldUseNassauSubmit(matchId: matchId,
+                                                    bestBallTeamMap: g.remoteBestBallTeamMap) else { continue }
                         let ownerSlot = WolfActions.remoteNassauOwnerSlot(
                             matchId: matchId, game: g, myPlayerIndex: self.myPlayerIndex(in: g))
                         guard ownerSlot < g.scores.count, let gross = g.scores[ownerSlot][hole] else { continue }
@@ -4982,7 +4989,8 @@ final class GameViewController: UIViewController, MFMessageComposeViewController
             GameManager.shared.saveCurrent()
             self.refreshForCurrentHole()
 
-            // Remote Nassau correction — only when the device owner's score is being corrected
+            // Remote Nassau correction — only when the device owner's score is being corrected.
+            // Skip for Best Ball matches; their scores are submitted via BestBallSyncQueue.
             if let g = GameManager.shared.currentGame, let gross = score {
                 if let ownerSlot = self.myPlayerIndex(in: g) {
                     if playerIndex == ownerSlot {
@@ -4997,6 +5005,8 @@ final class GameViewController: UIViewController, MFMessageComposeViewController
                             let name     = g.playerNames[safe: playerIndex] ?? (ProfileStore.name ?? "")
                             Task {
                                 for matchId in matchIds {
+                                    guard shouldUseNassauSubmit(matchId: matchId,
+                                                                bestBallTeamMap: g.remoteBestBallTeamMap) else { continue }
                                     let side: String?
                                     if let map = g.remoteNassauSideMap {
                                         side = map[matchId]
@@ -5694,6 +5704,7 @@ final class GameViewController: UIViewController, MFMessageComposeViewController
     @objc private func scoreChanged(_ sender: UITextField) {
         sender.backgroundColor = .secondarySystemBackground
         let seat = sender.tag
+        dirtyScoreSeats.insert(seat)
         let val = Int(sender.text ?? "")          // nil if blank or non-numeric
 
         GameManager.shared.update { g in
