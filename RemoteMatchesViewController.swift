@@ -33,7 +33,7 @@ final class RemoteMatchesViewController: UIViewController {
             guard let self else { return }
             WolfActions.startLiveMatch(from: self)
         })
-        sheet.addAction(UIAlertAction(title: "New Best Ball 2v2", style: .default) { [weak self] _ in
+        sheet.addAction(UIAlertAction(title: "New Best Ball Nassau 2v2", style: .default) { [weak self] _ in
             guard let self else { return }
             WolfActions.startBestBallMatch(from: self)
         })
@@ -268,7 +268,7 @@ private final class MatchCell: UITableViewCell {
             let team2Names = match.players?.filter { $0.team == "2" }.map { $0.name } ?? []
             let t1 = team1Names.isEmpty ? "Team 1" : team1Names.joined(separator: "/")
             let t2 = team2Names.isEmpty ? "Team 2" : team2Names.joined(separator: "/")
-            summary = "Best Ball 2v2 · \(t1) vs \(t2)"
+            summary = "Best Ball Nassau 2v2 · \(t1) vs \(t2)"
         } else {
             let host = match.hostName?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
                          ?? match.courseA ?? "Unknown"

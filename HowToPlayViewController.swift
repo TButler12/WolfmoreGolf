@@ -142,7 +142,7 @@ fileprivate func makeWhichOneShouldICreateBody() -> NSAttributedString {
         ("Tournament",          "Official event with standings, locked settings, and multi-day support"),
         ("Club Event",          "Best ball + skins across multiple groups with a shared leaderboard"),
         ("Remote Nassau",       "1v1 Nassau match against a player on a different course"),
-        ("Remote Best Ball",    "2v2 match play across two courses — holes paired by HC rank, best net ball wins"),
+        ("Best Ball Nassau 2v2", "Three bets (front, back, overall) across two courses — holes paired by HC rank, best net ball wins each hole"),
         ("Calcutta",            "Auction pool — bid on players and calculate payouts after the round"),
         ("Co-Organizer Code",   "Enter a code to claim organizer access for someone else's event")
     ]
@@ -278,9 +278,9 @@ final class HowToPlayViewController: UIViewController {
         HowToPlayPage(
             systemImage: "person.2.fill",
             symbolColor: UIColor(red: 0.18, green: 0.52, blue: 0.35, alpha: 1),
-            title: "Remote Best Ball",
-            body: "Remote Best Ball is a 2v2 match play bet across two separate courses. Each team has one player per course. Holes are paired by handicap rank — HC 1 on each course plays against each other, HC 2 against HC 2, and so on. The best net score from each team wins the hole. Front 9, back 9, and overall each carry a separate bet.\n\nTo start, tap Remote Best Ball on the scoring screen, pick your two players, set the stake and handicap allowance (100% or 90%), then share the invite code. The other team joins with the same code. Scores are entered on each player's scorecard and sync automatically.",
-            badges: ["Remote Best Ball", "2v2", "Match Play", "HC Pairing"]
+            title: "Best Ball Nassau 2v2",
+            body: "Best Ball Nassau 2v2 is a team match play bet across two separate courses. Each team has one player per course. Holes are paired by handicap rank — HC 1 on each course plays against each other, HC 2 against HC 2, and so on. The best net score from each team wins the hole.\n\nThere are three bets: front 9, back 9, and overall. Each bet pays the full stake per player — there are no presses. The team that wins more holes on each nine wins that nine's bet; the team that wins more holes overall wins the overall bet.\n\nTo start, tap the Remote Matches button on the scoring screen, pick your two players, set the stake and handicap allowance (100% or 90%), then share the invite code. The other team joins with the same code. Scores are entered on each player's scorecard and sync automatically.",
+            badges: ["Best Ball Nassau 2v2", "Match Play", "HC Pairing", "No Presses"]
         ),
         HowToPlayPage(
             systemImage: "trophy.fill",

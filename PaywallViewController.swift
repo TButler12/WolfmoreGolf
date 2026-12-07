@@ -98,7 +98,7 @@ final class PaywallViewController: UIViewController {
 
         // Features
         let featuresLabel = UILabel()
-        featuresLabel.text          = "✓  Unlimited AI Summaries\n✓  Remote Match: Nassau or 2v2 best ball across courses\n✓  Unlimited Live Wolf\n✓  All future premium features"
+        featuresLabel.text          = "✓  Unlimited AI Summaries\n✓  Remote Match: Nassau 1v1 or Best Ball Nassau 2v2\n✓  Unlimited Live Wolf\n✓  All future premium features"
         featuresLabel.font          = .systemFont(ofSize: 15)
         featuresLabel.textAlignment = .center
         featuresLabel.numberOfLines = 0

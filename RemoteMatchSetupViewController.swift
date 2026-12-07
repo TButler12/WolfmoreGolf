@@ -9,7 +9,7 @@ final class RemoteMatchSetupViewController: UIViewController {
     private let bestBallVC: RemoteBestBallSetupViewController? // nil when < 2 players
     private var activeChild: UIViewController?
 
-    private let segmentedControl = UISegmentedControl(items: ["Nassau 1v1", "Best Ball 2v2"])
+    private let segmentedControl = UISegmentedControl(items: ["Nassau 1v1", "Best Ball Nassau 2v2"])
     private let contentView = UIView()
 
     init(nassauVC: RemoteNassauSetupViewController,
