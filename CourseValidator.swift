@@ -9,6 +9,14 @@ enum CourseValidationError: Error, Equatable {
     case missingHandicaps
 }
 
+enum CourseValidationWarning: Equatable {
+    // 9-hole course whose HC set isn't the standard 1–9.
+    // Common for courses that publish odd (1,3,…,17) or even (2,4,…,18) numbers
+    // from their 18-hole layout. The original values are kept for display;
+    // relative rank is used for stroke allocation and remote-match pairing.
+    case nonStandardNineHoleHandicaps
+}
+
 extension CourseValidationError: LocalizedError {
     var errorDescription: String? {
         switch self {
@@ -38,16 +46,28 @@ struct CourseValidator {
         for (i, par) in pars.enumerated() where !(3...6).contains(par) {
             return .invalidPar(hole: i + 1, par: par)
         }
+        // 9-hole courses may publish HC values drawn from an 18-hole layout
+        // (odd set 1,3,…,17 or even set 2,4,…,18).  Accept any unique positive
+        // value up to 18; relative rank is what matters for stroke allocation.
+        let maxAllowed = n == 9 ? 18 : n
         var seen = Set<Int>()
         for (i, hc) in handicaps.enumerated() {
-            guard (1...n).contains(hc) else {
-                return .handicapOutOfRange(hole: i + 1, value: hc, max: n)
+            guard (1...maxAllowed).contains(hc) else {
+                return .handicapOutOfRange(hole: i + 1, value: hc, max: maxAllowed)
             }
             guard seen.insert(hc).inserted else {
                 return .duplicateHandicap(value: hc)
             }
         }
         return nil
+    }
+
+    // Returns informational warnings for valid data that looks unusual.
+    // A warning never blocks import — the caller decides whether to surface it.
+    static func warnings(pars: [Int], handicaps: [Int]) -> [CourseValidationWarning] {
+        guard pars.count == 9,
+              validate(pars: pars, handicaps: handicaps) == nil else { return [] }
+        return Set(handicaps) == Set(1...9) ? [] : [.nonStandardNineHoleHandicaps]
     }
 
     // Builds pars and handicaps arrays from the holes endpoint response.

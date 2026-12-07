@@ -74,6 +74,101 @@ final class CourseValidatorTests: XCTestCase {
         XCTAssertNil(CourseValidator.validate(pars: pars, handicaps: hcs))
     }
 
+    // MARK: - 9-hole odd/even HC sets (Bob-O-Link style)
+
+    // Some 9-hole courses publish handicap numbers from their 18-hole layout:
+    // the front nine uses odd numbers (1,3,5,7,9,11,13,15,17) and the back nine
+    // uses even numbers (2,4,6,8,10,12,14,16,18).  Values up to 18 are accepted;
+    // relative rank is what matters for stroke allocation and remote-match pairing.
+
+    func testNineHoleCourseOddHandicaps() {
+        // {1,3,5,7,9,11,13,15,17} — 9 unique values, all ≤18
+        let pars: [Int] = [4,3,5,4,4,3,5,4,4]
+        let hcs:  [Int] = [1,3,5,7,9,11,13,15,17]
+        XCTAssertNil(CourseValidator.validate(pars: pars, handicaps: hcs),
+            "odd HC set for 9-hole course must be accepted")
+    }
+
+    func testNineHoleCourseEvenHandicaps() {
+        // {2,4,6,8,10,12,14,16,18} — 9 unique values, all ≤18
+        let pars: [Int] = [4,3,5,4,4,3,5,4,4]
+        let hcs:  [Int] = [2,4,6,8,10,12,14,16,18]
+        XCTAssertNil(CourseValidator.validate(pars: pars, handicaps: hcs),
+            "even HC set for 9-hole course must be accepted")
+    }
+
+    func testNineHoleCourseOddHandicapsTriggersWarning() {
+        let pars: [Int] = [4,3,5,4,4,3,5,4,4]
+        let hcs:  [Int] = [1,3,5,7,9,11,13,15,17]
+        let warnings = CourseValidator.warnings(pars: pars, handicaps: hcs)
+        XCTAssertEqual(warnings, [.nonStandardNineHoleHandicaps],
+            "odd HC set must produce a nonStandardNineHoleHandicaps warning")
+    }
+
+    func testNineHoleCourseEvenHandicapsTriggersWarning() {
+        let pars: [Int] = [4,3,5,4,4,3,5,4,4]
+        let hcs:  [Int] = [2,4,6,8,10,12,14,16,18]
+        let warnings = CourseValidator.warnings(pars: pars, handicaps: hcs)
+        XCTAssertEqual(warnings, [.nonStandardNineHoleHandicaps],
+            "even HC set must produce a nonStandardNineHoleHandicaps warning")
+    }
+
+    func testNineHoleCourseStandardHandicapsNoWarning() {
+        let pars: [Int] = [4,3,5,4,4,3,5,4,4]
+        let hcs:  [Int] = [1,2,3,4,5,6,7,8,9]
+        let warnings = CourseValidator.warnings(pars: pars, handicaps: hcs)
+        XCTAssertTrue(warnings.isEmpty,
+            "standard 1–9 HC set must produce no warnings")
+    }
+
+    func testNineHoleOddHandicapDuplicateStillRejected() {
+        let pars: [Int] = [4,3,5,4,4,3,5,4,4]
+        var hcs:  [Int] = [1,3,5,7,9,11,13,15,17]
+        hcs[1] = hcs[0]  // duplicate
+        let err = CourseValidator.validate(pars: pars, handicaps: hcs)
+        XCTAssertEqual(err, .duplicateHandicap(value: hcs[0]),
+            "duplicate HCs must still be rejected even in odd/even sets")
+    }
+
+    func testNineHoleHandicap19Rejected() {
+        // Values above 18 are never valid, even for 9-hole courses
+        let pars: [Int] = [4,3,5,4,4,3,5,4,4]
+        let hcs:  [Int] = [1,3,5,7,9,11,13,15,19]
+        let err = CourseValidator.validate(pars: pars, handicaps: hcs)
+        XCTAssertEqual(err, .handicapOutOfRange(hole: 9, value: 19, max: 18),
+            "HC value 19 must be rejected for 9-hole courses")
+    }
+
+    func testBuildArraysNineHoleOddHandicaps() {
+        let pars: [Int] = [4,3,5,4,4,3,5,4,4]
+        let hcs:  [Int] = [1,3,5,7,9,11,13,15,17]
+        let holes: [OpenGolfHoleData] = (1...9).map { i in
+            makeFakeHole(number: i, par: pars[i-1], hc: hcs[i-1])
+        }
+        switch CourseValidator.buildArrays(from: holes) {
+        case .success(let (builtPars, builtHcs)):
+            XCTAssertEqual(builtPars, pars, "pars must be preserved as-is")
+            XCTAssertEqual(builtHcs,  hcs,  "odd HC values must be preserved for display")
+        case .failure(let err):
+            XCTFail("Expected success, got \(err)")
+        }
+    }
+
+    func testBuildArraysNineHoleEvenHandicaps() {
+        let pars: [Int] = [4,3,5,4,4,3,5,4,4]
+        let hcs:  [Int] = [2,4,6,8,10,12,14,16,18]
+        let holes: [OpenGolfHoleData] = (1...9).map { i in
+            makeFakeHole(number: i, par: pars[i-1], hc: hcs[i-1])
+        }
+        switch CourseValidator.buildArrays(from: holes) {
+        case .success(let (builtPars, builtHcs)):
+            XCTAssertEqual(builtPars, pars, "pars must be preserved as-is")
+            XCTAssertEqual(builtHcs,  hcs,  "even HC values must be preserved for display")
+        case .failure(let err):
+            XCTFail("Expected success, got \(err)")
+        }
+    }
+
     // MARK: - buildArrays
 
     func testBuildArraysSuccess() {

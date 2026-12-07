@@ -374,6 +374,7 @@ final class GameViewController: UIViewController, MFMessageComposeViewController
         for (i, f) in scoreFields.enumerated() {
             f.tag = i
             f.keyboardType = .numberPad
+            f.clearsOnBeginEditing = true  // storyboard already sets this; explicit here for parity with extra rows
             f.addTarget(self, action: #selector(scoreEdited(_:)), for: .editingDidEnd)
             f.addTarget(self, action: #selector(scoreChanged(_:)), for: .editingChanged)
             f.backgroundColor = .secondarySystemBackground
@@ -6615,6 +6616,7 @@ When scoring: set Prox if needed, choose the Wolf player, then tap Update Scores
             sf.frame = CGRect(x: row4Score.frame.minX, y: offY,
                               width: row4Score.frame.width, height: row4Score.frame.height)
             sf.keyboardType = .numberPad
+            sf.clearsOnBeginEditing = true  // storyboard slots 0-4 have this via IB; must set explicitly here
             sf.inputAccessoryView = makeDoneToolbar()
             sf.addTarget(self, action: #selector(scoreEdited(_:)), for: .editingDidEnd)
             sf.addTarget(self, action: #selector(scoreChanged(_:)), for: .editingChanged)

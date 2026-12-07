@@ -11,8 +11,10 @@ final class CourseImportViewController: UITableViewController {
     private var isLoading = true
     // ZIP-corrected state; set after the detail fetch; falls back to searchResult.state.
     private var correctedState: String?
-    // User-entered handicap overrides for holes missing API data, keyed by holeNumber.
+    // User-entered overrides for par and HC, keyed by holeNumber.
+    private var manualPars:      [Int: Int] = [:]
     private var manualHandicaps: [Int: Int] = [:]
+    private var validationWarnings: [CourseValidationWarning] = []
 
     private enum Section: Int, CaseIterable {
         case status, holes
@@ -67,24 +69,31 @@ final class CourseImportViewController: UITableViewController {
         revalidate()
     }
 
+    private func effectivePar(for hole: OpenGolfHoleData) -> Int {
+        manualPars[hole.holeNumber] ?? hole.par
+    }
+
     private func effectiveHandicap(for hole: OpenGolfHoleData) -> Int? {
         manualHandicaps[hole.holeNumber] ?? hole.handicapIndex
     }
 
     private func revalidate() {
-        let pars = holes.map { $0.par }
+        let pars = holes.map { effectivePar(for: $0) }
         let hcs  = holes.map { effectiveHandicap(for: $0) }
         if hcs.allSatisfy({ $0 != nil }) {
             let filled = hcs.map { $0! }
             if let err = CourseValidator.validate(pars: pars, handicaps: filled) {
                 validationError = err
+                validationWarnings = []
                 navigationItem.rightBarButtonItem?.isEnabled = false
             } else {
                 validationError = nil
+                validationWarnings = CourseValidator.warnings(pars: pars, handicaps: filled)
                 navigationItem.rightBarButtonItem?.isEnabled = true
             }
         } else {
             validationError = .missingHandicaps
+            validationWarnings = []
             navigationItem.rightBarButtonItem?.isEnabled = false
         }
         tableView.reloadData()
@@ -119,7 +128,7 @@ final class CourseImportViewController: UITableViewController {
     }
 
     private func performImport(state: String?) {
-        let pars = holes.map { $0.par }
+        let pars = holes.map { effectivePar(for: $0) }
         let hcs  = holes.map { effectiveHandicap(for: $0)! }
 
         let profile = CourseLibrary.shared.importOpenGolfCourse(
@@ -239,6 +248,10 @@ final class CourseImportViewController: UITableViewController {
             } else {
                 cfg.text = "\(holes.count) holes — ready to add"
                 cfg.textProperties.color = .systemGreen
+                if validationWarnings.contains(.nonStandardNineHoleHandicaps) {
+                    cfg.secondaryText = "Handicap indexes are non-standard (not 1–9) — OK for 9-hole courses that publish odd or even HC numbers from their 18-hole layout"
+                    cfg.secondaryTextProperties.color = .systemOrange
+                }
             }
             cell.contentConfiguration = cfg
 
@@ -246,21 +259,17 @@ final class CourseImportViewController: UITableViewController {
             let hole = holes[indexPath.row]
             var cfg = cell.defaultContentConfiguration()
             cfg.text = "Hole \(hole.holeNumber)"
-            var parts = ["Par \(hole.par)"]
+            let parOverridden = manualPars[hole.holeNumber] != nil
+            var parts = ["Par \(effectivePar(for: hole))\(parOverridden ? " ✎" : "")"]
             if let hc = effectiveHandicap(for: hole) {
-                let isManual = manualHandicaps[hole.holeNumber] != nil
-                parts.append("HC \(hc)\(isManual ? " ✎" : "")")
+                let hcOverridden = manualHandicaps[hole.holeNumber] != nil
+                parts.append("HC \(hc)\(hcOverridden ? " ✎" : "")")
             } else {
                 parts.append("HC ?")
+                cfg.secondaryTextProperties.color = .systemOrange
             }
             cfg.secondaryText = parts.joined(separator: "  ·  ")
-            if effectiveHandicap(for: hole) == nil {
-                cfg.secondaryTextProperties.color = .systemOrange
-                cell.selectionStyle = .default
-            } else {
-                cell.selectionStyle = .none
-            }
-            cell.contentConfiguration = cfg
+            cell.selectionStyle = .default  // all holes tappable for par + HC editing
         }
         return cell
     }
@@ -269,31 +278,50 @@ final class CourseImportViewController: UITableViewController {
         tableView.deselectRow(at: indexPath, animated: true)
         guard Section(rawValue: indexPath.section) == .holes else { return }
         let hole = holes[indexPath.row]
-        guard effectiveHandicap(for: hole) == nil || manualHandicaps[hole.holeNumber] != nil else { return }
+        let maxHC = holes.count == 9 ? 18 : holes.count
 
         let ac = UIAlertController(
-            title: "Hole \(hole.holeNumber) Handicap",
-            message: "Enter a handicap index (1–\(holes.count))",
+            title: "Edit Hole \(hole.holeNumber)",
+            message: nil,
             preferredStyle: .alert
         )
         ac.addTextField { tf in
             tf.keyboardType = .numberPad
-            tf.placeholder = "e.g. 5"
-            if let existing = self.manualHandicaps[hole.holeNumber] {
-                tf.text = "\(existing)"
-            }
+            tf.placeholder  = "Par (3–6)"
+            tf.text         = "\(self.effectivePar(for: hole))"
+        }
+        ac.addTextField { tf in
+            tf.keyboardType = .numberPad
+            tf.placeholder  = "HC index (1–\(maxHC))"
+            if let hc = self.effectiveHandicap(for: hole) { tf.text = "\(hc)" }
         }
         ac.addAction(UIAlertAction(title: "Cancel", style: .cancel))
         ac.addAction(UIAlertAction(title: "Set", style: .default) { [weak self] _ in
-            guard let self,
-                  let text = ac.textFields?.first?.text,
-                  let value = Int(text),
-                  (1...self.holes.count).contains(value) else {
-                self?.showAlert("Enter a number between 1 and \(self?.holes.count ?? 18).")
+            guard let self else { return }
+            let parText = ac.textFields?[0].text?.trimmingCharacters(in: .whitespaces) ?? ""
+            let hcText  = ac.textFields?[1].text?.trimmingCharacters(in: .whitespaces) ?? ""
+
+            guard let par = Int(parText), (3...6).contains(par) else {
+                showAlert("Par must be a number between 3 and 6.")
                 return
             }
-            self.manualHandicaps[hole.holeNumber] = value
-            self.revalidate()
+            if hcText.isEmpty {
+                // clearing HC: revert to API value (or leave missing)
+                manualHandicaps.removeValue(forKey: hole.holeNumber)
+            } else {
+                guard let hc = Int(hcText), (1...maxHC).contains(hc) else {
+                    showAlert("Handicap index must be a number between 1 and \(maxHC).")
+                    return
+                }
+                manualHandicaps[hole.holeNumber] = hc
+            }
+            // Store par override only when it differs from the API value
+            if par == hole.par {
+                manualPars.removeValue(forKey: hole.holeNumber)
+            } else {
+                manualPars[hole.holeNumber] = par
+            }
+            revalidate()
         })
         present(ac, animated: true)
     }
