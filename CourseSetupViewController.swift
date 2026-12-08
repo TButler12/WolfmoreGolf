@@ -26,6 +26,7 @@ final class CourseSetupViewController: UIViewController, MFMailComposeViewContro
     private let playButton = UIButton(type: .system)
     private var isNineHoleMode: Bool = false
     private let nineHoleSwitch = UISwitch()
+    private let nineHoleRow = UIView()
 
     // MARK: - Lifecycle
 
@@ -35,19 +36,14 @@ final class CourseSetupViewController: UIViewController, MFMailComposeViewContro
         hideKeyboardWhenTappedAround()
         wirePopupOnInstructionLabel()
         setupPlayButton()
+        setupNineHoleRow()
 
-        let saveButton = UIBarButtonItem(title: "Save", style: .done,
-                                          target: self, action: #selector(saveCourseTapped))
-
-        nineHoleSwitch.addTarget(self, action: #selector(nineHoleSwitchChanged), for: .valueChanged)
-        let switchItem = UIBarButtonItem(customView: nineHoleSwitch)
-        let label = UILabel()
-        label.text = "9h"
-        label.font = .systemFont(ofSize: 13)
-        label.textColor = .secondaryLabel
-        let labelItem = UIBarButtonItem(customView: label)
-        navigationItem.rightBarButtonItems = [saveButton, switchItem, labelItem]
-
+        navigationItem.rightBarButtonItem = UIBarButtonItem(
+            title: "Save",
+            style: .done,
+            target: self,
+            action: #selector(saveCourseTapped)
+        )
         navigationItem.leftBarButtonItem = UIBarButtonItem(
             title: "Tee Sets",
             style: .plain,
@@ -77,6 +73,36 @@ final class CourseSetupViewController: UIViewController, MFMailComposeViewContro
             playButton.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             playButton.leadingAnchor.constraint(greaterThanOrEqualTo: view.leadingAnchor, constant: 40),
             playButton.trailingAnchor.constraint(lessThanOrEqualTo: view.trailingAnchor, constant: -40),
+        ])
+    }
+
+    private func setupNineHoleRow() {
+        let label = UILabel()
+        label.text = "9-hole course"
+        label.font = .systemFont(ofSize: 15)
+        label.textColor = .label
+
+        nineHoleSwitch.addTarget(self, action: #selector(nineHoleSwitchChanged), for: .valueChanged)
+
+        let stack = UIStackView(arrangedSubviews: [label, nineHoleSwitch])
+        stack.axis = .horizontal
+        stack.spacing = 8
+        stack.alignment = .center
+
+        nineHoleRow.translatesAutoresizingMaskIntoConstraints = false
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        nineHoleRow.addSubview(stack)
+        view.addSubview(nineHoleRow)
+
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: nineHoleRow.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: nineHoleRow.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: nineHoleRow.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: nineHoleRow.bottomAnchor),
+
+            nineHoleRow.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 36),
+            nineHoleRow.trailingAnchor.constraint(lessThanOrEqualTo: view.trailingAnchor, constant: -20),
+            nineHoleRow.bottomAnchor.constraint(equalTo: courseLabel.topAnchor, constant: -8),
         ])
     }
 
