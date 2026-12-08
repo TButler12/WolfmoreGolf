@@ -27,6 +27,9 @@ final class CourseSetupViewController: UIViewController, MFMailComposeViewContro
     private var isNineHoleMode: Bool = false
     private let nineHoleSwitch = UISwitch()
     private let nineHoleRow = UIView()
+    // Programmatic scroll view wrappers (set up in insertScrollView)
+    private var scrollContentView: UIView!
+    private var gridContainer: UIView!
 
     // MARK: - Lifecycle
 
@@ -35,8 +38,11 @@ final class CourseSetupViewController: UIViewController, MFMailComposeViewContro
 
         hideKeyboardWhenTappedAround()
         wirePopupOnInstructionLabel()
-        setupPlayButton()
-        setupNineHoleRow()
+        // insertScrollView must run before setupPlayButton/setupNineHoleRow so it only
+        // captures the storyboard subviews into the scroll content view.
+        insertScrollView()
+        setupPlayButton()   // pinned to self.view, stays outside the scroll view
+        setupNineHoleRow()  // added to scrollContentView, anchored to gridContainer
 
         navigationItem.rightBarButtonItem = UIBarButtonItem(
             title: "Save",
@@ -76,10 +82,96 @@ final class CourseSetupViewController: UIViewController, MFMailComposeViewContro
         ])
     }
 
+    // Wraps all storyboard content in a scroll view so it doesn't clip at large text sizes.
+    // Must be called before setupPlayButton/setupNineHoleRow (captures current subviews only).
+    private func insertScrollView() {
+        let scrollView = UIScrollView()
+        scrollView.alwaysBounceVertical = true
+        scrollView.showsHorizontalScrollIndicator = false
+        scrollView.translatesAutoresizingMaskIntoConstraints = false
+
+        scrollContentView = UIView()
+        scrollContentView.translatesAutoresizingMaskIntoConstraints = false
+
+        // Move all storyboard-placed views (instructionLabel, courseLabel, grid elements)
+        // into scrollContentView. Their frames are relative to scrollContentView (which
+        // starts at 0,0), so visual positions are unchanged. The autoresizing masks or
+        // direct frame values re-anchor to the new parent automatically.
+        for sv in view.subviews {
+            sv.removeFromSuperview()
+            scrollContentView.addSubview(sv)
+        }
+
+        scrollView.addSubview(scrollContentView)
+        view.addSubview(scrollView)
+
+        NSLayoutConstraint.activate([
+            scrollView.topAnchor.constraint(equalTo: view.topAnchor),
+            scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+
+            scrollContentView.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor),
+            scrollContentView.leadingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.leadingAnchor),
+            scrollContentView.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor),
+            scrollContentView.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor),
+            scrollContentView.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
+            // At least as tall as the visible area (avoids unnecessary scrolling at default size).
+            scrollContentView.heightAnchor.constraint(greaterThanOrEqualTo: scrollView.frameLayoutGuide.heightAnchor),
+        ])
+
+        // Fix instruction label: unlimited lines + Dynamic Type, anchored to top of content.
+        instructionLabel.numberOfLines = 0
+        instructionLabel.font = .preferredFont(forTextStyle: .callout)
+        instructionLabel.adjustsFontForContentSizeCategory = true
+        instructionLabel.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            instructionLabel.topAnchor.constraint(equalTo: scrollContentView.topAnchor, constant: 16),
+            instructionLabel.leadingAnchor.constraint(equalTo: scrollContentView.leadingAnchor, constant: 16),
+            instructionLabel.trailingAnchor.constraint(equalTo: scrollContentView.trailingAnchor, constant: -16),
+        ])
+
+        // courseLabel: free from fixed frame; will be re-anchored in setupNineHoleRow.
+        courseLabel.translatesAutoresizingMaskIntoConstraints = false
+        courseLabel.adjustsFontForContentSizeCategory = true
+
+        buildGridContainer()
+    }
+
+    // Collects all fixed-frame grid elements into a single auto-layout container that
+    // sits immediately below the instruction label, keeping the grid intact as a unit.
+    private func buildGridContainer() {
+        // The storyboard grid occupies y = 263…608 (345 pt tall).
+        let gridMinY: CGFloat = 263
+        let gridHeight: CGFloat = 345   // 608 - 263
+
+        gridContainer = UIView()
+        gridContainer.translatesAutoresizingMaskIntoConstraints = false
+
+        // Everything that is neither the instruction label nor the course label is a grid element.
+        let gridViews = scrollContentView.subviews.filter { $0 !== instructionLabel && $0 !== courseLabel }
+        for gv in gridViews {
+            let orig = gv.frame
+            gv.removeFromSuperview()
+            // Shift y so the grid's top (originally at 263) becomes 0 inside gridContainer.
+            gv.frame = CGRect(x: orig.minX, y: orig.minY - gridMinY, width: orig.width, height: orig.height)
+            gridContainer.addSubview(gv)
+        }
+
+        scrollContentView.addSubview(gridContainer)
+        NSLayoutConstraint.activate([
+            gridContainer.topAnchor.constraint(equalTo: instructionLabel.bottomAnchor, constant: 16),
+            gridContainer.leadingAnchor.constraint(equalTo: scrollContentView.leadingAnchor),
+            gridContainer.trailingAnchor.constraint(equalTo: scrollContentView.trailingAnchor),
+            gridContainer.heightAnchor.constraint(equalToConstant: gridHeight),
+        ])
+    }
+
     private func setupNineHoleRow() {
         let label = UILabel()
         label.text = "9-hole course"
-        label.font = .systemFont(ofSize: 15)
+        label.font = .preferredFont(forTextStyle: .body)
+        label.adjustsFontForContentSizeCategory = true
         label.textColor = .label
 
         nineHoleSwitch.addTarget(self, action: #selector(nineHoleSwitchChanged), for: .valueChanged)
@@ -92,7 +184,7 @@ final class CourseSetupViewController: UIViewController, MFMailComposeViewContro
         nineHoleRow.translatesAutoresizingMaskIntoConstraints = false
         stack.translatesAutoresizingMaskIntoConstraints = false
         nineHoleRow.addSubview(stack)
-        view.addSubview(nineHoleRow)
+        scrollContentView.addSubview(nineHoleRow)
 
         NSLayoutConstraint.activate([
             stack.leadingAnchor.constraint(equalTo: nineHoleRow.leadingAnchor),
@@ -100,9 +192,18 @@ final class CourseSetupViewController: UIViewController, MFMailComposeViewContro
             stack.topAnchor.constraint(equalTo: nineHoleRow.topAnchor),
             stack.bottomAnchor.constraint(equalTo: nineHoleRow.bottomAnchor),
 
-            nineHoleRow.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 36),
-            nineHoleRow.trailingAnchor.constraint(lessThanOrEqualTo: view.trailingAnchor, constant: -20),
-            nineHoleRow.bottomAnchor.constraint(equalTo: courseLabel.topAnchor, constant: -8),
+            // Pin the row directly below the grid container (never overlaps).
+            nineHoleRow.topAnchor.constraint(equalTo: gridContainer.bottomAnchor, constant: 8),
+            nineHoleRow.leadingAnchor.constraint(equalTo: scrollContentView.leadingAnchor, constant: 36),
+            nineHoleRow.trailingAnchor.constraint(lessThanOrEqualTo: scrollContentView.trailingAnchor, constant: -20),
+
+            // courseLabel sits below the toggle row.
+            courseLabel.centerXAnchor.constraint(equalTo: scrollContentView.centerXAnchor),
+            courseLabel.leadingAnchor.constraint(greaterThanOrEqualTo: scrollContentView.leadingAnchor, constant: 16),
+            courseLabel.topAnchor.constraint(equalTo: nineHoleRow.bottomAnchor, constant: 8),
+
+            // scrollContentView extends past courseLabel so the bottom padding is scrollable.
+            scrollContentView.bottomAnchor.constraint(greaterThanOrEqualTo: courseLabel.bottomAnchor, constant: 60),
         ])
     }
 
