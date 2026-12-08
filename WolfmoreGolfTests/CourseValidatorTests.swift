@@ -21,6 +21,33 @@ final class CourseValidatorTests: XCTestCase {
         XCTAssertNil(CourseValidator.validate(pars: pars, handicaps: Self.validHcs18))
     }
 
+    func testPar7IsAccepted() {
+        var pars = Self.validPars18
+        pars[0] = 7
+        XCTAssertNil(CourseValidator.validate(pars: pars, handicaps: Self.validHcs18),
+                     "par 7 is a valid (if unusual) value and must not be rejected")
+    }
+
+    func testPar7TriggersHighParWarning() {
+        var pars = Self.validPars18
+        pars[5] = 7
+        let ws = CourseValidator.warnings(pars: pars, handicaps: Self.validHcs18)
+        XCTAssertTrue(ws.contains(.highPar),
+                      "par 7 must produce a highPar warning so accidental typos get a second look")
+    }
+
+    func testPar6TriggersHighParWarning() {
+        var pars = Self.validPars18
+        pars[0] = 6
+        let ws = CourseValidator.warnings(pars: pars, handicaps: Self.validHcs18)
+        XCTAssertTrue(ws.contains(.highPar), "par 6 must also produce a highPar warning")
+    }
+
+    func testNoParsOver5ProducesNoHighParWarning() {
+        let ws = CourseValidator.warnings(pars: Self.validPars18, handicaps: Self.validHcs18)
+        XCTAssertFalse(ws.contains(.highPar))
+    }
+
     // MARK: - Par validation
 
     func testPar2IsRejected() {
@@ -30,11 +57,12 @@ final class CourseValidatorTests: XCTestCase {
         XCTAssertEqual(err, .invalidPar(hole: 5, par: 2))
     }
 
-    func testPar7IsRejected() {
+    func testPar8IsRejected() {
         var pars = Self.validPars18
-        pars[0] = 7
+        pars[0] = 8
         let err = CourseValidator.validate(pars: pars, handicaps: Self.validHcs18)
-        XCTAssertEqual(err, .invalidPar(hole: 1, par: 7))
+        XCTAssertEqual(err, .invalidPar(hole: 1, par: 8),
+                       "par 8 must be rejected — valid range is 3–7")
     }
 
     // MARK: - Handicap validation

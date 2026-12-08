@@ -248,8 +248,15 @@ final class CourseImportViewController: UITableViewController {
             } else {
                 cfg.text = "\(holes.count) holes — ready to add"
                 cfg.textProperties.color = .systemGreen
+                var warningParts: [String] = []
+                if validationWarnings.contains(.highPar) {
+                    warningParts.append("One or more holes have par 6 or 7 — double-check for typos")
+                }
                 if validationWarnings.contains(.nonStandardNineHoleHandicaps) {
-                    cfg.secondaryText = "Handicap indexes are non-standard (not 1–9) — OK for 9-hole courses that publish odd or even HC numbers from their 18-hole layout"
+                    warningParts.append("Handicap indexes are non-standard (not 1–9) — OK for 9-hole courses that publish odd or even HC numbers from their 18-hole layout")
+                }
+                if !warningParts.isEmpty {
+                    cfg.secondaryText = warningParts.joined(separator: "\n")
                     cfg.secondaryTextProperties.color = .systemOrange
                 }
             }
@@ -287,7 +294,7 @@ final class CourseImportViewController: UITableViewController {
         )
         ac.addTextField { tf in
             tf.keyboardType = .numberPad
-            tf.placeholder  = "Par (3–6)"
+            tf.placeholder  = "Par (3–7)"
             tf.text         = "\(self.effectivePar(for: hole))"
         }
         ac.addTextField { tf in
@@ -301,8 +308,8 @@ final class CourseImportViewController: UITableViewController {
             let parText = ac.textFields?[0].text?.trimmingCharacters(in: .whitespaces) ?? ""
             let hcText  = ac.textFields?[1].text?.trimmingCharacters(in: .whitespaces) ?? ""
 
-            guard let par = Int(parText), (3...6).contains(par) else {
-                showAlert("Par must be a number between 3 and 6.")
+            guard let par = Int(parText), (3...7).contains(par) else {
+                showAlert("Par must be a number between 3 and 7.")
                 return
             }
             if hcText.isEmpty {

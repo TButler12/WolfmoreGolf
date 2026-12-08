@@ -15,6 +15,9 @@ enum CourseValidationWarning: Equatable {
     // from their 18-hole layout. The original values are kept for display;
     // relative rank is used for stroke allocation and remote-match pairing.
     case nonStandardNineHoleHandicaps
+    // One or more holes have par 6 or 7 — unusual but valid (e.g. some par-7 holes exist).
+    // Surfaces as a warning so accidental typos (8 → 7) get a second look.
+    case highPar
 }
 
 extension CourseValidationError: LocalizedError {
@@ -25,7 +28,7 @@ extension CourseValidationError: LocalizedError {
         case .wrongHoleCount(let got, let expected):
             return "Expected \(expected) holes, got \(got)"
         case .invalidPar(let hole, let par):
-            return "Hole \(hole): par \(par) is invalid (must be 3–6)"
+            return "Hole \(hole): par \(par) is invalid (must be 3–7)"
         case .duplicateHandicap(let value):
             return "Handicap \(value) appears more than once"
         case .handicapOutOfRange(let hole, let value, let max):
@@ -43,7 +46,7 @@ struct CourseValidator {
         guard n == handicaps.count else {
             return .wrongHoleCount(got: handicaps.count, expected: n)
         }
-        for (i, par) in pars.enumerated() where !(3...6).contains(par) {
+        for (i, par) in pars.enumerated() where !(3...7).contains(par) {
             return .invalidPar(hole: i + 1, par: par)
         }
         // 9-hole courses may publish HC values drawn from an 18-hole layout
@@ -65,9 +68,11 @@ struct CourseValidator {
     // Returns informational warnings for valid data that looks unusual.
     // A warning never blocks import — the caller decides whether to surface it.
     static func warnings(pars: [Int], handicaps: [Int]) -> [CourseValidationWarning] {
-        guard pars.count == 9,
-              validate(pars: pars, handicaps: handicaps) == nil else { return [] }
-        return Set(handicaps) == Set(1...9) ? [] : [.nonStandardNineHoleHandicaps]
+        guard validate(pars: pars, handicaps: handicaps) == nil else { return [] }
+        var ws: [CourseValidationWarning] = []
+        if pars.contains(where: { $0 >= 6 }) { ws.append(.highPar) }
+        if pars.count == 9, Set(handicaps) != Set(1...9) { ws.append(.nonStandardNineHoleHandicaps) }
+        return ws
     }
 
     // Builds pars and handicaps arrays from the holes endpoint response.

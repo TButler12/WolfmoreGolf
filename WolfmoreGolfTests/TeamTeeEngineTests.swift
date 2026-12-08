@@ -58,7 +58,9 @@ final class TeamTeeEngineTests: XCTestCase {
         g.course = Course(
             name: "Test",
             pars: [4,3,5,4,3,5] + Array(repeating: 4, count: 12),
-            holeHandicaps: [2,6,4,8,10,12] + Array(7...18)
+            // Valid 1–18 unique set: holes 0-5 have HCs [2,6,4,8,10,12];
+            // holes 6-17 fill in the remaining unique values so rank == raw value.
+            holeHandicaps: [2,6,4,8,10,12] + [1,3,5,7,9,11,13,14,15,16,17,18]
         )
 
         let hcs = [4, 10, 14, 20]

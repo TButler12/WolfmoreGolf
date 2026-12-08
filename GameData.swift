@@ -443,16 +443,26 @@ extension GameData {
         return courseParToPass[safe: hole] ?? 4
     }
 
-    // Stroke index for a hole considering the player's assigned tee set.
-    // Always returns a value in 1...STANDARD_HOLES.
+    // Stroke index (1-based rank, 1 = hardest) for a hole considering the player's tee set.
+    // For standard HC sets (1…n) rank == raw value.
+    // For extended 9-hole sets (odd or even, e.g. 1,3,5…17) rank is the sorted position
+    // within the array, so a player with 5 strokes always gets them on the 5 hardest holes.
     func hcForHole(_ hole: Int, player: Int) -> Int {
         let idx = playerTeeSetIndex[safe: player] ?? 0
         if idx > 0, let ts = course.teeSets[safe: idx - 1], hole < ts.hcs.count {
             let raw = ts.hcs[hole]
-            return max(1, min(STANDARD_HOLES, raw == 0 ? STANDARD_HOLES : raw))
+            return Self.hcRank(of: raw == 0 ? STANDARD_HOLES : raw, in: ts.hcs)
         }
-        let raw = courseHCToPass[safe: hole] ?? STANDARD_HOLES
-        return max(1, min(STANDARD_HOLES, raw == 0 ? STANDARD_HOLES : raw))
+        let hcs = courseHCToPass
+        let raw = hcs[safe: hole] ?? STANDARD_HOLES
+        return Self.hcRank(of: raw == 0 ? STANDARD_HOLES : raw, in: hcs)
+    }
+
+    // Converts a raw HC value to its 1-based rank within the array (1 = hardest / lowest value).
+    // Returns STANDARD_HOLES as a safe fallback for missing/phantom values.
+    static func hcRank(of raw: Int, in hcs: [Int]) -> Int {
+        let sorted = hcs.filter { $0 > 0 }.sorted()
+        return sorted.firstIndex(of: raw).map { $0 + 1 } ?? STANDARD_HOLES
     }
 
     // True when the player is using a non-default tee set.

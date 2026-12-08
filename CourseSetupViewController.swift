@@ -176,9 +176,28 @@ final class CourseSetupViewController: UIViewController, MFMailComposeViewContro
     private func promptSaveCurrentAsNew() {
         let (pars, hcs) = readFields()
 
+        // Block invalid pars before showing the save dialog.
+        if let err = CourseValidator.validate(pars: pars, handicaps: hcs) {
+            if case .invalidPar(let hole, let par) = err {
+                let alert = UIAlertController(
+                    title: "Invalid Par",
+                    message: "Hole \(hole) has par \(par). Par must be between 3 and 7.",
+                    preferredStyle: .alert
+                )
+                alert.addAction(UIAlertAction(title: "OK", style: .default))
+                present(alert, animated: true)
+                return
+            }
+        }
+
+        let warnings = CourseValidator.warnings(pars: pars, handicaps: hcs)
+        let warningNote = warnings.contains(.highPar)
+            ? "\n\n⚠︎ One or more holes have par 6 or 7 — double-check for typos."
+            : ""
+
         let ac = UIAlertController(
             title: "Save Course",
-            message: "Enter course details",
+            message: "Enter course details\(warningNote)",
             preferredStyle: .alert
         )
 

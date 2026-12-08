@@ -100,6 +100,13 @@ enum RemoteNassauPairing {
         return pairs
     }
 
+    // Converts a raw HC value to its 1-based rank (1 = hardest) within the full hcs array.
+    // For standard 1…n sets rank == value; for extended 9-hole sets (odd/even) it's sorted position.
+    private static func hcRank(of raw: Int, in hcs: [Int]) -> Int {
+        let sorted = hcs.filter { $0 > 0 }.sorted()
+        return sorted.firstIndex(of: raw).map { $0 + 1 } ?? STANDARD_HOLES
+    }
+
     /// Indices within `range` sorted by ascending HC value (hardest first).
     /// Used by the live view to look up which physical hole occupies each fixed slot.
     static func hcSortedIndices(hcs: [Int], range: Range<Int>) -> [Int] {
@@ -168,8 +175,8 @@ enum RemoteNassauPairing {
         let grossB: Int? = bIdx < b.scores.count ? b.scores[bIdx] : nil
         let hcA   = a.hcs[safe: aIdx] ?? STANDARD_HOLES
         let hcB   = b.hcs[safe: bIdx] ?? STANDARD_HOLES
-        let popsA = NassauEngine.pops(for: aStrokes, strokeIndex: hcA)
-        let popsB = NassauEngine.pops(for: bStrokes, strokeIndex: hcB)
+        let popsA = NassauEngine.pops(for: aStrokes, strokeIndex: hcRank(of: hcA == 0 ? STANDARD_HOLES : hcA, in: a.hcs))
+        let popsB = NassauEngine.pops(for: bStrokes, strokeIndex: hcRank(of: hcB == 0 ? STANDARD_HOLES : hcB, in: b.hcs))
         let netA  = grossA.map { $0 - popsA }
         let netB  = grossB.map { $0 - popsB }
         let parA  = a.pars[safe: aIdx]

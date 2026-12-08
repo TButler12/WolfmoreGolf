@@ -119,6 +119,46 @@ final class RemoteNassauPairingTests: XCTestCase {
         XCTAssertEqual(totalStrokesB, 0)
     }
 
+    // MARK: - Test 3b: Extended 9-hole HC set — 5 strokes → exactly 5 holes
+
+    // 9-hole course with HC values [1,3,5,7,9,11,13,15,17] (front-nine odd set).
+    // Rank: HC1→1, HC3→2, HC5→3, HC7→4, HC9→5, HC11→6, HC13→7, HC15→8, HC17→9.
+    // With 5 strokes the player must receive strokes on the 5 hardest holes (ranks 1–5),
+    // not only on holes with raw HC ≤ 5 (which would be just 3 holes — the pre-fix bug).
+    func testNineHoleOddHC_FiveStrokes_GetsFiveHoles() {
+        let oddHCs: [Int] = [1, 3, 5, 7, 9, 11, 13, 15, 17]
+        let pars:   [Int] = Array(repeating: 4, count: 9)
+        let scores: [Int?] = Array(repeating: 4, count: 9)
+
+        func makeNineRound(ch: Int) -> SharedRound {
+            SharedRound(
+                playerName: "P", courseName: "NineHole", courseId: "nine-X",
+                pars: pars, hcs: oddHCs, scores: scores,
+                fairways: Array(repeating: nil, count: 9),
+                girs:     Array(repeating: nil, count: 9),
+                putts:    Array(repeating: nil, count: 9),
+                courseHandicap: ch
+            )
+        }
+
+        let a = makeNineRound(ch: 15)   // aStrokes = 15 − 10 = 5
+        let b = makeNineRound(ch: 10)   // bStrokes = 0
+
+        // buildSlots always produces 18 slots; first 9 are the real holes.
+        let front = Array(RemoteNassauPairing.buildSlots(a: a, b: b, sameCourse: true).prefix(9))
+
+        XCTAssertEqual(front.first { $0.indexA == 0 }!.strokesA, 1,
+                       "rank-1 hole (HC 1) must receive a stroke")
+        XCTAssertEqual(front.first { $0.indexA == 4 }!.strokesA, 1,
+                       "rank-5 hole (HC 9) must receive a stroke — pre-fix bug gave 0")
+        XCTAssertEqual(front.first { $0.indexA == 5 }!.strokesA, 0,
+                       "rank-6 hole (HC 11) must NOT receive a stroke")
+
+        let total = front.reduce(0) { $0 + $1.strokesA }
+        XCTAssertEqual(total, 5,
+                       "5 strokes on a 9-hole odd-HC course must go to exactly 5 holes")
+    }
+
     // MARK: - Test 3: Partial round — slot order stays fixed as holes are entered
 
     func testPartialRoundSlotsAreStable() {
