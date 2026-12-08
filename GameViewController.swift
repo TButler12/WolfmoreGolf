@@ -3381,7 +3381,8 @@ final class GameViewController: UIViewController, MFMessageComposeViewController
         let payouts = (0..<min(WOLF_MAX_PLAYERS, g.playerMoney.count)).map {
             g.playerMoney[$0][safe: hole] ?? 0.0
         }
-        let seatsToPaint = min(MAX_PLAYERS, playerMoneyFields.count, payouts.count)
+        let maxSeats = g.resolvedGameType.supportsSevenPlayers ? WOLF_MAX_PLAYERS : MAX_PLAYERS
+        let seatsToPaint = min(maxSeats, playerMoneyFields.count, payouts.count)
         for s in 0..<seatsToPaint {
             setMoneyField(playerMoneyFields[s], to: payouts[s])
         }
