@@ -28,9 +28,6 @@
 		959FB9F3C8AC46B3A1A08B24 /* PermanentRosterViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E57883BB48434BF48D592404 /* PermanentRosterViewController.swift */; };
 		9AA636CA5B404B6B983CF7FE /* BestBallEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 304C63A729FA453F916DC262 /* BestBallEngineTests.swift */; };
 		9D413B061CFF4448B298BC3A /* CourseValidatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFFDC49B89A146FC89A25870 /* CourseValidatorTests.swift */; };
-		SC01FF02AA03BB04CC05DD06 /* ScoreFieldClearTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = SC01FF02AA03BB04CC05DD07 /* ScoreFieldClearTests.swift */; };
-		NH01AA02BB03CC04DD05EE06 /* NineHoleStrokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = NH01AA02BB03CC04DD05EE07 /* NineHoleStrokeTests.swift */; };
-		NH09RS10TU11VW12XY13ZA14 /* NineHoleRoundSetupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = NH09RS10TU11VW12XY13ZA15 /* NineHoleRoundSetupTests.swift */; };
 		A0001B02C03D04E05F06A001 /* OpenGolfAPITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0001B02C03D04E05F06A003 /* OpenGolfAPITests.swift */; };
 		A1002C03D04E05F06A07B001 /* ZipStateCorrector.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1002C03D04E05F06A07B002 /* ZipStateCorrector.swift */; };
 		A1B2C3D4E5F60718293A4B5C /* TournamentScorecardRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C3D4E5F6071829A3B4C5D6 /* TournamentScorecardRenderer.swift */; };
@@ -208,6 +205,8 @@
 		LC01B2C3D4E5F607182930AA /* LiveConnectedViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = LC01B2C3D4E5F607182930AB /* LiveConnectedViewController.swift */; };
 		LE01B2C3D4E5F607182930AD /* LiveEventViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = LE01B2C3D4E5F607182930AC /* LiveEventViewController.swift */; };
 		LP01B2C3D4E5F607182930AF /* LocationPromptViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = LP01B2C3D4E5F607182930B0 /* LocationPromptViewController.swift */; };
+		NH01AA02BB03CC04DD05EE06 /* NineHoleStrokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = NH01AA02BB03CC04DD05EE07 /* NineHoleStrokeTests.swift */; };
+		NH09RS10TU11VW12XY13ZA14 /* NineHoleRoundSetupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = NH09RS10TU11VW12XY13ZA15 /* NineHoleRoundSetupTests.swift */; };
 		PC01AA02BB03CC04DD05EE06 /* PayoutCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = PC11AA12BB13CC14DD15EE16 /* PayoutCalculator.swift */; };
 		PC21AA22BB23CC24DD25EE26 /* PayoutCalculatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = PC31AA32BB33CC34DD35EE36 /* PayoutCalculatorTests.swift */; };
 		PM01B2C3D4E5F607182930AB /* PremiumManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = PM01B2C3D4E5F607182930AC /* PremiumManager.swift */; };
@@ -216,6 +215,7 @@
 		QR01AA02BB03CC04DD05EE01 /* ClubEventQRViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = QR11AA12BB13CC14DD15EE11 /* ClubEventQRViewController.swift */; };
 		RS1A2B3C4D5E6F70819203AA /* ResetSnapshotStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = RS1A2B3C4D5E6F70819203AB /* ResetSnapshotStore.swift */; };
 		SC01B2C3D4E5F607182930AA /* ScrambleTeamEntryViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = SC01B2C3D4E5F607182930AB /* ScrambleTeamEntryViewController.swift */; };
+		SC01FF02AA03BB04CC05DD06 /* ScoreFieldClearTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = SC01FF02AA03BB04CC05DD07 /* ScoreFieldClearTests.swift */; };
 		SL01AA02BB03CC04DD05EE01 /* ShareLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = SL11AA12BB13CC14DD15EE11 /* ShareLinks.swift */; };
 		TS01B2C3D4E5F607182930AA /* TeeSetEditorViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = TS01B2C3D4E5F607182930AB /* TeeSetEditorViewController.swift */; };
 /* End PBXBuildFile section */
@@ -339,9 +339,6 @@
 		EE01FF02AA03BB04001100AA /* LiveBestBallSaveTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveBestBallSaveTests.swift; sourceTree = "<group>"; };
 		EE05FF06AA07BB08CC09DD10 /* CalcuttaManagerViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalcuttaManagerViewController.swift; sourceTree = "<group>"; };
 		EFFDC49B89A146FC89A25870 /* CourseValidatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourseValidatorTests.swift; sourceTree = "<group>"; };
-		SC01FF02AA03BB04CC05DD07 /* ScoreFieldClearTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoreFieldClearTests.swift; sourceTree = "<group>"; };
-		NH01AA02BB03CC04DD05EE07 /* NineHoleStrokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NineHoleStrokeTests.swift; sourceTree = "<group>"; };
-		NH09RS10TU11VW12XY13ZA15 /* NineHoleRoundSetupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NineHoleRoundSetupTests.swift; sourceTree = "<group>"; };
 		F1D952574EAF40A784964DFF /* TournamentHistoryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TournamentHistoryStore.swift; sourceTree = "<group>"; };
 		F618A1702F3691E6009EEB12 /* ServiceContact.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceContact.swift; sourceTree = "<group>"; };
 		F618A1722F369228009EEB12 /* ServiceContactStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceContactStore.swift; sourceTree = "<group>"; };
@@ -446,6 +443,8 @@
 		LC01B2C3D4E5F607182930AB /* LiveConnectedViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveConnectedViewController.swift; sourceTree = "<group>"; };
 		LE01B2C3D4E5F607182930AC /* LiveEventViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveEventViewController.swift; sourceTree = "<group>"; };
 		LP01B2C3D4E5F607182930B0 /* LocationPromptViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationPromptViewController.swift; sourceTree = "<group>"; };
+		NH01AA02BB03CC04DD05EE07 /* NineHoleStrokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NineHoleStrokeTests.swift; sourceTree = "<group>"; };
+		NH09RS10TU11VW12XY13ZA15 /* NineHoleRoundSetupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NineHoleRoundSetupTests.swift; sourceTree = "<group>"; };
 		PC11AA12BB13CC14DD15EE16 /* PayoutCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PayoutCalculator.swift; sourceTree = "<group>"; };
 		PC31AA32BB33CC34DD35EE36 /* PayoutCalculatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PayoutCalculatorTests.swift; sourceTree = "<group>"; };
 		PM01B2C3D4E5F607182930AC /* PremiumManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PremiumManager.swift; sourceTree = "<group>"; };
@@ -454,6 +453,7 @@
 		QR11AA12BB13CC14DD15EE11 /* ClubEventQRViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClubEventQRViewController.swift; sourceTree = "<group>"; };
 		RS1A2B3C4D5E6F70819203AB /* ResetSnapshotStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResetSnapshotStore.swift; sourceTree = "<group>"; };
 		SC01B2C3D4E5F607182930AB /* ScrambleTeamEntryViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScrambleTeamEntryViewController.swift; sourceTree = "<group>"; };
+		SC01FF02AA03BB04CC05DD07 /* ScoreFieldClearTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoreFieldClearTests.swift; sourceTree = "<group>"; };
 		SL11AA12BB13CC14DD15EE11 /* ShareLinks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareLinks.swift; sourceTree = "<group>"; };
 		TS01B2C3D4E5F607182930AB /* TeeSetEditorViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeeSetEditorViewController.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */

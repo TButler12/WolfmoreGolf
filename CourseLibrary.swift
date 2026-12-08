@@ -5098,6 +5098,48 @@ let MAKAI_COURSE_TEES: [TeeInfo] = [
 ]
 
 // =======================================================
+// MARK: - Built-in: Hawaii Prince Golf Club — A/B, B/C, C/A Nines
+// Ewa Beach, HI • Resort • Arnold Palmer & Ed Seay
+// 27-hole facility; three 18-hole combos, each Par 72 (36/36)
+// HCs for A/B and B/C from club scorecard; C/A derived via standard
+// per-nine rank conversion (front → 2r-1, back → 2r).
+// =======================================================
+
+private let HAWAII_PRINCE_AB_ID = UUID(uuidString: "A1F10001-0000-0000-0000-000000000107")!
+private let HAWAII_PRINCE_BC_ID = UUID(uuidString: "A1F10001-0000-0000-0000-000000000108")!
+private let HAWAII_PRINCE_CA_ID = UUID(uuidString: "A1F10001-0000-0000-0000-000000000109")!
+
+// Nine A front, Nine B back
+let HAWAII_PRINCE_AB_PARS: [Int] = [
+    4,5,3,4,3,4,4,5,4,
+    4,4,5,3,4,5,3,4,4
+]
+let HAWAII_PRINCE_AB_HCS: [Int] = [
+    17,7,13,3,15,11,5,1,9,
+    18,12,8,16,6,10,14,4,2
+]
+
+// Nine B front, Nine C back
+let HAWAII_PRINCE_BC_PARS: [Int] = [
+    4,4,5,3,4,5,3,4,4,
+    4,4,3,4,4,5,3,4,5
+]
+let HAWAII_PRINCE_BC_HCS: [Int] = [
+    18,12,8,16,6,10,14,4,2,
+    13,1,11,15,17,5,9,3,7
+]
+
+// Nine C front, Nine A back
+let HAWAII_PRINCE_CA_PARS: [Int] = [
+    4,4,3,4,4,5,3,4,5,
+    4,5,3,4,3,4,4,5,4
+]
+let HAWAII_PRINCE_CA_HCS: [Int] = [
+    13,1,11,15,17,5,9,3,7,
+    18,8,14,4,16,12,6,2,10
+]
+
+// =======================================================
 // MARK: - Built-in: Turtle Bay Resort — Arnold Palmer Course
 // Kahuku, HI • Resort • Arnold Palmer & Ed Seay
 // Par 72 (36 / 36)
@@ -5113,6 +5155,42 @@ let TURTLE_BAY_ARNOLD_PALMER_PARS: [Int] = [
 let TURTLE_BAY_ARNOLD_PALMER_HCS: [Int] = [
     15,5,1,11,3,13,9,17,7,
     6,2,12,10,18,16,14,4,8
+]
+
+// =======================================================
+// MARK: - Built-in: Hawaii Country Club
+// Wahiawa, HI • Private • Red Aldrick
+// Par 81 (45 front / 36 back)
+// =======================================================
+
+private let HAWAII_COUNTRY_CLUB_ID = UUID(uuidString: "A1F10001-0000-0000-0000-000000000110")!
+
+let HAWAII_COUNTRY_CLUB_PARS: [Int] = [
+    5,5,5,5,5,5,5,5,5,
+    3,5,4,4,3,4,5,3,4
+]
+
+let HAWAII_COUNTRY_CLUB_HCS: [Int] = [
+    17,1,7,5,9,3,13,11,15,
+    4,6,10,2,18,14,8,12,16
+]
+
+// =======================================================
+// MARK: - Built-in: Hawaii Kai Golf Course — Championship
+// Honolulu, HI
+// Par 72 (36 / 36)
+// =======================================================
+
+private let HAWAII_KAI_CHAMPIONSHIP_ID = UUID(uuidString: "A1F10001-0000-0000-0000-000000000111")!
+
+let HAWAII_KAI_CHAMPIONSHIP_PARS: [Int] = [
+    4,4,5,4,3,4,4,3,5,
+    3,5,4,4,5,4,4,3,4
+]
+
+let HAWAII_KAI_CHAMPIONSHIP_HCS: [Int] = [
+    11,13,5,9,17,7,1,15,3,
+    18,12,8,4,2,14,6,16,10
 ]
 
 // =======================================================
@@ -17832,6 +17910,59 @@ private enum BuiltIns {
             phone: "(808) 293-8574",
             website: "https://www.turtlebayresort.com/golf",
             address: "57-049 Kuilima Drive, Kahuku, HI 96731"
+        ),
+        c(
+            HAWAII_PRINCE_AB_ID,
+            "Hawaii Prince Golf Club (Nine A / Nine B)",
+            HAWAII_PRINCE_AB_PARS,
+            HAWAII_PRINCE_AB_HCS,
+            country: "USA",
+            state: "HI",
+            architect: "Arnold Palmer & Ed Seay",
+            type: "Resort",
+            address: "91-1200 Fort Weaver Road, Ewa Beach, HI 96706"
+        ),
+        c(
+            HAWAII_PRINCE_BC_ID,
+            "Hawaii Prince Golf Club (Nine B / Nine C)",
+            HAWAII_PRINCE_BC_PARS,
+            HAWAII_PRINCE_BC_HCS,
+            country: "USA",
+            state: "HI",
+            architect: "Arnold Palmer & Ed Seay",
+            type: "Resort",
+            address: "91-1200 Fort Weaver Road, Ewa Beach, HI 96706"
+        ),
+        c(
+            HAWAII_PRINCE_CA_ID,
+            "Hawaii Prince Golf Club (Nine C / Nine A)",
+            HAWAII_PRINCE_CA_PARS,
+            HAWAII_PRINCE_CA_HCS,
+            country: "USA",
+            state: "HI",
+            architect: "Arnold Palmer & Ed Seay",
+            type: "Resort",
+            address: "91-1200 Fort Weaver Road, Ewa Beach, HI 96706"
+        ),
+        c(
+            HAWAII_COUNTRY_CLUB_ID,
+            "Hawaii Country Club",
+            HAWAII_COUNTRY_CLUB_PARS,
+            HAWAII_COUNTRY_CLUB_HCS,
+            country: "USA",
+            state: "HI",
+            architect: "Red Aldrick",
+            type: "Private",
+            address: "94-1211 Kunia Road, Wahiawa, HI 96786"
+        ),
+        c(
+            HAWAII_KAI_CHAMPIONSHIP_ID,
+            "Hawaii Kai Golf Course (Championship)",
+            HAWAII_KAI_CHAMPIONSHIP_PARS,
+            HAWAII_KAI_CHAMPIONSHIP_HCS,
+            country: "USA",
+            state: "HI",
+            address: "8902 Kalanianaole Highway, Honolulu, HI 96825"
         ),
 
         c(
