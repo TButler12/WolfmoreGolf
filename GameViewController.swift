@@ -1186,6 +1186,12 @@ final class GameViewController: UIViewController, MFMessageComposeViewController
         cfg.cornerStyle = .capsule
         cfg.baseBackgroundColor = amber
         cfg.baseForegroundColor = headerGreen
+        cfg.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 14, weight: .semibold)
+        cfg.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
+            var out = incoming
+            out.font = UIFont.systemFont(ofSize: 15, weight: .semibold)
+            return out
+        }
         let btn = UIButton(configuration: cfg)
         btn.addTarget(self, action: #selector(liveNassauTapped), for: .touchUpInside)
         btn.translatesAutoresizingMaskIntoConstraints = false
