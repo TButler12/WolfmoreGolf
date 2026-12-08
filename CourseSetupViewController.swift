@@ -24,6 +24,8 @@ final class CourseSetupViewController: UIViewController, MFMailComposeViewContro
     // Holds a course loaded via loadCourseID that hasn't been confirmed yet.
     private var pendingCourse: CourseProfile?
     private let playButton = UIButton(type: .system)
+    private var isNineHoleMode: Bool = false
+    private let nineHoleSwitch = UISwitch()
 
     // MARK: - Lifecycle
 
@@ -34,12 +36,18 @@ final class CourseSetupViewController: UIViewController, MFMailComposeViewContro
         wirePopupOnInstructionLabel()
         setupPlayButton()
 
-        navigationItem.rightBarButtonItem = UIBarButtonItem(
-            title: "Save",
-            style: .done,
-            target: self,
-            action: #selector(saveCourseTapped)
-        )
+        let saveButton = UIBarButtonItem(title: "Save", style: .done,
+                                          target: self, action: #selector(saveCourseTapped))
+
+        nineHoleSwitch.addTarget(self, action: #selector(nineHoleSwitchChanged), for: .valueChanged)
+        let switchItem = UIBarButtonItem(customView: nineHoleSwitch)
+        let label = UILabel()
+        label.text = "9h"
+        label.font = .systemFont(ofSize: 13)
+        label.textColor = .secondaryLabel
+        let labelItem = UIBarButtonItem(customView: label)
+        navigationItem.rightBarButtonItems = [saveButton, switchItem, labelItem]
+
         navigationItem.leftBarButtonItem = UIBarButtonItem(
             title: "Tee Sets",
             style: .plain,
@@ -98,6 +106,9 @@ final class CourseSetupViewController: UIViewController, MFMailComposeViewContro
                 applyToUIOnly(pars: c.pars, hcs: c.hcs)
                 pendingCourse = c
                 playButton.isHidden = false
+                isNineHoleMode = c.isNineHole
+                nineHoleSwitch.isOn = isNineHoleMode
+                updateNineHoleModeUI()
             }
             return
         }
@@ -127,6 +138,9 @@ final class CourseSetupViewController: UIViewController, MFMailComposeViewContro
             g.playerTeeSetIndex = Array(repeating: 0, count: WOLF_MAX_PLAYERS)
         }
         CourseLibrary.shared.selectedCourseID = c.id
+        isNineHoleMode = c.isNineHole
+        nineHoleSwitch.isOn = isNineHoleMode
+        updateNineHoleModeUI()
     }
 
     private func matchCourseToCurrentGame() -> CourseProfile? {
@@ -138,6 +152,24 @@ final class CourseSetupViewController: UIViewController, MFMailComposeViewContro
             Array($0.pars.prefix(STANDARD_HOLES)) == curPars &&
             Array($0.hcs.prefix(STANDARD_HOLES))  == curHCs
         })
+    }
+
+    // MARK: - 9-Hole Toggle
+
+    @objc private func nineHoleSwitchChanged() {
+        isNineHoleMode = nineHoleSwitch.isOn
+        updateNineHoleModeUI()
+    }
+
+    private func updateNineHoleModeUI() {
+        let parSorted = parFields.sorted { $0.tag < $1.tag }
+        let hcSorted  = hcFields.sorted  { $0.tag < $1.tag }
+        for i in 9..<STANDARD_HOLES {
+            parSorted[safe: i]?.isEnabled = !isNineHoleMode
+            parSorted[safe: i]?.alpha     = isNineHoleMode ? 0.3 : 1.0
+            hcSorted[safe: i]?.isEnabled  = !isNineHoleMode
+            hcSorted[safe: i]?.alpha      = isNineHoleMode ? 0.3 : 1.0
+        }
     }
 
     // MARK: - Play / Save
@@ -438,11 +470,12 @@ final class CourseSetupViewController: UIViewController, MFMailComposeViewContro
     }
 
     private func readFields() -> (pars: [Int], hcs: [Int]) {
-        let parSorted = parFields.sorted { $0.tag < $1.tag }.prefix(STANDARD_HOLES)
-        let hcSorted  = hcFields.sorted  { $0.tag < $1.tag }.prefix(STANDARD_HOLES)
+        let holeCount = isNineHoleMode ? 9 : STANDARD_HOLES
+        let parSorted = parFields.sorted { $0.tag < $1.tag }.prefix(holeCount)
+        let hcSorted  = hcFields.sorted  { $0.tag < $1.tag }.prefix(holeCount)
 
         let pars = parSorted.map { max(3, min(9, Int($0.text ?? "") ?? 4)) }
-        let hcs  = hcSorted.map  { max(1, min(STANDARD_HOLES, Int($0.text ?? "") ?? 1)) }
+        let hcs  = hcSorted.map  { max(1, min(holeCount, Int($0.text ?? "") ?? 1)) }
 
         return (pars, hcs)
     }

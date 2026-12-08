@@ -1121,32 +1121,37 @@ final class ManagePlayersViewController: UIViewController,
 
             g.hole = 0
 
-            // Try CourseLibrary.selectedCourseID first, then fall back to ProfileStore.homeCourseID
-            let resolvedProfile: CourseProfile? = {
-                if let id = CourseLibrary.shared.selectedCourseID,
-                   let p = CourseLibrary.shared.get(id: id) { return p }
-                let raw = ProfileStore.homeCourseID.trimmingCharacters(in: .whitespacesAndNewlines)
-                if let id = UUID(uuidString: raw),
-                   let p = CourseLibrary.shared.get(id: id) { return p }
-                return nil
-            }()
+        }
 
-            if let profile = resolvedProfile {
-                g.course = Course(id: profile.id,
-                                  name: profile.name,
-                                  pars: Array(profile.pars.prefix(STANDARD_HOLES)),
-                                  holeHandicaps: Array(profile.hcs.prefix(STANDARD_HOLES)),
-                                  teeSets: profile.teeSets ?? [])
-                g.playerTeeSetIndex = Array(repeating: 0, count: WOLF_MAX_PLAYERS)
+        // Try CourseLibrary.selectedCourseID first, then fall back to ProfileStore.homeCourseID
+        let resolvedProfile: CourseProfile? = {
+            if let id = CourseLibrary.shared.selectedCourseID,
+               let p = CourseLibrary.shared.get(id: id) { return p }
+            let raw = ProfileStore.homeCourseID.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let id = UUID(uuidString: raw),
+               let p = CourseLibrary.shared.get(id: id) { return p }
+            return nil
+        }()
+
+        let presentRoundNav: () -> Void = { [weak self] in
+            guard let self else { return }
+            guard let roundNav = storyboard?.instantiateViewController(withIdentifier: "RoundNav") as? UINavigationController else {
+                print("⚠️ Could not find RoundNav in storyboard")
+                return
             }
+            roundNav.modalPresentationStyle = .fullScreen
+            present(roundNav, animated: true)
         }
 
-        guard let roundNav = storyboard?.instantiateViewController(withIdentifier: "RoundNav") as? UINavigationController else {
-            print("⚠️ Could not find RoundNav in storyboard")
-            return
+        if let profile = resolvedProfile {
+            presentCourseSetupIfNeeded(profile) { playAsEighteen in
+                GameManager.shared.applyCourse(profile, playAsEighteen: playAsEighteen)
+                GameManager.shared.saveCurrent()
+                presentRoundNav()
+            }
+        } else {
+            GameManager.shared.saveCurrent()
+            presentRoundNav()
         }
-
-        roundNav.modalPresentationStyle = .fullScreen
-        present(roundNav, animated: true)
     }
 }

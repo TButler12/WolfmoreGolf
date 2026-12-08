@@ -28,6 +28,16 @@ final class NineHoleRoundSetupTests: XCTestCase {
         XCTAssertTrue(c.isNineHole)
     }
 
+    func testEditorStoredFormatIsNineHole() {
+        // The built-in course editor defaults blank holes (10–18) to par=4 / HC=1.
+        // A course created with only 9 real holes will have exactly this layout.
+        // isNineHole must detect it via the heuristic.
+        let pars: [Int] = [4,5,3,4,4,5,4,3,4] + Array(repeating: 4, count: 9)
+        let hcs:  [Int] = [7,2,8,6,4,1,5,9,3] + Array(repeating: 1, count: 9)
+        let c = CourseProfile(name: "Editor 9h", pars: pars, hcs: hcs)
+        XCTAssertTrue(c.isNineHole, "editor-padded 18-entry array must be detected as 9-hole")
+    }
+
     func testValidEighteenHoleIsNotHeuristic() {
         // A valid 18-hole course: back nine contains non-1 values, heuristic must not fire.
         let pars: [Int] = Array(repeating: 4, count: 18)

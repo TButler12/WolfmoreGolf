@@ -225,6 +225,57 @@ final class GameManager {
         requestReload()
     }
     
+    // MARK: - Course Application
+
+    /// Apply a course profile to the current game, handling 9-hole vs 18-hole layout.
+    /// Call after the user has confirmed Play 9 or Play 18 (twice around).
+    func applyCourse(_ picked: CourseProfile, playAsEighteen: Bool) {
+        if picked.isNineHole {
+            let nineP = Array(picked.pars.prefix(9))
+            let nineH = Array(picked.hcs.prefix(9))
+            if playAsEighteen {
+                let (pars18, hcs18) = CourseProfile.expandToEighteen(pars: nineP, hcs: nineH)
+                update { g in
+                    g.isNineHoleMatch      = false
+                    g.course.pars          = pars18
+                    g.course.holeHandicaps = hcs18
+                    g.course.name          = picked.name
+                    g.course.id            = picked.id
+                    g.course.teeSets       = []
+                    for i in g.playerTeeSetIndex.indices { g.playerTeeSetIndex[i] = 0 }
+                }
+            } else {
+                update { g in
+                    g.isNineHoleMatch      = true
+                    g.nineHoleStartingHole = 1
+                    g.course.pars          = nineP
+                    g.course.holeHandicaps = nineH
+                    g.course.name          = picked.name
+                    g.course.id            = picked.id
+                    g.course.teeSets       = picked.teeSets ?? []
+                    let setCount = g.course.teeSets.count
+                    for i in g.playerTeeSetIndex.indices where g.playerTeeSetIndex[i] > setCount {
+                        g.playerTeeSetIndex[i] = 0
+                    }
+                }
+            }
+        } else {
+            update { g in
+                g.isNineHoleMatch      = false
+                g.course.pars          = Array(picked.pars.prefix(STANDARD_HOLES))
+                g.course.holeHandicaps = Array(picked.hcs.prefix(STANDARD_HOLES))
+                g.course.name          = picked.name
+                g.course.id            = picked.id
+                g.course.teeSets       = picked.teeSets ?? []
+                let setCount = g.course.teeSets.count
+                for i in g.playerTeeSetIndex.indices where g.playerTeeSetIndex[i] > setCount {
+                    g.playerTeeSetIndex[i] = 0
+                }
+            }
+        }
+        CourseLibrary.shared.selectedCourseID = picked.id
+    }
+
     // MARK: - Round Reset (keep course & roster)
     
     /// Start a fresh round but keep: course (pars/HC), roster (names/HC/active), rosterNames.

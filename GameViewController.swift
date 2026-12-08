@@ -1776,21 +1776,13 @@ final class GameViewController: UIViewController, MFMessageComposeViewController
         vc.onPickCourse = { [weak self] courseID in
             guard let self,
                   let picked = CourseLibrary.shared.courses.first(where: { $0.id == courseID }) else { return }
-            GameManager.shared.update { g in
-                g.course.pars          = picked.pars
-                g.course.holeHandicaps = picked.hcs
-                g.course.name          = picked.name
-                g.course.id            = picked.id
-                g.course.teeSets       = picked.teeSets ?? []
-                let setCount = g.course.teeSets.count
-                for i in g.playerTeeSetIndex.indices where g.playerTeeSetIndex[i] > setCount {
-                    g.playerTeeSetIndex[i] = 0
-                }
+            self.presentCourseSetupIfNeeded(picked) { [weak self] playAsEighteen in
+                guard let self else { return }
+                GameManager.shared.applyCourse(picked, playAsEighteen: playAsEighteen)
+                GameManager.shared.saveCurrent()
+                NotificationCenter.default.post(name: .reloadUI, object: nil)
+                self.navigationController?.popViewController(animated: true)
             }
-            CourseLibrary.shared.selectedCourseID = picked.id
-            GameManager.shared.saveCurrent()
-            NotificationCenter.default.post(name: .reloadUI, object: nil)
-            self.navigationController?.popViewController(animated: true)
         }
         navigationController?.pushViewController(vc, animated: true)
     }

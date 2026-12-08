@@ -1479,16 +1479,14 @@ final class ViewController: UIViewController,
             // Course picker always operates on the local slot.
             let localGame = GameManager.shared.localGameData
             guard let currentGame = localGame else {
-                CourseLibrary.shared.selectedCourseID = id
                 _ = GameManager.shared.loadLastOpened(notify: false)
-                GameManager.shared.update { g in
-                    g.course.pars          = Array(newCourse.pars.prefix(STANDARD_HOLES))
-                    g.course.holeHandicaps = Array(newCourse.hcs.prefix(STANDARD_HOLES))
-                    g.course.name          = newCourse.name
-                    g.course.id            = newCourse.id
+                self.dismiss(animated: true) {
+                    self.presentCourseSetupIfNeeded(newCourse) { playAsEighteen in
+                        GameManager.shared.applyCourse(newCourse, playAsEighteen: playAsEighteen)
+                        GameManager.shared.saveCurrent()
+                        self.refreshHomeUI()
+                    }
                 }
-                self.refreshHomeUI()
-                self.dismiss(animated: true)
                 return
             }
 
@@ -1506,16 +1504,12 @@ final class ViewController: UIViewController,
                 preferredStyle: .alert
             )
             alert.addAction(UIAlertAction(title: "Switch", style: .default) { _ in
-                CourseLibrary.shared.selectedCourseID = id
                 _ = GameManager.shared.loadLastOpened(notify: false)
-                GameManager.shared.update { g in
-                    g.course.pars          = Array(newCourse.pars.prefix(STANDARD_HOLES))
-                    g.course.holeHandicaps = Array(newCourse.hcs.prefix(STANDARD_HOLES))
-                    g.course.name          = newCourse.name
-                    g.course.id            = newCourse.id
+                self.presentCourseSetupIfNeeded(newCourse) { playAsEighteen in
+                    GameManager.shared.applyCourse(newCourse, playAsEighteen: playAsEighteen)
+                    GameManager.shared.saveCurrent()
+                    self.refreshHomeUI()
                 }
-                GameManager.shared.saveCurrent()
-                self.refreshHomeUI()
             })
             alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
             self.dismiss(animated: true) {
@@ -2087,14 +2081,6 @@ final class ViewController: UIViewController,
             g.hcPlayers[0]       = ProfileStore.myHC
             g.playerActivated[0] = true
 
-            if let cid = CourseLibrary.shared.selectedCourseID,
-               let course = CourseLibrary.shared.get(id: cid) {
-                g.course.pars          = Array(course.pars.prefix(STANDARD_HOLES))
-                g.course.holeHandicaps = Array(course.hcs.prefix(STANDARD_HOLES))
-                g.course.name          = course.name
-                g.course.id            = course.id
-            }
-
             g.nassauState = NassauEngine.makeDefaultState(
                 playerNames: g.playerNames,
                 activeFlags: g.playerActivated
@@ -2106,23 +2092,33 @@ final class ViewController: UIViewController,
             g.hole = 0
         }
 
-        let sb = UIStoryboard(name: "Main", bundle: nil)
-        guard let roundNav = sb.instantiateViewController(withIdentifier: "RoundNav") as? UINavigationController else { return }
-        // Explicitly request a large (full-height) sheet.  Without this, if roundNav ends up
-        // being presented from an alert that's still in its dismiss animation, UIKit can fall
-        // back to the medium detent — leaving the sheet half-height and blocking all interaction.
-        roundNav.modalPresentationStyle = .pageSheet
-        if let sheet = roundNav.sheetPresentationController {
-            sheet.detents = [.large()]
+        let selectedCourse: CourseProfile? = {
+            if let cid = CourseLibrary.shared.selectedCourseID { return CourseLibrary.shared.get(id: cid) }
+            return nil
+        }()
+
+        let presentRoundNav: () -> Void = { [weak self] in
+            guard let self else { return }
+            let sb = UIStoryboard(name: "Main", bundle: nil)
+            guard let roundNav = sb.instantiateViewController(withIdentifier: "RoundNav") as? UINavigationController else { return }
+            roundNav.modalPresentationStyle = .pageSheet
+            if let sheet = roundNav.sheetPresentationController { sheet.detents = [.large()] }
+            if let existing = self.presentedViewController {
+                existing.dismiss(animated: false) { self.present(roundNav, animated: true) }
+            } else {
+                self.present(roundNav, animated: true)
+            }
         }
-        // If an alert is still in mid-dismiss (UIAlertAction fires before the dismiss animation
-        // starts), get rid of it without animation before presenting the round nav cleanly.
-        if let existing = presentedViewController {
-            existing.dismiss(animated: false) { [weak self] in
-                self?.present(roundNav, animated: true)
+
+        if let course = selectedCourse {
+            presentCourseSetupIfNeeded(course) { playAsEighteen in
+                GameManager.shared.applyCourse(course, playAsEighteen: playAsEighteen)
+                GameManager.shared.saveCurrent()
+                presentRoundNav()
             }
         } else {
-            present(roundNav, animated: true)
+            GameManager.shared.saveCurrent()
+            presentRoundNav()
         }
     }
 
