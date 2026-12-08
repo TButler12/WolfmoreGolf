@@ -5098,6 +5098,24 @@ let MAKAI_COURSE_TEES: [TeeInfo] = [
 ]
 
 // =======================================================
+// MARK: - Built-in: Turtle Bay Resort — Arnold Palmer Course
+// Kahuku, HI • Resort • Arnold Palmer & Ed Seay
+// Par 72 (36 / 36)
+// =======================================================
+
+private let TURTLE_BAY_ARNOLD_PALMER_ID = UUID(uuidString: "A1F10001-0000-0000-0000-000000000106")!
+
+let TURTLE_BAY_ARNOLD_PALMER_PARS: [Int] = [
+    4,4,5,3,4,4,4,3,5,
+    4,4,5,3,4,3,4,4,5
+]
+
+let TURTLE_BAY_ARNOLD_PALMER_HCS: [Int] = [
+    15,5,1,11,3,13,9,17,7,
+    6,2,12,10,18,16,14,4,8
+]
+
+// =======================================================
 // MARK: - Built-in: Pine Needles
 // Southern Pines, NC • Resort • Donald Ross
 // Medal: Par 71 | 7,035 yds | 73.5 / 134
@@ -17801,6 +17819,19 @@ private enum BuiltIns {
             phone: "(808) 669-8044",
             website: "https://www.golfatkapalua.com",
             address: "2000 Plantation Club Dr, Lahaina, HI 96761"
+        ),
+        c(
+            TURTLE_BAY_ARNOLD_PALMER_ID,
+            "Turtle Bay Resort (Arnold Palmer Course)",
+            TURTLE_BAY_ARNOLD_PALMER_PARS,
+            TURTLE_BAY_ARNOLD_PALMER_HCS,
+            country: "USA",
+            state: "HI",
+            architect: "Arnold Palmer & Ed Seay",
+            type: "Resort",
+            phone: "(808) 293-8574",
+            website: "https://www.turtlebayresort.com/golf",
+            address: "57-049 Kuilima Drive, Kahuku, HI 96731"
         ),
 
         c(
