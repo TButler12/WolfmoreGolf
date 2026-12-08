@@ -30,6 +30,7 @@
 		9D413B061CFF4448B298BC3A /* CourseValidatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFFDC49B89A146FC89A25870 /* CourseValidatorTests.swift */; };
 		SC01FF02AA03BB04CC05DD06 /* ScoreFieldClearTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = SC01FF02AA03BB04CC05DD07 /* ScoreFieldClearTests.swift */; };
 		NH01AA02BB03CC04DD05EE06 /* NineHoleStrokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = NH01AA02BB03CC04DD05EE07 /* NineHoleStrokeTests.swift */; };
+		NH09RS10TU11VW12XY13ZA14 /* NineHoleRoundSetupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = NH09RS10TU11VW12XY13ZA15 /* NineHoleRoundSetupTests.swift */; };
 		A0001B02C03D04E05F06A001 /* OpenGolfAPITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0001B02C03D04E05F06A003 /* OpenGolfAPITests.swift */; };
 		A1002C03D04E05F06A07B001 /* ZipStateCorrector.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1002C03D04E05F06A07B002 /* ZipStateCorrector.swift */; };
 		A1B2C3D4E5F60718293A4B5C /* TournamentScorecardRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C3D4E5F6071829A3B4C5D6 /* TournamentScorecardRenderer.swift */; };
@@ -340,6 +341,7 @@
 		EFFDC49B89A146FC89A25870 /* CourseValidatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourseValidatorTests.swift; sourceTree = "<group>"; };
 		SC01FF02AA03BB04CC05DD07 /* ScoreFieldClearTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoreFieldClearTests.swift; sourceTree = "<group>"; };
 		NH01AA02BB03CC04DD05EE07 /* NineHoleStrokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NineHoleStrokeTests.swift; sourceTree = "<group>"; };
+		NH09RS10TU11VW12XY13ZA15 /* NineHoleRoundSetupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NineHoleRoundSetupTests.swift; sourceTree = "<group>"; };
 		F1D952574EAF40A784964DFF /* TournamentHistoryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TournamentHistoryStore.swift; sourceTree = "<group>"; };
 		F618A1702F3691E6009EEB12 /* ServiceContact.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceContact.swift; sourceTree = "<group>"; };
 		F618A1722F369228009EEB12 /* ServiceContactStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceContactStore.swift; sourceTree = "<group>"; };
@@ -511,6 +513,7 @@
 				EFFDC49B89A146FC89A25870 /* CourseValidatorTests.swift */,
 				SC01FF02AA03BB04CC05DD07 /* ScoreFieldClearTests.swift */,
 				NH01AA02BB03CC04DD05EE07 /* NineHoleStrokeTests.swift */,
+				NH09RS10TU11VW12XY13ZA15 /* NineHoleRoundSetupTests.swift */,
 				CE70AA71BB72CC73DD74EE75 /* ClubEventSnapshotTests.swift */,
 				DT11AA12BB13CC14DD15EE16 /* ClubEventDualTeamTests.swift */,
 				GS11AA12BB13CC14DD15EE16 /* ClubEventGroupSetupTests.swift */,
@@ -927,6 +930,7 @@
 				BB01CC02DD03EE04FF050004 /* RemoteBestBallEngineTests.swift in Sources */,
 				SC01FF02AA03BB04CC05DD06 /* ScoreFieldClearTests.swift in Sources */,
 				NH01AA02BB03CC04DD05EE06 /* NineHoleStrokeTests.swift in Sources */,
+				NH09RS10TU11VW12XY13ZA14 /* NineHoleRoundSetupTests.swift in Sources */,
 				EE01FF02AA03BB04001100BB /* LiveBestBallSaveTests.swift in Sources */,
 				FF01AA02BB03CC04001200DD /* RemoteMatchRouterTests.swift in Sources */,
 				AA01BB02CC03DD04001200FF /* PremiumManagerDebugTests.swift in Sources */,

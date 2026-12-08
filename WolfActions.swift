@@ -372,6 +372,28 @@ enum WolfActions {
 
                 // Preview match rules before committing to join.
                 let preview = try await SupabaseService.shared.fetchMatch(code: code)
+
+                // Block if host and joiner have different round lengths (9 vs 18 holes).
+                // Check is opt-in: skipped when nineHoleMatch is nil (old records / column not yet added).
+                // To activate fully: ALTER TABLE matches ADD COLUMN IF NOT EXISTS nine_hole_match BOOLEAN;
+                // and pass nineHoleMatch in createMatch's insert dictionary.
+                if let hostIsNine = preview.nineHoleMatch {
+                    let joinerIsNine = g?.isNineHoleMatch ?? false
+                    if joinerIsNine != hostIsNine {
+                        let hostDesc   = hostIsNine   ? "9-hole" : "18-hole"
+                        let joinerDesc = joinerIsNine ? "9-hole" : "18-hole"
+                        await MainActor.run {
+                            let alert = UIAlertController(
+                                title: "Incompatible Round Length",
+                                message: "The host is playing an \(hostDesc) match but you have an \(joinerDesc) round set up. Match your round length before joining.",
+                                preferredStyle: .alert)
+                            alert.addAction(UIAlertAction(title: "OK", style: .default))
+                            presenter.present(alert, animated: true)
+                        }
+                        return
+                    }
+                }
+
                 let accepted = await showJoinConfirmation(preview: preview, from: presenter)
                 guard accepted else { return }
 

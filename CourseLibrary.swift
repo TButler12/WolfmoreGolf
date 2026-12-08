@@ -97,6 +97,39 @@ struct CourseProfile: Codable, Equatable {
 
 
 }
+
+extension CourseProfile {
+    /// True when this course has only 9 real holes of data.
+    /// Covers three cases: (1) pars array has 9 elements, (2) explicit holeCount == 9,
+    /// (3) stored as 18 entries where the back nine are GameManager fill values
+    ///     (hcs[9...17] all == 1, which cannot occur in a valid 18-hole course).
+    var isNineHole: Bool {
+        if pars.count == 9 { return true }
+        if pars.count == 18, hcs.count == 18 {
+            let front = Array(hcs[0..<9])
+            let back  = Array(hcs[9..<18])
+            // back-9 all == 1 is impossible for a valid 18-hole layout (HCs are unique 1–18)
+            return back.allSatisfy { $0 == 1 }
+                && Set(front).count == 9
+                && front.allSatisfy { (1...18).contains($0) }
+        }
+        return false
+    }
+
+    /// Expands 9-hole pars/HCs into a full 18-hole "twice around" layout.
+    /// Second nine copies the same pars; HCs use the odd/even formula so the
+    /// resulting 18 values are exactly 1–18 with no duplicates:
+    ///   first  nine HC = 2 × rank − 1  (odd:  1, 3, 5, … 17)
+    ///   second nine HC = 2 × rank       (even: 2, 4, 6, … 18)
+    static func expandToEighteen(pars: [Int], hcs: [Int]) -> (pars: [Int], hcs: [Int]) {
+        precondition(pars.count == 9 && hcs.count == 9)
+        let sorted = hcs.sorted()
+        let ranks  = hcs.map { h in (sorted.firstIndex(of: h) ?? 0) + 1 }
+        let hcs18  = ranks.map { 2 * $0 - 1 } + ranks.map { 2 * $0 }
+        return (pars + pars, hcs18)
+    }
+}
+
 // =======================================================
 // MARK: - Built-in raw data (pars / hcs / optional tees)
 // =======================================================

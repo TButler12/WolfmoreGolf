@@ -450,12 +450,22 @@ extension GameData {
     func hcForHole(_ hole: Int, player: Int) -> Int {
         let idx = playerTeeSetIndex[safe: player] ?? 0
         if idx > 0, let ts = course.teeSets[safe: idx - 1], hole < ts.hcs.count {
-            let raw = ts.hcs[hole]
-            return Self.hcRank(of: raw == 0 ? STANDARD_HOLES : raw, in: ts.hcs)
+            let raw     = ts.hcs[hole]
+            let context = hcContextArray(from: ts.hcs)
+            return Self.hcRank(of: raw == 0 ? STANDARD_HOLES : raw, in: context)
         }
-        let hcs = courseHCToPass
-        let raw = hcs[safe: hole] ?? STANDARD_HOLES
-        return Self.hcRank(of: raw == 0 ? STANDARD_HOLES : raw, in: hcs)
+        let hcs     = courseHCToPass
+        let raw     = hcs[safe: hole] ?? STANDARD_HOLES
+        let context = hcContextArray(from: hcs)
+        return Self.hcRank(of: raw == 0 ? STANDARD_HOLES : raw, in: context)
+    }
+
+    // In 9-hole mode, rank strokes within the 9 played holes only.
+    // This prevents the GameManager-padded HC=1 fill values (holes 10-18) from
+    // corrupting the rank of real HC values on the played nine.
+    private func hcContextArray(from hcs: [Int]) -> [Int] {
+        guard isNineHoleMatch else { return hcs }
+        return nineHoleSequence.compactMap { hcs[safe: $0] }.filter { $0 > 0 }
     }
 
     // Converts a raw HC value to its 1-based rank within the array (1 = hardest / lowest value).

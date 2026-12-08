@@ -905,7 +905,80 @@ final class PlayerSetupViewController: UIViewController, UITextFieldDelegate {
         picker.onPickCourse = { [weak self] courseID in
             guard let self,
                   let picked = CourseLibrary.shared.get(id: courseID) else { return }
+
+            let holeCount = picked.pars.count
+            if holeCount < 9 || (holeCount > 9 && holeCount < 18) {
+                let detail = holeCount < 9
+                    ? "Only \(holeCount) hole\(holeCount == 1 ? "" : "s") — needs at least 9."
+                    : "\(holeCount) holes — must be exactly 9 or 18."
+                let ac = UIAlertController(
+                    title: "Incomplete Course",
+                    message: "\(picked.name) has incomplete data: \(detail) Edit the course in My Courses before starting a round.",
+                    preferredStyle: .alert)
+                ac.addAction(UIAlertAction(title: "OK", style: .default))
+                self.present(ac, animated: true)
+                return
+            }
+
+            if picked.isNineHole {
+                let ac = UIAlertController(
+                    title: "9-Hole Course",
+                    message: "\(picked.name) is a 9-hole course.",
+                    preferredStyle: .alert)
+                ac.addAction(UIAlertAction(title: "Play 9", style: .default) { [weak self] _ in
+                    self?.applyCourse(picked, playAsEighteen: false)
+                })
+                ac.addAction(UIAlertAction(title: "Play 18 (twice around)", style: .default) { [weak self] _ in
+                    self?.applyCourse(picked, playAsEighteen: true)
+                })
+                ac.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+                self.present(ac, animated: true)
+                return
+            }
+
+            self.applyCourse(picked, playAsEighteen: false)
+        }
+
+        picker.onTapAddCourse = { [weak self] in
+            self?.navigationController?.popViewController(animated: true)
+        }
+
+        navigationController?.pushViewController(picker, animated: true)
+    }
+
+    private func applyCourse(_ picked: CourseProfile, playAsEighteen: Bool) {
+        if picked.isNineHole {
+            let nineP = Array(picked.pars.prefix(9))
+            let nineH = Array(picked.hcs.prefix(9))
+            if playAsEighteen {
+                let (pars18, hcs18) = CourseProfile.expandToEighteen(pars: nineP, hcs: nineH)
+                GameManager.shared.update { g in
+                    g.isNineHoleMatch      = false
+                    g.course.pars          = pars18
+                    g.course.holeHandicaps = hcs18
+                    g.course.name          = picked.name
+                    g.course.id            = picked.id
+                    g.course.teeSets       = []  // tee sets not expanded for twice-around
+                    for i in g.playerTeeSetIndex.indices { g.playerTeeSetIndex[i] = 0 }
+                }
+            } else {
+                GameManager.shared.update { g in
+                    g.isNineHoleMatch      = true
+                    g.nineHoleStartingHole = 1
+                    g.course.pars          = nineP
+                    g.course.holeHandicaps = nineH
+                    g.course.name          = picked.name
+                    g.course.id            = picked.id
+                    g.course.teeSets       = picked.teeSets ?? []
+                    let setCount = g.course.teeSets.count
+                    for i in g.playerTeeSetIndex.indices where g.playerTeeSetIndex[i] > setCount {
+                        g.playerTeeSetIndex[i] = 0
+                    }
+                }
+            }
+        } else {
             GameManager.shared.update { g in
+                g.isNineHoleMatch      = false
                 g.course.pars          = Array(picked.pars.prefix(STANDARD_HOLES))
                 g.course.holeHandicaps = Array(picked.hcs.prefix(STANDARD_HOLES))
                 g.course.name          = picked.name
@@ -916,18 +989,12 @@ final class PlayerSetupViewController: UIViewController, UITextFieldDelegate {
                     g.playerTeeSetIndex[i] = 0
                 }
             }
-            CourseLibrary.shared.selectedCourseID = courseID
-            GameManager.shared.saveCurrent()
-            self.updateCourseLabel()
-            self.refreshTeeSetUI()
-            self.navigationController?.popViewController(animated: true)
         }
-
-        picker.onTapAddCourse = { [weak self] in
-            self?.navigationController?.popViewController(animated: true)
-        }
-
-        navigationController?.pushViewController(picker, animated: true)
+        CourseLibrary.shared.selectedCourseID = picked.id
+        GameManager.shared.saveCurrent()
+        updateCourseLabel()
+        refreshTeeSetUI()
+        navigationController?.popViewController(animated: true)
     }
 
     private func openGameSettings() {
