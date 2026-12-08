@@ -218,7 +218,8 @@ final class SupabaseService {
         stake:      Double,
         allowance:  Double,
         players:    [BestBallPlayer],
-        hostName:   String
+        hostName:   String,
+        extraTags:  [String] = []
     ) async throws -> MatchRecord {
         struct Insert: Encodable {
             let code, course_a, course_b, status, press_mode, host_name: String
@@ -238,7 +239,7 @@ final class SupabaseService {
             stake:           stake,
             hc_allowance:    allowance,
             trigger:         0,
-            games:           ["best_ball_v1", "pairing_v2"],
+            games:           ["best_ball_v1", "pairing_v2"] + extraTags,
             players:         players,
             player_included: Array(repeating: true, count: MAX_PLAYERS)
         )

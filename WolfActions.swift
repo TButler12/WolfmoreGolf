@@ -259,6 +259,7 @@ enum WolfActions {
             do {
                 var gameTags: [String] = ["nassau", "pairing_v2"]
                 if pressMode == .auto { gameTags.append("press_v2") }
+                if GameManager.shared.currentGame?.isNineHoleMatch == true { gameTags.append("holes_9") }
                 let match = try await SupabaseService.shared.createMatch(
                     courseA: courseName,
                     courseB: "",
@@ -372,27 +373,6 @@ enum WolfActions {
 
                 // Preview match rules before committing to join.
                 let preview = try await SupabaseService.shared.fetchMatch(code: code)
-
-                // Block if host and joiner have different round lengths (9 vs 18 holes).
-                // Check is opt-in: skipped when nineHoleMatch is nil (old records / column not yet added).
-                // To activate fully: ALTER TABLE matches ADD COLUMN IF NOT EXISTS nine_hole_match BOOLEAN;
-                // and pass nineHoleMatch in createMatch's insert dictionary.
-                if let hostIsNine = preview.nineHoleMatch {
-                    let joinerIsNine = g?.isNineHoleMatch ?? false
-                    if joinerIsNine != hostIsNine {
-                        let hostDesc   = hostIsNine   ? "9-hole" : "18-hole"
-                        let joinerDesc = joinerIsNine ? "9-hole" : "18-hole"
-                        await MainActor.run {
-                            let alert = UIAlertController(
-                                title: "Incompatible Round Length",
-                                message: "The host is playing an \(hostDesc) match but you have an \(joinerDesc) round set up. Match your round length before joining.",
-                                preferredStyle: .alert)
-                            alert.addAction(UIAlertAction(title: "OK", style: .default))
-                            presenter.present(alert, animated: true)
-                        }
-                        return
-                    }
-                }
 
                 let accepted = await showJoinConfirmation(preview: preview, from: presenter)
                 guard accepted else { return }
@@ -592,12 +572,15 @@ enum WolfActions {
                                    courseHc: team2.courseHc, playingHc: playing2,
                                    playerID: uuid2)
                 ]
+                var extraTags: [String] = []
+                if GameManager.shared.currentGame?.isNineHoleMatch == true { extraTags.append("holes_9") }
                 let match = try await SupabaseService.shared.createBestBallMatch(
                     courseA:   courseName,
                     stake:     stake,
                     allowance: allowance,
                     players:   players,
-                    hostName:  team1.name
+                    hostName:  team1.name,
+                    extraTags: extraTags
                 )
                 GameManager.shared.update { g in
                     if g.remoteNassauSideMap == nil {
@@ -695,8 +678,24 @@ enum WolfActions {
             do {
                 let match = try await SupabaseService.shared.fetchMatch(code: code)
                 await MainActor.run {
-                    let courseName = GameManager.shared.currentGame?.course.name ?? ""
+                    let g          = GameManager.shared.currentGame
+                    let courseName = g?.course.name ?? ""
                     guard !blockIfNoRealCourse(courseName, from: presenter) else { return }
+
+                    let hostIsNine   = match.games?.contains("holes_9") ?? false
+                    let joinerIsNine = g?.isNineHoleMatch ?? false
+                    if hostIsNine != joinerIsNine {
+                        let hostDesc   = hostIsNine   ? "9-hole" : "18-hole"
+                        let joinerDesc = joinerIsNine ? "9-hole" : "18-hole"
+                        let alert = UIAlertController(
+                            title: "Incompatible Round Length",
+                            message: "The host is playing an \(hostDesc) match but you have an \(joinerDesc) round set up. Match your round length before joining.",
+                            preferredStyle: .alert)
+                        alert.addAction(UIAlertAction(title: "OK", style: .default))
+                        presenter.present(alert, animated: true)
+                        return
+                    }
+
                     if match.games?.contains("best_ball_v1") == true {
                         showBestBallJoinVC(match: match, from: presenter)
                     } else {

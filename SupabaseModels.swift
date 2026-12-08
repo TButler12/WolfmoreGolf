@@ -19,9 +19,6 @@ struct MatchRecord: Codable {
     let pairing: [[Int]]?           // stored hole-pair indices [[courseA_idx, courseB_idx] × 18]
     let players: [BestBallPlayer]?  // best-ball player roster; nil for Nassau matches
     let hcAllowance: Double?        // 1.0 = 100%, 0.9 = 90%; nil treated as 1.0
-    // Requires DB column: ALTER TABLE matches ADD COLUMN IF NOT EXISTS nine_hole_match BOOLEAN;
-    // nil = column not yet present (old records) — the join check is skipped when nil.
-    let nineHoleMatch: Bool?
 
     enum CodingKeys: String, CodingKey {
         case id, code, stake, games, status, trigger, pairing, players
@@ -34,7 +31,6 @@ struct MatchRecord: Codable {
         case opponentNames  = "opponent_names"
         case createdAt      = "created_at"
         case hcAllowance    = "hc_allowance"
-        case nineHoleMatch  = "nine_hole_match"
     }
 
     init(from decoder: Decoder) throws {
@@ -56,7 +52,6 @@ struct MatchRecord: Codable {
         pairing        = try? c.decode([[Int]].self,         forKey: .pairing)
         players        = try? c.decode([BestBallPlayer].self, forKey: .players)
         hcAllowance    = try? c.decode(Double.self,          forKey: .hcAllowance)
-        nineHoleMatch  = try? c.decode(Bool.self,            forKey: .nineHoleMatch)
     }
 }
 
