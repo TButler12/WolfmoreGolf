@@ -283,3 +283,45 @@ final class ZipStateCorrectorTests: XCTestCase {
         XCTAssertEqual(CourseImportViewController.normaliseName("Medinah Country Club"), "medinah")
     }
 }
+
+// MARK: - CourseImportViewController preview cell content tests
+
+final class CourseImportPreviewCellTests: XCTestCase {
+
+    func testHole1PreviewCell_hasNonEmptyText() {
+        let hole = OpenGolfHoleData(holeNumber: 1, par: 4, handicapIndex: 9)
+        let (text, secondary) = CourseImportViewController.holePreviewStrings(for: hole)
+        XCTAssertFalse(text.isEmpty, "hole 1 preview cell main text must not be empty")
+        XCTAssertFalse(secondary.isEmpty, "hole 1 preview cell secondary text must not be empty")
+    }
+
+    func testHole1PreviewCell_correctValues() {
+        let hole = OpenGolfHoleData(holeNumber: 1, par: 4, handicapIndex: 9)
+        let (text, secondary) = CourseImportViewController.holePreviewStrings(for: hole)
+        XCTAssertEqual(text, "Hole 1")
+        XCTAssertTrue(secondary.contains("Par 4"), "secondary must show par")
+        XCTAssertTrue(secondary.contains("HC 9"),  "secondary must show handicap index")
+    }
+
+    func testHole1PreviewCell_manualParOverride_showsEditMark() {
+        let hole = OpenGolfHoleData(holeNumber: 1, par: 4, handicapIndex: 9)
+        let (_, secondary) = CourseImportViewController.holePreviewStrings(
+            for: hole, manualPars: [1: 3])
+        XCTAssertTrue(secondary.contains("Par 3"), "overridden par value must appear")
+        XCTAssertTrue(secondary.contains("✎"),     "overridden par must show edit mark")
+    }
+
+    func testHole1PreviewCell_missingHC_showsQuestionMark() {
+        let hole = OpenGolfHoleData(holeNumber: 1, par: 4, handicapIndex: nil)
+        let (_, secondary) = CourseImportViewController.holePreviewStrings(for: hole)
+        XCTAssertTrue(secondary.contains("HC ?"), "missing handicap must show HC ?")
+    }
+
+    func testHole1PreviewCell_manualHCOverride_showsEditMark() {
+        let hole = OpenGolfHoleData(holeNumber: 1, par: 4, handicapIndex: 9)
+        let (_, secondary) = CourseImportViewController.holePreviewStrings(
+            for: hole, manualHandicaps: [1: 5])
+        XCTAssertTrue(secondary.contains("HC 5"), "overridden HC value must appear")
+        XCTAssertTrue(secondary.contains("✎"),    "overridden HC must show edit mark")
+    }
+}

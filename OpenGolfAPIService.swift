@@ -52,6 +52,12 @@ struct OpenGolfHoleData: Decodable {
         par           = try  c.decode(Int.self, forKey: .par)
         handicapIndex = try? c.decode(Int.self, forKey: .handicapIndex)
     }
+
+    init(holeNumber: Int, par: Int, handicapIndex: Int?) {
+        self.holeNumber    = holeNumber
+        self.par           = par
+        self.handicapIndex = handicapIndex
+    }
 }
 
 // Return value from courseDetail(courseId:).

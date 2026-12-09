@@ -265,20 +265,35 @@ final class CourseImportViewController: UITableViewController {
         case .holes:
             let hole = holes[indexPath.row]
             var cfg = cell.defaultContentConfiguration()
-            cfg.text = "Hole \(hole.holeNumber)"
-            let parOverridden = manualPars[hole.holeNumber] != nil
-            var parts = ["Par \(effectivePar(for: hole))\(parOverridden ? " ✎" : "")"]
-            if let hc = effectiveHandicap(for: hole) {
-                let hcOverridden = manualHandicaps[hole.holeNumber] != nil
-                parts.append("HC \(hc)\(hcOverridden ? " ✎" : "")")
-            } else {
-                parts.append("HC ?")
+            let (text, secondary) = Self.holePreviewStrings(
+                for: hole, manualPars: manualPars, manualHandicaps: manualHandicaps)
+            cfg.text          = text
+            cfg.secondaryText = secondary
+            if effectiveHandicap(for: hole) == nil {
                 cfg.secondaryTextProperties.color = .systemOrange
             }
-            cfg.secondaryText = parts.joined(separator: "  ·  ")
-            cell.selectionStyle = .default  // all holes tappable for par + HC editing
+            cell.selectionStyle = .default
+            cell.contentConfiguration = cfg
         }
         return cell
+    }
+
+    // Extracted for unit testing: computes the display strings for a hole preview row.
+    static func holePreviewStrings(
+        for hole: OpenGolfHoleData,
+        manualPars: [Int: Int] = [:],
+        manualHandicaps: [Int: Int] = [:]
+    ) -> (text: String, secondary: String) {
+        let effectivePar = manualPars[hole.holeNumber] ?? hole.par
+        let parOverridden = manualPars[hole.holeNumber] != nil
+        var parts = ["Par \(effectivePar)\(parOverridden ? " ✎" : "")"]
+        if let hc = manualHandicaps[hole.holeNumber] ?? hole.handicapIndex {
+            let hcOverridden = manualHandicaps[hole.holeNumber] != nil
+            parts.append("HC \(hc)\(hcOverridden ? " ✎" : "")")
+        } else {
+            parts.append("HC ?")
+        }
+        return (text: "Hole \(hole.holeNumber)", secondary: parts.joined(separator: "  ·  "))
     }
 
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
