@@ -42,6 +42,11 @@ final class CoursePickerViewController: UITableViewController, UISearchResultsUp
     var onPickCourse: ((UUID) -> Void)?
     var onTapAddCourse: (() -> Void)?
 
+    /// Set to true when the picker is used in a context where creating a custom
+    /// course isn't supported (e.g. Club Event form). Hides the "Create Custom
+    /// Course" option from the + menu; "Search Online Courses…" still works.
+    var hidesCreateCustomCourse: Bool = false
+
     // MARK: - Data
 
     private var all: [CourseProfile] = []
@@ -566,9 +571,11 @@ final class CoursePickerViewController: UITableViewController, UISearchResultsUp
         ac.addAction(UIAlertAction(title: "Search Online Courses…", style: .default) { [weak self] _ in
             self?.presentCourseSearch()
         })
-        ac.addAction(UIAlertAction(title: "Create Custom Course", style: .default) { [weak self] _ in
-            self?.onTapAddCourse?()
-        })
+        if !hidesCreateCustomCourse {
+            ac.addAction(UIAlertAction(title: "Create Custom Course", style: .default) { [weak self] _ in
+                self?.onTapAddCourse?()
+            })
+        }
         ac.addAction(UIAlertAction(title: "Cancel", style: .cancel))
         if let pop = ac.popoverPresentationController {
             pop.barButtonItem = navigationItem.rightBarButtonItems?.first
@@ -1051,6 +1058,7 @@ final class CoursePickerViewController: UITableViewController, UISearchResultsUp
 extension CoursePickerViewController: CourseSearchDelegate {
     func courseSearchDidImport(_ course: CourseProfile) {
         reloadCourses()
+        onPickCourse?(course.id)
     }
 }
 

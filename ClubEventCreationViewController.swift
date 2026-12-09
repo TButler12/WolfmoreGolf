@@ -369,6 +369,7 @@ final class ClubEventCreationViewController: UITableViewController {
         let sb = UIStoryboard(name: "Main", bundle: nil)
         guard let picker = sb.instantiateViewController(withIdentifier: "CoursePickerVC")
                 as? CoursePickerViewController else { return }
+        picker.hidesCreateCustomCourse = true
         picker.onPickCourse = { [weak self] id in
             guard let self, let course = CourseLibrary.shared.get(id: id) else { return }
             self.courseName    = course.name

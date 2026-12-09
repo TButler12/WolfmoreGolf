@@ -141,14 +141,13 @@ final class CourseImportViewController: UITableViewController {
             handicaps: hcs
         )
 
-        delegate?.courseSearchDidImport(profile)
-
         let ac = UIAlertController(
             title: "Course Added",
             message: "\(searchResult.name) is now in My Courses.",
             preferredStyle: .alert
         )
         ac.addAction(UIAlertAction(title: "OK", style: .default) { [weak self] _ in
+            self?.delegate?.courseSearchDidImport(profile)
             self?.navigationController?.popToRootViewController(animated: true)
         })
         present(ac, animated: true)
