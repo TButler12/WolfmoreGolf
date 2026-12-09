@@ -365,31 +365,18 @@ final class ClubEventCreationViewController: UITableViewController {
     @objc private func allowDualTeamChanged(_ sw: UISwitch) { allowDualTeam = sw.isOn }
 
     private func presentCoursePicker() {
-        let sheet = UIAlertController(title: "Select Course", message: nil, preferredStyle: .actionSheet)
-        sheet.addAction(UIAlertAction(title: "Search Online Courses…", style: .default) { [weak self] _ in
-            self?.presentCourseSearch()
-        })
-        for course in CourseLibrary.shared.allSorted() {
-            sheet.addAction(UIAlertAction(title: course.name, style: .default) { [weak self] _ in
-                self?.courseName = course.name
-                self?.selectedCourse = course
-                self?.tableView.reloadRows(at: [IndexPath(row: 1, section: 0)], with: .none)
-            })
+        view.endEditing(true)
+        let sb = UIStoryboard(name: "Main", bundle: nil)
+        guard let picker = sb.instantiateViewController(withIdentifier: "CoursePickerVC")
+                as? CoursePickerViewController else { return }
+        picker.onPickCourse = { [weak self] id in
+            guard let self, let course = CourseLibrary.shared.get(id: id) else { return }
+            self.courseName    = course.name
+            self.selectedCourse = course
+            self.tableView.reloadRows(at: [IndexPath(row: 1, section: 0)], with: .none)
+            self.navigationController?.popViewController(animated: true)
         }
-        sheet.addAction(UIAlertAction(title: "No course", style: .destructive) { [weak self] _ in
-            self?.courseName = nil
-            self?.selectedCourse = nil
-            self?.tableView.reloadRows(at: [IndexPath(row: 1, section: 0)], with: .none)
-        })
-        sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel))
-        presentActionSheet(sheet)
-    }
-
-    private func presentCourseSearch() {
-        let search = CourseSearchViewController()
-        search.delegate = self
-        let nav = UINavigationController(rootViewController: search)
-        present(nav, animated: true)
+        navigationController?.pushViewController(picker, animated: true)
     }
 
     @objc private func createTapped() {
@@ -530,12 +517,3 @@ final class ClubEventCreationViewController: UITableViewController {
 #endif
 }
 
-// MARK: - CourseSearchDelegate
-
-extension ClubEventCreationViewController: CourseSearchDelegate {
-    func courseSearchDidImport(_ course: CourseProfile) {
-        courseName = course.name
-        selectedCourse = course
-        tableView.reloadRows(at: [IndexPath(row: 1, section: 0)], with: .none)
-    }
-}
