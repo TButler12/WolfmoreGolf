@@ -201,11 +201,12 @@ final class WolfScorecardRenderer {
     // MARK: - Shared stroke calculation
 
     private func strokesGiven(seat: Int, holeIdx: Int, baseHC base: Int) -> Int {
-        let raw = game.courseHCToPass[safe: holeIdx] ?? STANDARD_HOLES
-        let si  = max(1, min(STANDARD_HOLES, raw == 0 ? STANDARD_HOLES : raw))
-        let delta = max(0, (game.hcPlayers[safe: seat] ?? 0) - base)
-        if delta <= STANDARD_HOLES { return si <= delta ? 1 : 0 }
-        return 1 + (si <= (delta - STANDARD_HOLES) ? 1 : 0)
+        let si    = game.hcForHole(holeIdx, player: seat)
+        var delta = max(0, (game.hcPlayers[safe: seat] ?? 0) - base)
+        if game.isNineHoleMatch { delta = Int((Double(delta) / 2.0).rounded()) }
+        let n = game.isNineHoleMatch ? 9 : STANDARD_HOLES
+        if delta <= n { return si <= delta ? 1 : 0 }
+        return 1 + (si <= (delta - n) ? 1 : 0)
     }
 
     // MARK: - Best Ball team data builder
@@ -278,7 +279,12 @@ final class WolfScorecardRenderer {
         let teamB = rawTeamB.filter { activeSeats.contains($0) }
         guard !teamA.isEmpty, !teamB.isEmpty else { return nil }
 
-        let baseHC = activeSeats.compactMap { game.hcPlayers[safe: $0] }.min() ?? 0
+        let baseHC: Int
+        if teamA.count == 1 && teamB.count == 1 {
+            baseHC = (teamA + teamB).compactMap { game.hcPlayers[safe: $0] }.min() ?? 0
+        } else {
+            baseHC = activeSeats.compactMap { game.hcPlayers[safe: $0] }.min() ?? 0
+        }
 
         func playerName(_ seat: Int) -> String {
             (game.playerNames[safe: seat] ?? "P\(seat+1)")
@@ -503,13 +509,28 @@ final class WolfScorecardRenderer {
         ry += hdrH
 
         // ── Par row ───────────────────────────────────────────
-        let frontPar = front.reduce(0) { $0 + pars[$1] }
-        let backPar  = back.reduce(0)  { $0 + pars[$1] }
+        let nineSet: Set<Int>? = game.isNineHoleMatch ? Set(game.nineHoleSequence) : nil
+        let frontPar: Int
+        let backPar: Int
+        let frontParText: String
+        let backParText: String
+        let totParText: String
+        if let played = nineSet {
+            frontPar     = front.filter { played.contains($0) }.reduce(0) { $0 + pars[$1] }
+            backPar      = back.filter  { played.contains($0) }.reduce(0) { $0 + pars[$1] }
+            frontParText = front.allSatisfy { !played.contains($0) } ? "" : "\(frontPar)"
+            backParText  = back.allSatisfy  { !played.contains($0) } ? "" : "\(backPar)"
+            totParText   = "\(frontPar + backPar)"
+        } else {
+            frontPar     = front.reduce(0) { $0 + pars[$1] }
+            backPar      = back.reduce(0)  { $0 + pars[$1] }
+            frontParText = "\(frontPar)"; backParText = "\(backPar)"; totParText = "\(frontPar + backPar)"
+        }
         let parTexts = ["Par"]
-            + (0..<9).map  { "\(pars[$0])" }
-            + ["\(frontPar)"]
-            + (9..<18).map { "\(pars[$0])" }
-            + ["\(backPar)", "\(frontPar + backPar)"]
+            + (0..<9).map  { h -> String in nineSet.map { !$0.contains(h) ? "" : "\(pars[h])" } ?? "\(pars[h])" }
+            + [frontParText]
+            + (9..<18).map { h -> String in nineSet.map { !$0.contains(h) ? "" : "\(pars[h])" } ?? "\(pars[h])" }
+            + [backParText, totParText]
 
         for ci in 0..<22 {
             let isStartCol = startColCI.map { $0 == ci } ?? false

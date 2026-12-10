@@ -1092,9 +1092,11 @@ extension WolfSpectatorViewController: UITableViewDataSource {
 
                         func mpPops(seat: Int, baseline: Int, si: Int) -> Int {
                             guard seat < hcs.count else { return 0 }
-                            let delta = max(0, hcs[seat] - baseline)
-                            if delta <= STANDARD_HOLES { return si <= delta ? 1 : 0 }
-                            return 1 + (si <= delta - STANDARD_HOLES ? 1 : 0)
+                            var delta = max(0, hcs[seat] - baseline)
+                            if isNineHoleSession { delta = Int((Double(delta) / 2.0).rounded()) }
+                            let n = isNineHoleSession ? 9 : STANDARD_HOLES
+                            if delta <= n { return si <= delta ? 1 : 0 }
+                            return 1 + (si <= delta - n ? 1 : 0)
                         }
 
                         var m1AWins = 0, m1BWins = 0, m2AWins = 0, m2BWins = 0
@@ -1675,8 +1677,9 @@ private final class WolfHoleCell: UITableViewCell {
                 guard !playerHandicaps.isEmpty, seat < playerHandicaps.count else { return 0 }
                 var delta = max(0, playerHandicaps[seat] - baseHC)
                 if isNineHole { delta = Int((Double(delta) / 2.0).rounded()) }
-                if delta <= STANDARD_HOLES { return si <= delta ? 1 : 0 }
-                return 1 + (si <= delta - STANDARD_HOLES ? 1 : 0)
+                let n = isNineHole ? 9 : STANDARD_HOLES
+                if delta <= n { return si <= delta ? 1 : 0 }
+                return 1 + (si <= delta - n ? 1 : 0)
             }
             var aSum = 0, bSum = 0
             for r in results {
@@ -1770,8 +1773,9 @@ private final class WolfHoleCell: UITableViewCell {
             guard !playerHandicaps.isEmpty, seat < playerHandicaps.count else { return 0 }
             var delta = max(0, playerHandicaps[seat] - baseHC)
             if isNineHole { delta = Int((Double(delta) / 2.0).rounded()) }
-            if delta <= STANDARD_HOLES { return si <= delta ? 1 : 0 }
-            return 1 + (si <= delta - STANDARD_HOLES ? 1 : 0)
+            let n = isNineHole ? 9 : STANDARD_HOLES
+            if delta <= n { return si <= delta ? 1 : 0 }
+            return 1 + (si <= delta - n ? 1 : 0)
         }
         var aTotal = 0, bTotal = 0, aHoles = 0, bHoles = 0
         for r in results {

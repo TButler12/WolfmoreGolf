@@ -2245,8 +2245,9 @@ final class GameViewController: UIViewController, MFMessageComposeViewController
                 let courseH  = g.courseHoleIndex(for: hole)
                 let si = g.hcForHole(courseH, player: seat)
                 let playerHC = seat < g.hcPlayers.count ? g.hcPlayers[seat] : 0
-                let delta    = max(0, playerHC - dotBaseHC(for: seat))
-                redPops      = GameManager.shared.absoluteStrokesGiven(playerHC: delta, strokeIndex: si)
+                var delta    = max(0, playerHC - dotBaseHC(for: seat))
+                if g.isNineHoleMatch { delta = Int((Double(delta) / 2.0).rounded()) }
+                redPops      = NassauEngine.pops(for: delta, strokeIndex: si, holeCount: g.isNineHoleMatch ? 9 : STANDARD_HOLES)
                 if isTournament || g.tournamentStablefordEnabled == true {
                     greenPops = GameManager.shared.absoluteStrokesGiven(playerHC: playerHC, strokeIndex: si)
                 }

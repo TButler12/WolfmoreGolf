@@ -94,8 +94,9 @@ extension GameManager {
         @inline(__always)
         func strokesGiven(delta S: Int, strokeIndex si: Int) -> Int {
             let d = max(0, S)
-            if d <= STANDARD_HOLES { return (si <= d) ? 1 : 0 }
-            return 1 + ((si <= (d - STANDARD_HOLES)) ? 1 : 0)
+            let n = g.isNineHoleMatch ? 9 : STANDARD_HOLES
+            if d <= n { return (si <= d) ? 1 : 0 }
+            return 1 + ((si <= (d - n)) ? 1 : 0)
         }
 
         // Baseline = lowest HC among ACTIVE players

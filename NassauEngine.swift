@@ -230,14 +230,14 @@ enum NassauEngine {
 
     // MARK: - Handicap Pops
 
-    static func pops(for delta: Int, strokeIndex si: Int) -> Int {
+    static func pops(for delta: Int, strokeIndex si: Int, holeCount: Int = STANDARD_HOLES) -> Int {
         let d = max(0, delta)
 
-        if d <= STANDARD_HOLES {
+        if d <= holeCount {
             return (si <= d) ? 1 : 0
         }
 
-        return 1 + ((si <= (d - STANDARD_HOLES)) ? 1 : 0)
+        return 1 + ((si <= (d - holeCount)) ? 1 : 0)
     }
    
     // MARK: - State Builders
@@ -747,7 +747,7 @@ enum NassauEngine {
         var delta = max(0, gameData.hcPlayers[playerIndex] - baseHC)
         if gameData.isNineHoleMatch { delta = Int((Double(delta) / 2.0).rounded()) }
 
-        return pops(for: delta, strokeIndex: si)
+        return pops(for: delta, strokeIndex: si, holeCount: gameData.totalHoles)
     }
 
     static func scoreForPlayer(

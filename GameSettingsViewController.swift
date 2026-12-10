@@ -1236,7 +1236,8 @@ final class GameSettingsViewController: UIViewController, UITextFieldDelegate {
     private func mpSinglesStrokesText(aSeat: Int, bSeat: Int, g: GameData) -> String {
         let hcA    = g.hcPlayers[safe: aSeat] ?? 0
         let hcB    = g.hcPlayers[safe: bSeat] ?? 0
-        let strokes = abs(hcA - hcB)
+        var strokes = abs(hcA - hcB)
+        if g.isNineHoleMatch { strokes = Int((Double(strokes) / 2.0).rounded()) }
         let nameA   = (g.playerNames[safe: aSeat] ?? "P\(aSeat+1)").trimmingCharacters(in: .whitespacesAndNewlines)
         let nameB   = (g.playerNames[safe: bSeat] ?? "P\(bSeat+1)").trimmingCharacters(in: .whitespacesAndNewlines)
         let shortA  = nameA.components(separatedBy: " ").first ?? nameA
@@ -1250,7 +1251,8 @@ final class GameSettingsViewController: UIViewController, UITextFieldDelegate {
         let base  = allSeats.compactMap { g.hcPlayers[safe: $0] }.min() ?? 0
         let parts = seats.map { seat -> String in
             let hc     = g.hcPlayers[safe: seat] ?? 0
-            let stks   = hc - base
+            var stks   = hc - base
+            if g.isNineHoleMatch { stks = Int((Double(stks) / 2.0).rounded()) }
             let name   = active.first(where: { $0.0 == seat })?.1 ?? "P\(seat+1)"
             let short  = name.components(separatedBy: " ").first ?? name
             return "\(short) \(stks)"

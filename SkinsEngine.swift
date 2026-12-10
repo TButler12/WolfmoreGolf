@@ -252,13 +252,13 @@ enum SkinsEngine {
         guard let lowCap = groupCaps.min() else { return 0 }
         var delta = max(0, playerCap - lowCap)
         if gameData.isNineHoleMatch { delta = Int((Double(delta) / 2.0).rounded()) }
-        return pops(for: delta, strokeIndex: si)
+        return pops(for: delta, strokeIndex: si, holeCount: gameData.totalHoles)
     }
 
-    private static func pops(for delta: Int, strokeIndex si: Int) -> Int {
+    private static func pops(for delta: Int, strokeIndex si: Int, holeCount: Int = STANDARD_HOLES) -> Int {
         let d = max(0, delta)
-        if d <= STANDARD_HOLES { return si <= d ? 1 : 0 }
-        return 1 + (si <= (d - STANDARD_HOLES) ? 1 : 0)
+        if d <= holeCount { return si <= d ? 1 : 0 }
+        return 1 + (si <= (d - holeCount) ? 1 : 0)
     }
 
     private static func applyMoney(

@@ -287,6 +287,78 @@ final class RelativePopsEngineTests: XCTestCase {
         XCTAssertEqual(total, 6)
     }
 
+    // MARK: - Biltmore (Cross Country) 9-hole Singles verification
+    // Players: Zero(0) vs Ten(10), One(1) vs McTommy(21).
+    // Course HCs (front nine): h1=7, h2=2, h3=8, h4=6, h5=4, h6=1, h7=5, h8=9, h9=3.
+    // Rank within 9: h6→1, h2→2, h9→3, h5→4, h7→5, h4→6, h1→7, h3→8, h8→9.
+
+    private func makeBiltmoreGameData() -> GameData {
+        // Seat 0=Zero(0), 1=Ten(10), 2=One(1), 3=McTommy(21)
+        var gd = makeGameData(playerHCs: [0, 10, 1, 21])
+        gd.isNineHoleMatch     = true
+        gd.nineHoleStartingHoleOpt = 1
+        // Biltmore Cross Country front nine SIs; back nine values don't affect 9-hole rank
+        gd.courseHCToPass = [7, 2, 8, 6, 4, 1, 5, 9, 3, 2, 4, 6, 8, 10, 12, 14, 16, 18]
+        return gd
+    }
+
+    func testBiltmore_M1_TenGivesFiveStrokes() {
+        // M1: Zero(0) vs Ten(10). Pairing base=0, delta=10, halved=5.
+        let gd = makeBiltmoreGameData()
+        let m  = NassauMatch(title: "t", format: .oneVsOne,
+                             team1PlayerIndexes: [0], team2PlayerIndexes: [1])
+        let total = (0..<9).reduce(0) { $0 + NassauEngine.strokesGiven(gameData: gd, playerIndex: 1, holeIndex: $1, match: m) }
+        XCTAssertEqual(total, 5, "Ten must receive 5 strokes, not 10")
+    }
+
+    func testBiltmore_M1_TenGetsNoStrokeOnHole1() {
+        // h1 (index 0) has HC=7 → rank 7 within 9. delta=5 → stroke only where rank ≤ 5.
+        let gd = makeBiltmoreGameData()
+        let m  = NassauMatch(title: "t", format: .oneVsOne,
+                             team1PlayerIndexes: [0], team2PlayerIndexes: [1])
+        XCTAssertEqual(NassauEngine.strokesGiven(gameData: gd, playerIndex: 1, holeIndex: 0, match: m), 0,
+                       "Ten must get 0 strokes on hole 1 (rank-7 hole)")
+    }
+
+    func testBiltmore_M2_McTommyGetsTenStrokes() {
+        // M2: One(1) vs McTommy(21). Pairing base=1, delta=20, halved=10.
+        let gd = makeBiltmoreGameData()
+        let m  = NassauMatch(title: "t", format: .oneVsOne,
+                             team1PlayerIndexes: [2], team2PlayerIndexes: [3])
+        let total = (0..<9).reduce(0) { $0 + NassauEngine.strokesGiven(gameData: gd, playerIndex: 3, holeIndex: $1, match: m) }
+        XCTAssertEqual(total, 10, "McTommy must receive 10 strokes, not 9 or 20")
+    }
+
+    func testBiltmore_M2_McTommyGetsDoubleOnHole6() {
+        // h6 (index 5) has HC=1 → rank 1 (hardest). delta=10 > 9 → double pop where rank ≤ 1.
+        let gd = makeBiltmoreGameData()
+        let m  = NassauMatch(title: "t", format: .oneVsOne,
+                             team1PlayerIndexes: [2], team2PlayerIndexes: [3])
+        XCTAssertEqual(NassauEngine.strokesGiven(gameData: gd, playerIndex: 3, holeIndex: 5, match: m), 2,
+                       "McTommy must get 2 strokes on hole 6 (rank-1 hole, delta=10 over 9 holes)")
+    }
+
+    func testBiltmore_M2_McTommyGetsOneOnAllOtherHoles() {
+        let gd = makeBiltmoreGameData()
+        let m  = NassauMatch(title: "t", format: .oneVsOne,
+                             team1PlayerIndexes: [2], team2PlayerIndexes: [3])
+        for h in [0, 1, 2, 3, 4, 6, 7, 8] {
+            XCTAssertEqual(NassauEngine.strokesGiven(gameData: gd, playerIndex: 3, holeIndex: h, match: m), 1,
+                           "McTommy must get 1 stroke on hole \(h+1)")
+        }
+    }
+
+    func testBiltmore_9hole_correctPops_18holeThresholdWouldGiveWrongAnswer() {
+        // Regression: with holeCount=18, delta=10 ≤ 18 → stroke where si ≤ 10 → all 9 ranks qualify → 9 strokes.
+        // With holeCount=9,  delta=10 > 9  → double-pop threshold → 10 strokes. Verify 9≠10.
+        XCTAssertEqual(NassauEngine.pops(for: 10, strokeIndex: 1, holeCount: 18), 1) // old (wrong) path: 1 on each
+        XCTAssertEqual(NassauEngine.pops(for: 10, strokeIndex: 1, holeCount:  9), 2) // correct: double pop on rank-1
+        let wrongTotal = (1...9).reduce(0) { $0 + NassauEngine.pops(for: 10, strokeIndex: $1, holeCount: 18) }
+        let rightTotal = (1...9).reduce(0) { $0 + NassauEngine.pops(for: 10, strokeIndex: $1, holeCount:  9) }
+        XCTAssertEqual(wrongTotal, 9)
+        XCTAssertEqual(rightTotal, 10)
+    }
+
     // MARK: - WolfSpectatorViewController bbPops — 9-hole halving
     // bbPops is a nested closure in configureAsMatchPlayTotals / configureAsBestBallNetTotals.
     // The isNineHole flag is passed explicitly from the VC (session.nineHoleMatch), not
