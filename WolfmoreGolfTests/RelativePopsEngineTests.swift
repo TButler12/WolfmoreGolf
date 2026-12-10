@@ -289,19 +289,17 @@ final class RelativePopsEngineTests: XCTestCase {
 
     // MARK: - WolfSpectatorViewController bbPops — 9-hole halving
     // bbPops is a nested closure in configureAsMatchPlayTotals / configureAsBestBallNetTotals.
-    // It uses the same NassauEngine.pops formula; we test the delta logic and 9-hole
-    // flag derivation (coursePars.count == 9) independently.
+    // The isNineHole flag is passed explicitly from the VC (session.nineHoleMatch), not
+    // derived from coursePars.count — which stays 18 even on half-round (9 holes of 18-hole course).
 
     func testSpectator_bbPops_18hole_hcTenVsScratch_getsTen() {
-        // 18-hole: coursePars.count == 18 → isNineHoleMatch = false, delta not halved
+        // 18-hole round: isNineHole = false, delta not halved
         let playerHandicaps = [0, 10]
-        let coursePars      = Array(repeating: 4, count: 18)
-        let isNineHoleMatch = coursePars.count == 9
+        let isNineHole      = false
         let baseHC          = playerHandicaps.min()!
 
-        XCTAssertFalse(isNineHoleMatch)
         var delta = max(0, playerHandicaps[1] - baseHC)  // 10
-        if isNineHoleMatch { delta = Int((Double(delta) / 2.0).rounded()) }
+        if isNineHole { delta = Int((Double(delta) / 2.0).rounded()) }
         XCTAssertEqual(delta, 10)
 
         let total = (1...18).reduce(0) { $0 + NassauEngine.pops(for: delta, strokeIndex: $1) }
@@ -309,15 +307,15 @@ final class RelativePopsEngineTests: XCTestCase {
     }
 
     func testSpectator_bbPops_9hole_hcTenVsScratch_getsFive() {
-        // 9-hole: coursePars.count == 9 → isNineHoleMatch = true, delta halved from 10 to 5
+        // 9-hole round (session.nineHoleMatch = true): isNineHole = true, delta halved from 10 to 5.
+        // coursePars is still 18 elements long for a half-round on an 18-hole course —
+        // that's why the flag must come from the session, not coursePars.count.
         let playerHandicaps = [0, 10]
-        let coursePars      = Array(repeating: 4, count: 9)
-        let isNineHoleMatch = coursePars.count == 9
+        let isNineHole      = true
         let baseHC          = playerHandicaps.min()!
 
-        XCTAssertTrue(isNineHoleMatch)
         var delta = max(0, playerHandicaps[1] - baseHC)  // 10
-        if isNineHoleMatch { delta = Int((Double(delta) / 2.0).rounded()) }
+        if isNineHole { delta = Int((Double(delta) / 2.0).rounded()) }
         XCTAssertEqual(delta, 5)
 
         // Stroke index ranks 1–9 within the 9 holes; 5 strokes on the 5 hardest
@@ -328,14 +326,12 @@ final class RelativePopsEngineTests: XCTestCase {
     func testSpectator_bbPops_9hole_plusTwoLow_hcTenGetsSix() {
         // +2 low (−2) vs HC 10 over 9 holes: delta=12, halved=6
         let playerHandicaps = [-2, 10]
-        let coursePars      = Array(repeating: 4, count: 9)
-        let isNineHoleMatch = coursePars.count == 9
+        let isNineHole      = true
         let baseHC          = playerHandicaps.min()!  // −2
 
-        XCTAssertTrue(isNineHoleMatch)
         XCTAssertEqual(baseHC, -2)
         var delta = max(0, playerHandicaps[1] - baseHC)  // 12
-        if isNineHoleMatch { delta = Int((Double(delta) / 2.0).rounded()) }
+        if isNineHole { delta = Int((Double(delta) / 2.0).rounded()) }
         XCTAssertEqual(delta, 6)
 
         let total = (1...9).reduce(0) { $0 + NassauEngine.pops(for: delta, strokeIndex: $1) }
