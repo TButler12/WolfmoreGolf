@@ -109,7 +109,8 @@ extension GameManager {
             gross[s] = gScore
 
             let playerSI = g.hcForHole(courseH, player: s)
-            let S = max(0, g.hcPlayers[s] - baseHC)
+            var S = max(0, g.hcPlayers[s] - baseHC)
+            if g.isNineHoleMatch { S = Int((Double(S) / 2.0).rounded()) }
             let pops = strokesGiven(delta: S, strokeIndex: playerSI)
             net[s] = (gScore < 99) ? (gScore - pops) : 99
         }
@@ -129,7 +130,9 @@ extension GameManager {
                 for s in seats {
                     let gScore = (s < g.scores.count && hole < g.scores[s].count) ? (g.scores[s][hole] ?? 99) : 99
                     let si = g.hcForHole(courseH, player: s)
-                    let pops = strokesGiven(delta: max(0, (g.hcPlayers[safe: s] ?? 0) - pairingBase), strokeIndex: si)
+                    var rawDelta = max(0, (g.hcPlayers[safe: s] ?? 0) - pairingBase)
+                    if g.isNineHoleMatch { rawDelta = Int((Double(rawDelta) / 2.0).rounded()) }
+                    let pops = strokesGiven(delta: rawDelta, strokeIndex: si)
                     n[s] = (gScore < 99) ? (gScore - pops) : 99
                 }
                 return n

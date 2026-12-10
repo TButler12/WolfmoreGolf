@@ -5198,7 +5198,9 @@ final class GameViewController: UIViewController, MFMessageComposeViewController
                             let gross = (seat < g.scores.count && h < g.scores[seat].count)
                                 ? (g.scores[seat][h] ?? 99) : 99
                             guard gross < 99 else { return 99 }
-                            return gross - bbPops(hcDelta: g.hcPlayers[seat] - baseHC, si: si)
+                            let rawDelta = g.hcPlayers[seat] - baseHC
+                            let hcDelta  = g.isNineHoleMatch ? Int((Double(rawDelta) / 2.0).rounded()) : rawDelta
+                            return gross - bbPops(hcDelta: hcDelta, si: si)
                         }.min() ?? 99
                         if bestNet < 99 { total += bestNet - par }
                     }
@@ -6976,7 +6978,9 @@ When scoring: set Prox if needed, choose the Wolf player, then tap Update Scores
                     let gross = (seat < g.scores.count && h < g.scores[seat].count)
                         ? (g.scores[seat][h] ?? 99) : 99
                     guard gross < 99 else { return nil }
-                    return gross - bbPops(hcDelta: (g.hcPlayers[safe: seat] ?? 0) - baseHC, si: si)
+                    let rawDelta = (g.hcPlayers[safe: seat] ?? 0) - baseHC
+                    let hcDelta  = g.isNineHoleMatch ? Int((Double(rawDelta) / 2.0).rounded()) : rawDelta
+                    return gross - bbPops(hcDelta: hcDelta, si: si)
                 }.min()
                 if let n = bestNet { total += n - par }
             }

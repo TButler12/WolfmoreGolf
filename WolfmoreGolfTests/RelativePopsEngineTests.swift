@@ -205,4 +205,85 @@ final class RelativePopsEngineTests: XCTestCase {
         for si in 1...3  { XCTAssertEqual(NassauEngine.pops(for: oppDelta, strokeIndex: si), 1, "opp SI \(si)") }
         for si in 4...18 { XCTAssertEqual(NassauEngine.pops(for: oppDelta, strokeIndex: si), 0, "opp SI \(si)") }
     }
+
+    // MARK: - Task 1: Explicit base-not-clamped-to-zero verification
+
+    func testNassau_basePlusTwo_notClampedToZero() {
+        // If baseHC were clamped to 0: total = max(0, 10-0) = 10 strokes.
+        // If baseHC is correctly -2:   total = max(0, 10-(-2)) = 12 strokes.
+        let gd = makeGameData(playerHCs: [-2, 10])
+        let m  = NassauMatch(title: "t", format: .oneVsOne,
+                             team1PlayerIndexes: [0], team2PlayerIndexes: [1])
+        let total = (0..<18).reduce(0) { $0 + NassauEngine.strokesGiven(gameData: gd, playerIndex: 1, holeIndex: $1, match: m) }
+        XCTAssertEqual(total, 12, "base HC must be −2 (not 0); 10 − (−2) = 12")
+    }
+
+    func testSkins_basePlusTwo_notClampedToZero() {
+        // Same check for Skins engine — lowCap must be −2, not 0.
+        let gd    = makeGameData(playerHCs: [-2, 10])
+        let state = SkinsState()
+        let total = (0..<18).reduce(0) { $0 + SkinsEngine.popsForPlayer(1, hole: $1, gameData: gd, state: state) }
+        XCTAssertEqual(total, 12, "lowCap must be −2 (not 0); 10 − (−2) = 12")
+    }
+
+    // MARK: - Task 2: 9-hole — delta halved, allocated by rank within the 9 played holes
+
+    func testNassau_9hole_scratchVsHCTen_getsFiveStrokes() {
+        // 10 vs 0 over 9 holes: delta=10 → halved=5; 1 stroke on the 5 hardest of 9
+        var gd = makeGameData(playerHCs: [0, 10])
+        gd.isNineHoleMatch = true
+        let m = NassauMatch(title: "t", format: .oneVsOne,
+                            team1PlayerIndexes: [0], team2PlayerIndexes: [1])
+        let total = (0..<9).reduce(0) { $0 + NassauEngine.strokesGiven(gameData: gd, playerIndex: 1, holeIndex: $1, match: m) }
+        XCTAssertEqual(total, 5, "9-hole HC-10 vs scratch must yield 5 strokes, not 10")
+    }
+
+    func testNassau_9hole_plusTwoLow_hcTenGetsSixStrokes() {
+        // +2 low, HC 10: full delta=12, halved=6; 6 strokes on the 6 hardest of 9
+        var gd = makeGameData(playerHCs: [-2, 10])
+        gd.isNineHoleMatch = true
+        let m = NassauMatch(title: "t", format: .oneVsOne,
+                            team1PlayerIndexes: [0], team2PlayerIndexes: [1])
+        let total = (0..<9).reduce(0) { $0 + NassauEngine.strokesGiven(gameData: gd, playerIndex: 1, holeIndex: $1, match: m) }
+        XCTAssertEqual(total, 6)
+    }
+
+    func testNassau_9hole_plusTwoLow_selfGetsZeroStrokes() {
+        var gd = makeGameData(playerHCs: [-2, 10])
+        gd.isNineHoleMatch = true
+        let m = NassauMatch(title: "t", format: .oneVsOne,
+                            team1PlayerIndexes: [0], team2PlayerIndexes: [1])
+        for h in 0..<9 {
+            XCTAssertEqual(NassauEngine.strokesGiven(gameData: gd, playerIndex: 0, holeIndex: h, match: m), 0, "hole \(h+1)")
+        }
+    }
+
+    func testNassau_9hole_oddHC_fiveStrokesOnFiveHoles() {
+        // Odd-HC course derived from 18-hole layout (front nine has SI 1,3,5,…,17).
+        // After halving: delta=5; hcForHole ranks within the 9, so strokes land on
+        // the 5 hardest holes by rank — not by raw SI value.
+        var gd = makeGameData(playerHCs: [0, 10])
+        gd.isNineHoleMatch = true
+        gd.courseHCToPass = [1, 3, 5, 7, 9, 11, 13, 15, 17, 2, 4, 6, 8, 10, 12, 14, 16, 18]
+        let m = NassauMatch(title: "t", format: .oneVsOne,
+                            team1PlayerIndexes: [0], team2PlayerIndexes: [1])
+        let total = (0..<9).reduce(0) { $0 + NassauEngine.strokesGiven(gameData: gd, playerIndex: 1, holeIndex: $1, match: m) }
+        XCTAssertEqual(total, 5, "odd-HC 9-hole: must rank within 9 and give 5 strokes, not 3")
+    }
+
+    func testSkins_9hole_scratchVsHCTen_getsFiveStrokes() {
+        var gd    = makeGameData(playerHCs: [0, 10, 15, 20])
+        gd.isNineHoleMatch = true
+        let state = SkinsState()
+        let total = (0..<9).reduce(0) { $0 + SkinsEngine.popsForPlayer(1, hole: $1, gameData: gd, state: state) }
+        XCTAssertEqual(total, 5, "9-hole HC-10 vs scratch Skins must yield 5 strokes, not 10")
+    }
+
+    func testSkins_9hole_plusTwoLow_hcTenGetsSixStrokes() {
+        var gd    = makeGameData(playerHCs: [-2, 10])
+        gd.isNineHoleMatch = true
+        let state = SkinsState()
+        let total = (0..<9).reduce(0) { $0 + SkinsEngine.popsForPlayer(1, hole: $1, gameData: gd, state: state) }
+        XCTAssertEqual(total, 6)
+    }
 }

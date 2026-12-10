@@ -250,7 +250,8 @@ enum SkinsEngine {
             return gameData.hcPlayers[idx]
         }
         guard let lowCap = groupCaps.min() else { return 0 }
-        let delta = max(0, playerCap - lowCap)
+        var delta = max(0, playerCap - lowCap)
+        if gameData.isNineHoleMatch { delta = Int((Double(delta) / 2.0).rounded()) }
         return pops(for: delta, strokeIndex: si)
     }
 

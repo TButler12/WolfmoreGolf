@@ -744,7 +744,8 @@ enum NassauEngine {
             }
 
         let baseHC = participants.map { gameData.hcPlayers[$0] }.min() ?? 0
-        let delta = max(0, gameData.hcPlayers[playerIndex] - baseHC)
+        var delta = max(0, gameData.hcPlayers[playerIndex] - baseHC)
+        if gameData.isNineHoleMatch { delta = Int((Double(delta) / 2.0).rounded()) }
 
         return pops(for: delta, strokeIndex: si)
     }
