@@ -280,10 +280,10 @@ final class ContactsViewController: UITableViewController {
         )
 
         ac.addTextField { tf in
-            tf.placeholder = "HC (optional)"
-            tf.keyboardType = .numberPad
-            if let prefillHC, prefillHC > 0 {
-                tf.text = "\(prefillHC)"
+            tf.placeholder = "e.g. 12 or +2"
+            tf.keyboardType = .numbersAndPunctuation
+            if let prefillHC, prefillHC != 0 {
+                tf.text = HandicapField.displayString(for: prefillHC)
             }
         }
 
@@ -294,7 +294,7 @@ final class ContactsViewController: UITableViewController {
         ac.addAction(UIAlertAction(title: "Save", style: .default) { [weak self] _ in
             let raw = (ac.textFields?.first?.text ?? "")
                 .trimmingCharacters(in: .whitespacesAndNewlines)
-            let hc = Int(raw)
+            let hc = HandicapField.parseValue(from: raw)
             self?.upsertImportedFriend(name: name, phone: phone, hc: hc)
         })
 
@@ -307,7 +307,7 @@ final class ContactsViewController: UITableViewController {
                 .caseInsensitiveCompare(name) == .orderedSame
         }) {
             if let hc {
-                existing.defaultHC = max(0, hc)
+                existing.defaultHC = hc
             }
             if !phone.isEmpty {
                 existing.phone = phone
@@ -316,7 +316,7 @@ final class ContactsViewController: UITableViewController {
         } else {
             let friend = Friend(
                 name: name,
-                defaultHC: max(0, hc ?? 0),
+                defaultHC: hc ?? 0,
                 phone: phone
             )
             FriendStore.shared.upsert(friend)

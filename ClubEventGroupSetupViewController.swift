@@ -17,7 +17,7 @@ final class ClubEventGroupSetupViewController: UIViewController {
         var displayHandicap: String {
             switch self {
             case .roster(let p): return p.displayHandicap
-            case .walkOn(_, let h): return h == 0 ? "Scratch" : "HC \(h)"
+            case .walkOn(_, let h): return h == 0 ? "Scratch" : "HC \(HandicapField.displayString(for: h))"
             }
         }
     }
@@ -309,8 +309,8 @@ final class ClubEventGroupSetupViewController: UIViewController {
             tf.autocorrectionType     = .no
         }
         ac.addTextField { tf in
-            tf.placeholder    = "Handicap (0 = Scratch)"
-            tf.keyboardType   = .numberPad
+            tf.placeholder    = "e.g. 12 or +2"
+            tf.keyboardType   = .numbersAndPunctuation
         }
         ac.addAction(UIAlertAction(title: "Cancel", style: .cancel))
         ac.addAction(UIAlertAction(title: "Add", style: .default) { [weak self, weak ac] _ in
@@ -318,7 +318,7 @@ final class ClubEventGroupSetupViewController: UIViewController {
             let name = (ac?.textFields?[0].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             let hcStr = (ac?.textFields?[1].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             guard !name.isEmpty else { return }
-            let hc = Int(hcStr) ?? 0
+            let hc = HandicapField.parseValue(from: hcStr) ?? 0
             let nameLower = name.lowercased()
             let existingPlayer = self.allRoster.first { $0.playerName.lowercased() == nameLower }
             let existsInGroup  = self.selected.contains { $0.source.displayName.lowercased() == nameLower }

@@ -21,7 +21,7 @@ final class ClubEventPlayerEditViewController: UITableViewController {
         if let p = existing {
             self.name = p.playerName
             let hc = Int(p.handicap.rounded())
-            self.handicap = "\(hc)"
+            self.handicap = HandicapField.displayString(for: hc)
         }
         super.init(style: .insetGrouped)
     }
@@ -77,9 +77,9 @@ final class ClubEventPlayerEditViewController: UITableViewController {
                 tf.addTarget(self, action: #selector(nameChanged(_:)), for: .editingChanged)
                 nameField = tf
             } else {
-                tf.placeholder = "0–54"
+                tf.placeholder = "e.g. 12 or +2"
                 tf.text = handicap
-                tf.keyboardType = .numberPad
+                HandicapField.configure(tf)
                 tf.addTarget(self, action: #selector(hcChanged(_:)), for: .editingChanged)
                 hcField = tf
             }
@@ -122,9 +122,16 @@ final class ClubEventPlayerEditViewController: UITableViewController {
     // MARK: - Actions
 
     @objc private func nameChanged(_ tf: UITextField) { name = tf.text ?? "" }
-    @objc private func hcChanged(_ tf: UITextField)   {
-        let cleaned = (tf.text ?? "").filter { $0.isNumber }
-        if cleaned != tf.text { tf.text = cleaned }
+    @objc private func hcChanged(_ tf: UITextField) {
+        let text = tf.text ?? ""
+        let cleaned: String
+        if text.hasPrefix("+") {
+            let digits = String(text.dropFirst()).filter { $0.isNumber }
+            cleaned = digits.isEmpty ? "" : "+" + digits
+        } else {
+            cleaned = text.filter { $0.isNumber }
+        }
+        if cleaned != text { tf.text = cleaned }
         handicap = cleaned
     }
 
@@ -132,8 +139,8 @@ final class ClubEventPlayerEditViewController: UITableViewController {
         view.endEditing(true)
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { showAlert("Name is required."); return }
-        guard let hc = Int(handicap), hc >= 0, hc <= 54 else {
-            showAlert("Handicap must be a whole number between 0 and 54.")
+        guard let hc = HandicapField.parseValue(from: handicap) else {
+            showAlert("Handicap must be a whole number between −10 (enter +10) and 54.")
             return
         }
         saveButton?.isEnabled = false

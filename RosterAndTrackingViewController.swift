@@ -200,10 +200,10 @@ final class RosterAndTrackingViewController: UIViewController,
         cell.nameLabel.text = row.friend.name
 
         // HC field
-        cell.hcField.text = row.hc == 0 ? "" : String(row.hc)
-        cell.hcField.keyboardType = .numberPad
+        cell.hcField.text = row.hc == 0 ? "" : HandicapField.displayString(for: row.hc)
         cell.hcField.delegate = self
         cell.hcField.tag = indexPath.row
+        HandicapField.configure(cell.hcField)
 
         // Active switch (NO addTarget; use the cell's IBAction + closure)
         cell.activeSwitch.isOn = row.isActive
@@ -253,7 +253,7 @@ final class RosterAndTrackingViewController: UIViewController,
 
         let raw = (textField.text ?? "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        let val = max(0, Int(raw) ?? 0)
+        let val = HandicapField.parseValue(from: raw) ?? 0
 
         rows[idx].hc = val
 

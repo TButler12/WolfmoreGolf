@@ -355,9 +355,9 @@ final class ManagePlayersViewController: UIViewController,
         )
 
         ac.addTextField { tf in
-            tf.placeholder = "HC"
-            tf.keyboardType = .numberPad
-            if let prefillHC { tf.text = "\(prefillHC)" }
+            tf.placeholder = "e.g. 12 or +2"
+            tf.keyboardType = .numbersAndPunctuation
+            if let prefillHC { tf.text = HandicapField.displayString(for: prefillHC) }
         }
 
         ac.addAction(UIAlertAction(title: "Back", style: .default) { [weak self] _ in
@@ -369,7 +369,7 @@ final class ManagePlayersViewController: UIViewController,
 
             let hcText = (ac.textFields?.first?.text ?? "")
                 .trimmingCharacters(in: .whitespacesAndNewlines)
-            let hc = Int(hcText) ?? 0
+            let hc = HandicapField.parseValue(from: hcText) ?? 0
 
             // ✅ Upsert friend with HC + phone (only overwrite phone if provided)
             if var existing = FriendStore.shared.friends.first(where: {
@@ -489,7 +489,7 @@ final class ManagePlayersViewController: UIViewController,
             let name = (ProfileStore.name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             let displayName = (name.isEmpty || name == "Player 1") ? "Set your scoring name" : name
             cell.nameLabel.text = "\(displayName) (You)"
-            cell.hcField.text = ProfileStore.myHC == 0 ? "" : String(ProfileStore.myHC)
+            cell.hcField.text = ProfileStore.myHC == 0 ? "" : HandicapField.displayString(for: ProfileStore.myHC)
             cell.backgroundColor = ProfileStore.myPreselectForRound
                 ? UIColor.systemYellow.withAlphaComponent(0.25)
                 : .systemBackground
@@ -502,7 +502,7 @@ final class ManagePlayersViewController: UIViewController,
         let friendID = friend.id
 
         cell.nameLabel.text = friend.name
-        cell.hcField.text = friend.defaultHC == 0 ? "" : String(friend.defaultHC)
+        cell.hcField.text = friend.defaultHC == 0 ? "" : HandicapField.displayString(for: friend.defaultHC)
         cell.backgroundColor = friend.preselectForRound
             ? UIColor.systemYellow.withAlphaComponent(0.25)
             : .systemBackground

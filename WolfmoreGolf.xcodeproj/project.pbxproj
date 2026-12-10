@@ -30,6 +30,8 @@
 		9D413B061CFF4448B298BC3A /* CourseValidatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFFDC49B89A146FC89A25870 /* CourseValidatorTests.swift */; };
 		A0001B02C03D04E05F06A001 /* OpenGolfAPITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0001B02C03D04E05F06A003 /* OpenGolfAPITests.swift */; };
 		RL01AA02BB03CC04DD05EE06 /* RosterLineParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = RL01AA02BB03CC04DD05EE07 /* RosterLineParserTests.swift */; };
+		HF01AA02BB03CC04DD05EE06 /* HandicapFieldTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = HF01AA02BB03CC04DD05EE07 /* HandicapFieldTests.swift */; };
+		HF01AA02BB03CC04DD05EE08 /* HandicapFieldSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = HF01AA02BB03CC04DD05EE09 /* HandicapFieldSupport.swift */; };
 		A1002C03D04E05F06A07B001 /* ZipStateCorrector.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1002C03D04E05F06A07B002 /* ZipStateCorrector.swift */; };
 		A1B2C3D4E5F60718293A4B5C /* TournamentScorecardRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C3D4E5F6071829A3B4C5D6 /* TournamentScorecardRenderer.swift */; };
 		A2B3C4D5E6F7081929304A5B /* TeeGamesViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2B3C4D5E6F7081929304A5C /* TeeGamesViewController.swift */; };
@@ -262,6 +264,8 @@
 		97E03FC6C0C54CA58E6FDEAE /* ClubEventSettingsViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClubEventSettingsViewController.swift; sourceTree = "<group>"; };
 		A0001B02C03D04E05F06A003 /* OpenGolfAPITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenGolfAPITests.swift; sourceTree = "<group>"; };
 		RL01AA02BB03CC04DD05EE07 /* RosterLineParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RosterLineParserTests.swift; sourceTree = "<group>"; };
+		HF01AA02BB03CC04DD05EE07 /* HandicapFieldTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandicapFieldTests.swift; sourceTree = "<group>"; };
+		HF01AA02BB03CC04DD05EE09 /* HandicapFieldSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandicapFieldSupport.swift; sourceTree = "<group>"; };
 		A043BAE1603803A839C0CB52 /* StablefordRulesSetupViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StablefordRulesSetupViewController.swift; sourceTree = "<group>"; };
 		A1002C03D04E05F06A07B002 /* ZipStateCorrector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZipStateCorrector.swift; sourceTree = "<group>"; };
 		A1EB54C3590E492CB9905AE3 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -523,6 +527,7 @@
 				F8CE11BB22CC33DD44EE55FF /* ClubEventSkinsTests.swift */,
 				A0001B02C03D04E05F06A003 /* OpenGolfAPITests.swift */,
 				RL01AA02BB03CC04DD05EE07 /* RosterLineParserTests.swift */,
+				HF01AA02BB03CC04DD05EE07 /* HandicapFieldTests.swift */,
 			);
 			path = WolfmoreGolfTests;
 			sourceTree = "<group>";
@@ -634,6 +639,7 @@
 				CC1A2B3C4D5E6F7A8B9C0D1E /* ClubEventCopyRosterViewController.swift */,
 				A6E59B007202A9FB926C63B7 /* ClubEventPasteRosterViewController.swift */,
 				A8946ADE086064E2DA1F9E1E /* ClubEventPlayerEditViewController.swift */,
+				HF01AA02BB03CC04DD05EE09 /* HandicapFieldSupport.swift */,
 				957458B003258B3956D3DDE3 /* ClubEventSessionStore.swift */,
 				45C4286D5E10998C813BE427 /* ClubEventReviewSubmitViewController.swift */,
 				2F635FCE0A314716BB997DD4 /* ClubEventGroupManageViewController.swift */,
@@ -947,6 +953,7 @@
 				F7CE11BB22CC33DD44EE55FF /* ClubEventSkinsTests.swift in Sources */,
 				A0001B02C03D04E05F06A001 /* OpenGolfAPITests.swift in Sources */,
 				RL01AA02BB03CC04DD05EE06 /* RosterLineParserTests.swift in Sources */,
+				HF01AA02BB03CC04DD05EE06 /* HandicapFieldTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1076,6 +1083,7 @@
 				CC2A2B3C4D5E6F7A8B9C0D1E /* ClubEventCopyRosterViewController.swift in Sources */,
 				57E4AEE5EF14558522E047A3 /* ClubEventPasteRosterViewController.swift in Sources */,
 				BC62ABD6340A090A27AE4A79 /* ClubEventPlayerEditViewController.swift in Sources */,
+				HF01AA02BB03CC04DD05EE08 /* HandicapFieldSupport.swift in Sources */,
 				8D9FC2DE921E57070232E08A /* ClubEventSessionStore.swift in Sources */,
 				C3DDF87180C709B4EF3242A9 /* ClubEventReviewSubmitViewController.swift in Sources */,
 				1A0A2752B7D94860B10A54F4 /* ClubEventGroupManageViewController.swift in Sources */,

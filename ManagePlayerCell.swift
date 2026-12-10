@@ -17,7 +17,7 @@ final class ManagePlayerCell: UITableViewCell {
     var activeChanged: ((Bool) -> Void)?
 
     @IBAction private func hcEditingDidEnd(_ sender: UITextField) {
-        let value = Int(sender.text ?? "") ?? 0
+        let value = HandicapField.parseValue(from: sender.text ?? "") ?? 0
         hcChanged?(value)
     }
 
@@ -29,6 +29,7 @@ final class ManagePlayerCell: UITableViewCell {
         super.awakeFromNib()
         nameLabel.adjustsFontSizeToFitWidth = true
         nameLabel.minimumScaleFactor = 0.7
+        HandicapField.configure(hcField)
     }
 
     // Makes nameLabel fill all space left by the fixed-width HC field and switch,

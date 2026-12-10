@@ -141,7 +141,7 @@ final class TournamentRosterViewController: UITableViewController {
         let entry = entries[indexPath.row]
         var c = cell.defaultContentConfiguration()
         c.text = entry.canonicalName
-        c.secondaryText = entry.handicap == 0 ? "HC: scratch" : "HC: \(entry.handicap)"
+        c.secondaryText = entry.handicap == 0 ? "HC: scratch" : "HC: \(HandicapField.displayString(for: entry.handicap))"
         if entry.addedBy == "scorer" {
             c.secondaryText = (c.secondaryText ?? "") + "  •  walk-on"
         }
@@ -199,9 +199,9 @@ final class TournamentRosterViewController: UITableViewController {
             tf.returnKeyType = .next
         }
         ac.addTextField { tf in
-            tf.placeholder = "Handicap (0 = scratch)"
-            tf.text = entry.map { "\($0.handicap)" }
-            tf.keyboardType = .numberPad
+            tf.placeholder = "e.g. 12 or +2"
+            tf.text = entry.map { HandicapField.displayString(for: $0.handicap) }
+            tf.keyboardType = .numbersAndPunctuation
         }
 
         ac.addAction(UIAlertAction(title: "Cancel", style: .cancel))
@@ -210,7 +210,7 @@ final class TournamentRosterViewController: UITableViewController {
             let name = (ac?.textFields?[0].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             let hcStr = (ac?.textFields?[1].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             guard !name.isEmpty else { return }
-            let hc = Int(hcStr) ?? 0
+            let hc = HandicapField.parseValue(from: hcStr) ?? 0
             let updated = TournamentRosterEntry(
                 id: entry?.id ?? UUID(),
                 tournamentCode: self.tournamentCode,

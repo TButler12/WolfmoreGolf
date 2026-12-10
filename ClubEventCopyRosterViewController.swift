@@ -175,10 +175,10 @@ final class ClubEventCopyRosterViewController: UITableViewController {
         hcField.font          = .monospacedDigitSystemFont(ofSize: 17, weight: .regular)
         hcField.textColor     = .secondaryLabel
         hcField.textAlignment = .right
-        hcField.keyboardType  = .numbersAndPunctuation
         hcField.returnKeyType = .done
         hcField.tag           = row
         hcField.delegate      = self
+        HandicapField.configure(hcField)
         hcField.translatesAutoresizingMaskIntoConstraints = false
         hcField.setContentHuggingPriority(.required, for: .horizontal)
 
@@ -282,7 +282,7 @@ final class ClubEventCopyRosterViewController: UITableViewController {
     // MARK: - Helpers
 
     private func fmtHC(_ hc: Double) -> String {
-        hc == Double(Int(hc)) ? "\(Int(hc))" : String(format: "%.1f", hc)
+        HandicapField.displayString(for: Int(hc.rounded()))
     }
 }
 
@@ -294,8 +294,8 @@ extension ClubEventCopyRosterViewController: UITextFieldDelegate {
         let row = tf.tag
         guard row < players.count else { return }
         let raw = (tf.text ?? "").trimmingCharacters(in: .whitespaces)
-        if let val = Double(raw), val >= -10, val <= 54 {
-            players[row].handicap = val
+        if let val = HandicapField.parseValue(from: raw) {
+            players[row].handicap = Double(val)
         } else {
             tf.text = fmtHC(players[row].handicap)
         }

@@ -115,14 +115,14 @@ final class PermanentRosterViewController: UIViewController {
             tf.autocorrectionType = .no
         }
         ac.addTextField { tf in
-            tf.placeholder = "Handicap (0 = scratch)"
-            tf.keyboardType = .numberPad
-            tf.text = handicap == 0 && name.isEmpty ? "" : "\(handicap)"
+            tf.placeholder = "e.g. 12 or +2"
+            tf.keyboardType = .numbersAndPunctuation
+            tf.text = handicap == 0 && name.isEmpty ? "" : HandicapField.displayString(for: handicap)
         }
         ac.addAction(UIAlertAction(title: "Cancel", style: .cancel))
         ac.addAction(UIAlertAction(title: "Save", style: .default) { [weak ac] _ in
             let n = (ac?.textFields?[0].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            let hc = max(0, Int(ac?.textFields?[1].text ?? "") ?? 0)
+            let hc = HandicapField.parseValue(from: ac?.textFields?[1].text ?? "") ?? 0
             guard !n.isEmpty else { return }
             completion(n, hc)
         })
@@ -203,7 +203,7 @@ extension PermanentRosterViewController: UITableViewDataSource, UITableViewDeleg
         let p = players[indexPath.row]
         var c = cell.defaultContentConfiguration()
         c.text = p.name
-        c.secondaryText = p.handicap == 0 ? "Scratch" : "HC \(p.handicap)"
+        c.secondaryText = p.handicap == 0 ? "Scratch" : "HC \(HandicapField.displayString(for: p.handicap))"
         cell.contentConfiguration = c
         cell.accessoryType = .disclosureIndicator
         return cell

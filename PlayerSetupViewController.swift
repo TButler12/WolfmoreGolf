@@ -1164,17 +1164,10 @@ final class PlayerSetupViewController: UIViewController, UITextFieldDelegate {
     private func wireHCFields() {
         for i in 0..<uiCount {
             let f = handicapFields[i]
-            f.keyboardType = .numberPad
             f.delegate = self
             f.addTarget(self, action: #selector(hcChanged(_:)), for: .editingChanged)
             f.addTarget(self, action: #selector(hcEdited(_:)), for: .editingDidEnd)
-
-            let bar = UIToolbar(); bar.sizeToFit()
-            bar.items = [
-                .flexibleSpace(),
-                UIBarButtonItem(title: "Done", style: .done, target: self, action: #selector(dismissKB))
-            ]
-            f.inputAccessoryView = bar
+            HandicapField.configure(f)
         }
     }
 
@@ -1202,7 +1195,7 @@ final class PlayerSetupViewController: UIViewController, UITextFieldDelegate {
 
         for i in 0..<uiCount {
             nameFields[i].text = g.playerNames[safe: i] ?? ""
-            handicapFields[i].text = String(g.hcPlayers[safe: i] ?? 0)
+            handicapFields[i].text = HandicapField.displayString(for: g.hcPlayers[safe: i] ?? 0)
 
             let on = g.playerActivated[safe: i] ?? false
             activeSwitches[i].isOn = on
@@ -1254,12 +1247,12 @@ final class PlayerSetupViewController: UIViewController, UITextFieldDelegate {
             return
         }
 
-        let hcs = active.map { Int(handicapFields[$0].text ?? "") ?? 0 }
+        let hcs = active.map { HandicapField.parseValue(from: handicapFields[$0].text ?? "") ?? 0 }
         let minHC = hcs.min() ?? 0
 
         for i in 0..<uiCount {
             if activeSwitches[i].isOn {
-                let hc = Int(handicapFields[i].text ?? "") ?? 0
+                let hc = HandicapField.parseValue(from: handicapFields[i].text ?? "") ?? 0
                 strokeLabels[i].text = String(max(0, hc - minHC))
             } else {
                 strokeLabels[i].text = ""
@@ -1467,7 +1460,7 @@ final class PlayerSetupViewController: UIViewController, UITextFieldDelegate {
         let rows: [Row] = (0..<uiCount).map { i in
             Row(
                 name: (nameFields[i].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
-                hc: Int(handicapFields[i].text ?? "") ?? 0,
+                hc: HandicapField.parseValue(from: handicapFields[i].text ?? "") ?? 0,
                 active: activeSwitches[i].isOn,
                 teeSetIndex: currentTeeIndices[safe: i] ?? 0
             )
@@ -1482,7 +1475,7 @@ final class PlayerSetupViewController: UIViewController, UITextFieldDelegate {
 
         for i in 0..<uiCount {
             nameFields[i].text = reordered[i].name
-            handicapFields[i].text = String(reordered[i].hc)
+            handicapFields[i].text = HandicapField.displayString(for: reordered[i].hc)
         }
 
         GameManager.shared.update { g in
@@ -1669,7 +1662,7 @@ final class PlayerSetupViewController: UIViewController, UITextFieldDelegate {
         let i = sender.tag
         guard (0..<uiCount).contains(i) else { return }
 
-        let hc = Int(sender.text ?? "") ?? 0
+        let hc = HandicapField.parseValue(from: sender.text ?? "") ?? 0
 
         GameManager.shared.update { g in
             self.ensureModelHasCapacity(&g)
@@ -1687,7 +1680,7 @@ final class PlayerSetupViewController: UIViewController, UITextFieldDelegate {
 
             for i in 0..<uiCount {
                 g.playerNames[i] = (nameFields[i].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                g.hcPlayers[i] = Int(handicapFields[i].text ?? "") ?? 0
+                g.hcPlayers[i] = HandicapField.parseValue(from: handicapFields[i].text ?? "") ?? 0
                 g.playerActivated[i] = activeSwitches[i].isOn
             }
             // playerTeeSetIndex is mutated directly via teeSetButtonTapped; no UI read-back needed
