@@ -1664,9 +1664,11 @@ private final class WolfHoleCell: UITableViewCell {
             let teamACount = teamASeats.count
             let teamBSeats = (0..<playerCount).filter { !teamASeats.contains($0) }
             let baseHC = playerHandicaps.isEmpty ? 0 : (playerHandicaps.min() ?? 0)
+            let isNineHoleMatch = coursePars.count == 9
             func bbPops(seat: Int, si: Int) -> Int {
                 guard !playerHandicaps.isEmpty, seat < playerHandicaps.count else { return 0 }
-                let delta = max(0, playerHandicaps[seat] - baseHC)
+                var delta = max(0, playerHandicaps[seat] - baseHC)
+                if isNineHoleMatch { delta = Int((Double(delta) / 2.0).rounded()) }
                 if delta <= STANDARD_HOLES { return si <= delta ? 1 : 0 }
                 return 1 + (si <= delta - STANDARD_HOLES ? 1 : 0)
             }
@@ -1757,9 +1759,11 @@ private final class WolfHoleCell: UITableViewCell {
         let teamACount = teamASeats.count
         let teamBSeats = (0..<playerCount).filter { !teamASeats.contains($0) }
         let baseHC = playerHandicaps.isEmpty ? 0 : (playerHandicaps.min() ?? 0)
+        let isNineHoleMatch = coursePars.count == 9
         func bbPops(seat: Int, si: Int) -> Int {
             guard !playerHandicaps.isEmpty, seat < playerHandicaps.count else { return 0 }
-            let delta = max(0, playerHandicaps[seat] - baseHC)
+            var delta = max(0, playerHandicaps[seat] - baseHC)
+            if isNineHoleMatch { delta = Int((Double(delta) / 2.0).rounded()) }
             if delta <= STANDARD_HOLES { return si <= delta ? 1 : 0 }
             return 1 + (si <= delta - STANDARD_HOLES ? 1 : 0)
         }
