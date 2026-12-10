@@ -32,6 +32,7 @@
 		RL01AA02BB03CC04DD05EE06 /* RosterLineParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = RL01AA02BB03CC04DD05EE07 /* RosterLineParserTests.swift */; };
 		HF01AA02BB03CC04DD05EE06 /* HandicapFieldTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = HF01AA02BB03CC04DD05EE07 /* HandicapFieldTests.swift */; };
 		PH01AA02BB03CC04DD05EE06 /* PlusHandicapEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = PH01AA02BB03CC04DD05EE07 /* PlusHandicapEngineTests.swift */; };
+		RP01AA02BB03CC04DD05EE06 /* RelativePopsEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = RP01AA02BB03CC04DD05EE07 /* RelativePopsEngineTests.swift */; };
 		HF01AA02BB03CC04DD05EE08 /* HandicapFieldSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = HF01AA02BB03CC04DD05EE09 /* HandicapFieldSupport.swift */; };
 		A1002C03D04E05F06A07B001 /* ZipStateCorrector.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1002C03D04E05F06A07B002 /* ZipStateCorrector.swift */; };
 		A1B2C3D4E5F60718293A4B5C /* TournamentScorecardRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C3D4E5F6071829A3B4C5D6 /* TournamentScorecardRenderer.swift */; };
@@ -267,6 +268,7 @@
 		RL01AA02BB03CC04DD05EE07 /* RosterLineParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RosterLineParserTests.swift; sourceTree = "<group>"; };
 		HF01AA02BB03CC04DD05EE07 /* HandicapFieldTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandicapFieldTests.swift; sourceTree = "<group>"; };
 		PH01AA02BB03CC04DD05EE07 /* PlusHandicapEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlusHandicapEngineTests.swift; sourceTree = "<group>"; };
+		RP01AA02BB03CC04DD05EE07 /* RelativePopsEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RelativePopsEngineTests.swift; sourceTree = "<group>"; };
 		HF01AA02BB03CC04DD05EE09 /* HandicapFieldSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandicapFieldSupport.swift; sourceTree = "<group>"; };
 		A043BAE1603803A839C0CB52 /* StablefordRulesSetupViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StablefordRulesSetupViewController.swift; sourceTree = "<group>"; };
 		A1002C03D04E05F06A07B002 /* ZipStateCorrector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZipStateCorrector.swift; sourceTree = "<group>"; };
@@ -531,6 +533,7 @@
 				RL01AA02BB03CC04DD05EE07 /* RosterLineParserTests.swift */,
 				HF01AA02BB03CC04DD05EE07 /* HandicapFieldTests.swift */,
 				PH01AA02BB03CC04DD05EE07 /* PlusHandicapEngineTests.swift */,
+				RP01AA02BB03CC04DD05EE07 /* RelativePopsEngineTests.swift */,
 			);
 			path = WolfmoreGolfTests;
 			sourceTree = "<group>";
@@ -958,6 +961,7 @@
 				RL01AA02BB03CC04DD05EE06 /* RosterLineParserTests.swift in Sources */,
 				HF01AA02BB03CC04DD05EE06 /* HandicapFieldTests.swift in Sources */,
 				PH01AA02BB03CC04DD05EE06 /* PlusHandicapEngineTests.swift in Sources */,
+				RP01AA02BB03CC04DD05EE06 /* RelativePopsEngineTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
