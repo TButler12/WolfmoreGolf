@@ -146,7 +146,7 @@ private enum GameContextBuilder {
             guard !name.isEmpty else { return nil }
             return (i, name, i < g.hcPlayers.count ? g.hcPlayers[i] : 0)
         }
-        let playerList = activePlayers.map { "\($0.name) (HC \($0.hc))" }.joined(separator: ", ")
+        let playerList = activePlayers.map { "\($0.name) (HC \(HandicapField.displayString(for: $0.hc)))" }.joined(separator: ", ")
         lines.append("PLAYERS (\(activePlayers.count)): \(playerList)")
         lines.append("")
         lines.append("POINTS: Net eagle=4, Net birdie=3, Net par=2, Net bogey=1, Net double+=0")

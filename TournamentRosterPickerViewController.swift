@@ -292,7 +292,7 @@ extension TournamentRosterPickerViewController: UITableViewDataSource, UITableVi
             c.textProperties.color = .tertiaryLabel
             c.secondaryTextProperties.color = .tertiaryLabel
         } else {
-            c.secondaryText = entry.handicap == 0 ? "Scratch" : "HC \(entry.handicap)"
+            c.secondaryText = entry.handicap == 0 ? "Scratch" : "HC \(HandicapField.displayString(for: entry.handicap))"
             if entry.addedBy == "scorer" { c.secondaryText = (c.secondaryText ?? "") + "  •  walk-on" }
             c.textProperties.color = alreadyPicked ? .secondaryLabel : .label
         }

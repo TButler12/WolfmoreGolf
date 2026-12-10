@@ -671,7 +671,7 @@ final class WolfScorecardRenderer {
             // Round 1
             drawPlayerRow(gross: player.gross, holeOffset: 0, seat: player.seat, rowBg: rowBg,
                           nameLabel: player.name,
-                          subLabel: "HC \(player.hc)",
+                          subLabel: "HC \(HandicapField.displayString(for: player.hc))",
                           subLabelColor: UIColor(white: 0.50, alpha: 1))
             // Round 2 (36-hole only)
             if let g2 = player.gross2 {

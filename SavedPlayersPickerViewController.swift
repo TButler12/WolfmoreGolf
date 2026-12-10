@@ -120,7 +120,7 @@ final class SavedPlayersPickerViewController: UITableViewController {
         let player = rows(for: indexPath.section)[indexPath.row]
         var c = cell.defaultContentConfiguration()
         c.text = player.name
-        c.secondaryText = player.handicap == 0 ? "Scratch" : "HC \(player.handicap)"
+        c.secondaryText = player.handicap == 0 ? "Scratch" : "HC \(HandicapField.displayString(for: player.handicap))"
         cell.contentConfiguration = c
         cell.accessoryType = checked.contains(player.name.lowercased()) ? .checkmark : .none
         cell.selectionStyle = .default

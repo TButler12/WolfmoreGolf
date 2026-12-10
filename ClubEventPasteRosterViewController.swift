@@ -217,7 +217,7 @@ extension ClubEventPasteRosterViewController: UITableViewDataSource, UITableView
             cfg.image = UIImage(systemName: "checkmark.circle.fill")
             cfg.imageProperties.tintColor = .systemGreen
             cfg.text = row.name ?? row.line
-            cfg.secondaryText = "HC \(row.handicap ?? 0)"
+            cfg.secondaryText = "HC \(HandicapField.displayString(for: row.handicap ?? 0))"
         } else {
             cfg.image = UIImage(systemName: "xmark.circle.fill")
             cfg.imageProperties.tintColor = .systemRed

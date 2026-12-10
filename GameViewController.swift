@@ -1750,7 +1750,7 @@ final class GameViewController: UIViewController, MFMessageComposeViewController
             let name = g.playerNames[seat].trimmingCharacters(in: .whitespacesAndNewlines)
             guard !name.isEmpty else { continue }
             let currentHC = g.hcPlayers[seat]
-            sheet.addAction(UIAlertAction(title: "\(name)  (HC \(currentHC))", style: .default) { [weak self] _ in
+            sheet.addAction(UIAlertAction(title: "\(name)  (HC \(HandicapField.displayString(for: currentHC)))", style: .default) { [weak self] _ in
                 self?.editHandicap(for: seat, name: name, currentHC: currentHC)
             })
         }
@@ -1761,14 +1761,14 @@ final class GameViewController: UIViewController, MFMessageComposeViewController
     private func editHandicap(for seat: Int, name: String, currentHC: Int) {
         let ac = UIAlertController(title: name, message: "Enter course handicap", preferredStyle: .alert)
         ac.addTextField { tf in
-            tf.keyboardType = .numberPad
-            tf.text = "\(currentHC)"
-            tf.placeholder = "Course handicap (0 = scratch)"
+            tf.keyboardType = .numbersAndPunctuation
+            tf.text = HandicapField.displayString(for: currentHC)
+            tf.placeholder = "e.g. 12 or +2"
         }
         ac.addAction(UIAlertAction(title: "Cancel", style: .cancel))
         ac.addAction(UIAlertAction(title: "Save", style: .default) { [weak ac] _ in
             let text = ac?.textFields?.first?.text ?? ""
-            let hc = max(0, Int(text) ?? currentHC)
+            let hc = HandicapField.parseValue(from: text) ?? currentHC
             GameManager.shared.update { g in g.hcPlayers[seat] = hc }
             GameManager.shared.saveCurrent()
             NotificationCenter.default.post(name: .reloadUI, object: nil)

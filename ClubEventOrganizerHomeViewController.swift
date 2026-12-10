@@ -236,8 +236,9 @@ final class ClubEventOrganizerHomeViewController: UITableViewController {
         }
 
         func strokes(hc18: Int, hcRank: Int) -> Int {
-            var hc = max(0, hc18)
+            var hc = hc18
             if holeCount == 9 { hc = Int((Double(hc) / 2.0).rounded()) }
+            if hc < 0 { return hcRank >= (holeCount + 1 + hc) ? -1 : 0 }
             return hc / holeCount + (hcRank <= hc % holeCount ? 1 : 0)
         }
 
@@ -325,8 +326,9 @@ final class ClubEventOrganizerHomeViewController: UITableViewController {
     // MARK: - Helpers
 
     private func strokesOnHole(hc: Int, hcRank: Int, holeCount: Int = 18) -> Int {
-        var effHC = max(0, hc)
+        var effHC = hc
         if holeCount == 9 { effHC = Int((Double(effHC) / 2.0).rounded()) }
+        if effHC < 0 { return hcRank >= (holeCount + 1 + effHC) ? -1 : 0 }
         return effHC / holeCount + (hcRank <= effHC % holeCount ? 1 : 0)
     }
 

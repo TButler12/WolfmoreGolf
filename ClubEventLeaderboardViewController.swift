@@ -258,8 +258,9 @@ final class ClubEventLeaderboardViewController: UITableViewController {
         let holeCount = hcs.count
 
         func strokes(hc18: Int, hcRank: Int) -> Int {
-            var hc = max(0, hc18)
+            var hc = hc18
             if holeCount == 9 { hc = Int((Double(hc) / 2.0).rounded()) }
+            if hc < 0 { return hcRank >= (holeCount + 1 + hc) ? -1 : 0 }
             return hc / holeCount + (hcRank <= hc % holeCount ? 1 : 0)
         }
 

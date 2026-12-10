@@ -164,9 +164,9 @@ extension GameManager {
     /// Returns handicap strokes received on a hole for Stableford.
     /// Uses the player's absolute handicap (not delta vs. field).
     func absoluteStrokesGiven(playerHC: Int, strokeIndex: Int) -> Int {
-        let hc = max(0, playerHC)
-        if hc <= 18 { return (strokeIndex <= hc) ? 1 : 0 }
-        return 1 + ((strokeIndex <= (hc - 18)) ? 1 : 0)
+        if playerHC < 0 { return strokeIndex >= (19 + playerHC) ? -1 : 0 }
+        if playerHC <= 18 { return (strokeIndex <= playerHC) ? 1 : 0 }
+        return 1 + ((strokeIndex <= (playerHC - 18)) ? 1 : 0)
     }
 
     /// Standard mode: par baseline = eagle=3, birdie=2, par=1, bogey+=0; bogey baseline shifts +1.

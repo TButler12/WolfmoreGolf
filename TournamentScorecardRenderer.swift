@@ -100,8 +100,9 @@ final class TournamentScorecardRenderer {
                 return (seat < game.scores.count) ? game.scores[seat][h] : nil
             }
             let strokes: [Int] = (0..<STANDARD_HOLES).map { h in
-                guard hc > 0 else { return 0 }
+                guard hc != 0 else { return 0 }
                 let si = game.courseHCToPass[safe: h] ?? (h + 1)
+                if hc < 0 { return si >= (19 + hc) ? -1 : 0 }
                 return hc / 18 + (si <= hc % 18 ? 1 : 0)
             }
             return PlayerData(name: name, hc: hc, pts: pts, gross: gross, strokes: strokes)
@@ -263,8 +264,8 @@ final class TournamentScorecardRenderer {
             for ci in 0..<22 {
                 fill(x: colXs[ci], y: ry, w: colW(ci), h: nameH, color: nameBg)
             }
-            let nameStr = player.hc > 0
-                ? "\(player.name)  ·  HC \(player.hc)"
+            let nameStr = player.hc != 0
+                ? "\(player.name)  ·  HC \(HandicapField.displayString(for: player.hc))"
                 : player.name
             cell(nameStr,
                  x: hPad + 6, y: ry, w: gridW - 12, h: nameH,

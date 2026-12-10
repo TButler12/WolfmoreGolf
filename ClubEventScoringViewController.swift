@@ -745,8 +745,9 @@ final class ClubEventScoringViewController: UIViewController {
 
     // Static so tests can call ClubEventScoringViewController.strokesOnHole(playerHC:holeHCRank:holeCount:)
     static func strokesOnHole(playerHC: Double, holeHCRank: Int, holeCount: Int) -> Int {
-        var hc = max(0, Int(playerHC.rounded()))
+        var hc = Int(playerHC.rounded())
         if holeCount == 9 { hc = Int((Double(hc) / 2.0).rounded()) }
+        if hc < 0 { return holeHCRank >= (holeCount + 1 + hc) ? -1 : 0 }
         return hc / holeCount + (holeHCRank <= hc % holeCount ? 1 : 0)
     }
 
