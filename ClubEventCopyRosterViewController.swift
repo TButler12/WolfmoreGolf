@@ -12,7 +12,7 @@ final class ClubEventCopyRosterViewController: UITableViewController {
 
     private enum Stage {
         case pickEvent
-        case reviewPlayers(sourceName: String, players: [EditablePlayer], skippedCount: Int)
+        case reviewPlayers(sourceName: String, players: [EditablePlayer], skippedNames: [String])
     }
 
     private struct EditablePlayer {
@@ -50,7 +50,7 @@ final class ClubEventCopyRosterViewController: UITableViewController {
             navigationItem.rightBarButtonItem = nil
         case .reviewPlayers(_, let players, _):
             let btn = UIBarButtonItem(
-                title: players.isEmpty ? "Done" : "Add \(players.count)",
+                title: "Add \(players.count)",
                 style: .done, target: self, action: #selector(addTapped))
             btn.isEnabled = !players.isEmpty
             navigationItem.rightBarButtonItem = btn
@@ -65,8 +65,8 @@ final class ClubEventCopyRosterViewController: UITableViewController {
         switch stage {
         case .pickEvent:
             return pastEvents.isEmpty ? 1 : pastEvents.count
-        case .reviewPlayers(_, let players, _):
-            return max(players.count, 1)
+        case .reviewPlayers(_, let players, let skippedNames):
+            return players.isEmpty ? max(skippedNames.count, 1) : players.count
         }
     }
 
@@ -80,16 +80,20 @@ final class ClubEventCopyRosterViewController: UITableViewController {
     }
 
     override func tableView(_ tv: UITableView, titleForFooterInSection section: Int) -> String? {
-        guard case .reviewPlayers(_, _, let skipped) = stage, skipped > 0 else { return nil }
-        return "\(skipped) player\(skipped == 1 ? "" : "s") already on this roster \(skipped == 1 ? "was" : "were") skipped."
+        guard case .reviewPlayers(_, let players, let skippedNames) = stage,
+              !skippedNames.isEmpty, !players.isEmpty else { return nil }
+        let names = skippedNames.joined(separator: ", ")
+        return "\(names) \(skippedNames.count == 1 ? "is" : "are") already on this roster."
     }
 
     override func tableView(_ tv: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         switch stage {
         case .pickEvent:
             return eventCell(row: indexPath.row)
-        case .reviewPlayers(_, let players, _):
-            return players.isEmpty ? emptyCell() : playerCell(row: indexPath.row, players: players)
+        case .reviewPlayers(_, let players, let skippedNames):
+            if !players.isEmpty { return playerCell(row: indexPath.row, players: players) }
+            if skippedNames.isEmpty { return emptyEventCell() }
+            return skippedCell(name: skippedNames[indexPath.row])
         }
     }
 
@@ -122,14 +126,28 @@ final class ClubEventCopyRosterViewController: UITableViewController {
         return cell
     }
 
-    // MARK: - Empty cell (stage 2, all duplicates)
+    // MARK: - Empty / skipped cells (stage 2)
 
-    private func emptyCell() -> UITableViewCell {
+    private func emptyEventCell() -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: "Cell")!
         cell.contentConfiguration = nil
         var cfg = cell.defaultContentConfiguration()
-        cfg.text = "All players already on this roster"
+        cfg.text = "That event has no players"
         cfg.textProperties.color = .secondaryLabel
+        cell.contentConfiguration = cfg
+        cell.selectionStyle = .none
+        cell.accessoryType  = .none
+        return cell
+    }
+
+    private func skippedCell(name: String) -> UITableViewCell {
+        let cell = tableView.dequeueReusableCell(withIdentifier: "Cell")!
+        cell.contentConfiguration = nil
+        var cfg = cell.defaultContentConfiguration()
+        cfg.text = name
+        cfg.secondaryText = "Already on this roster"
+        cfg.textProperties.color   = .secondaryLabel
+        cfg.secondaryTextProperties.color = .tertiaryLabel
         cell.contentConfiguration = cfg
         cell.selectionStyle = .none
         cell.accessoryType  = .none
@@ -188,13 +206,15 @@ final class ClubEventCopyRosterViewController: UITableViewController {
                 let roster = try await SupabaseService.shared.fetchClubEventRoster(tournamentId: entry.id)
                 await MainActor.run {
                     spinner.dismiss(animated: false) {
+                        let skippedNames = roster
+                            .filter { self.existingNames.contains($0.playerName.trimmingCharacters(in: .whitespaces).lowercased()) }
+                            .map { $0.playerName }
                         let candidates = roster
                             .filter { !self.existingNames.contains($0.playerName.trimmingCharacters(in: .whitespaces).lowercased()) }
                             .map { EditablePlayer(name: $0.playerName, handicap: $0.handicap) }
-                        let skipped = roster.count - candidates.count
                         self.stage = .reviewPlayers(sourceName: entry.name,
                                                     players: candidates,
-                                                    skippedCount: skipped)
+                                                    skippedNames: skippedNames)
                         self.tableView.reloadData()
                         self.updateNav()
                     }
@@ -202,7 +222,8 @@ final class ClubEventCopyRosterViewController: UITableViewController {
             } catch {
                 await MainActor.run {
                     spinner.dismiss(animated: false) {
-                        let ac = UIAlertController(title: "Error", message: error.localizedDescription,
+                        let ac = UIAlertController(title: nil,
+                                                   message: "Couldn't load roster — try again",
                                                    preferredStyle: .alert)
                         ac.addAction(UIAlertAction(title: "OK", style: .default))
                         self.present(ac, animated: true)
@@ -216,6 +237,7 @@ final class ClubEventCopyRosterViewController: UITableViewController {
 
     @objc private func addTapped() {
         guard case .reviewPlayers(_, let players, _) = stage, !players.isEmpty else { return }
+
         guard !isSaving else { return }
         view.endEditing(true)
         isSaving = true
@@ -268,7 +290,7 @@ final class ClubEventCopyRosterViewController: UITableViewController {
 
 extension ClubEventCopyRosterViewController: UITextFieldDelegate {
     func textFieldDidEndEditing(_ tf: UITextField) {
-        guard case .reviewPlayers(let name, var players, let skipped) = stage else { return }
+        guard case .reviewPlayers(let name, var players, let skippedNames) = stage else { return }
         let row = tf.tag
         guard row < players.count else { return }
         let raw = (tf.text ?? "").trimmingCharacters(in: .whitespaces)
@@ -277,7 +299,7 @@ extension ClubEventCopyRosterViewController: UITextFieldDelegate {
         } else {
             tf.text = fmtHC(players[row].handicap)
         }
-        stage = .reviewPlayers(sourceName: name, players: players, skippedCount: skipped)
+        stage = .reviewPlayers(sourceName: name, players: players, skippedNames: skippedNames)
     }
 
     func textFieldShouldReturn(_ tf: UITextField) -> Bool {

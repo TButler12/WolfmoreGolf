@@ -29,6 +29,7 @@
 		9AA636CA5B404B6B983CF7FE /* BestBallEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 304C63A729FA453F916DC262 /* BestBallEngineTests.swift */; };
 		9D413B061CFF4448B298BC3A /* CourseValidatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFFDC49B89A146FC89A25870 /* CourseValidatorTests.swift */; };
 		A0001B02C03D04E05F06A001 /* OpenGolfAPITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0001B02C03D04E05F06A003 /* OpenGolfAPITests.swift */; };
+		RL01AA02BB03CC04DD05EE06 /* RosterLineParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = RL01AA02BB03CC04DD05EE07 /* RosterLineParserTests.swift */; };
 		A1002C03D04E05F06A07B001 /* ZipStateCorrector.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1002C03D04E05F06A07B002 /* ZipStateCorrector.swift */; };
 		A1B2C3D4E5F60718293A4B5C /* TournamentScorecardRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C3D4E5F6071829A3B4C5D6 /* TournamentScorecardRenderer.swift */; };
 		A2B3C4D5E6F7081929304A5B /* TeeGamesViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2B3C4D5E6F7081929304A5C /* TeeGamesViewController.swift */; };
@@ -260,6 +261,7 @@
 		957458B003258B3956D3DDE3 /* ClubEventSessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClubEventSessionStore.swift; sourceTree = "<group>"; };
 		97E03FC6C0C54CA58E6FDEAE /* ClubEventSettingsViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClubEventSettingsViewController.swift; sourceTree = "<group>"; };
 		A0001B02C03D04E05F06A003 /* OpenGolfAPITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenGolfAPITests.swift; sourceTree = "<group>"; };
+		RL01AA02BB03CC04DD05EE07 /* RosterLineParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RosterLineParserTests.swift; sourceTree = "<group>"; };
 		A043BAE1603803A839C0CB52 /* StablefordRulesSetupViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StablefordRulesSetupViewController.swift; sourceTree = "<group>"; };
 		A1002C03D04E05F06A07B002 /* ZipStateCorrector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZipStateCorrector.swift; sourceTree = "<group>"; };
 		A1EB54C3590E492CB9905AE3 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -520,6 +522,7 @@
 				2D2D4F983B004C6FA0D92E09 /* ClubEventWithdrawTests.swift */,
 				F8CE11BB22CC33DD44EE55FF /* ClubEventSkinsTests.swift */,
 				A0001B02C03D04E05F06A003 /* OpenGolfAPITests.swift */,
+				RL01AA02BB03CC04DD05EE07 /* RosterLineParserTests.swift */,
 			);
 			path = WolfmoreGolfTests;
 			sourceTree = "<group>";
@@ -943,6 +946,7 @@
 				711407AE0D1D4A0D92FD8EC1 /* ClubEventWithdrawTests.swift in Sources */,
 				F7CE11BB22CC33DD44EE55FF /* ClubEventSkinsTests.swift in Sources */,
 				A0001B02C03D04E05F06A001 /* OpenGolfAPITests.swift in Sources */,
+				RL01AA02BB03CC04DD05EE06 /* RosterLineParserTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

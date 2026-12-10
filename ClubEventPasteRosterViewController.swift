@@ -5,13 +5,7 @@ final class ClubEventPasteRosterViewController: UIViewController {
 
     static let darkGreen = UIColor(red: 0.118, green: 0.227, blue: 0.165, alpha: 1.0)
 
-    private struct ParsedRow {
-        let line: String
-        let name: String?
-        let handicap: Int?
-        let error: String?
-        var isValid: Bool { name != nil && handicap != nil && error == nil }
-    }
+    private typealias ParsedRow = RosterLineParser.ParsedRow
 
     private let event: ClubEventRecord
     private var existingRoster: [ClubEventPlayer]
@@ -34,9 +28,15 @@ final class ClubEventPasteRosterViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        title = "Paste Roster"
         view.backgroundColor = .systemGroupedBackground
         navigationItem.largeTitleDisplayMode = .never
+
+        if initialText != nil {
+            title = "Import CSV"
+            navigationItem.prompt = "One player per line: Name, Handicap — header row OK"
+        } else {
+            title = "Paste Roster"
+        }
 
         buildUI()
 
@@ -59,7 +59,7 @@ final class ClubEventPasteRosterViewController: UIViewController {
         textView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(textView)
 
-        placeholderLabel.text = "One player per line:\n  First Last, HC\n  Moore, Patrick, 12\n  Smith John 8"
+        placeholderLabel.text = "John Smith, 14\nSmith, John, 14\nJohn Smith 14"
         placeholderLabel.font = .monospacedSystemFont(ofSize: 14, weight: .regular)
         placeholderLabel.textColor = .tertiaryLabel
         placeholderLabel.numberOfLines = 0
@@ -121,81 +121,11 @@ final class ClubEventPasteRosterViewController: UIViewController {
     }
 
     private func parseNow() {
-        let lines = (textView.text ?? "").components(separatedBy: .newlines)
-        rows = lines.compactMap { parseLine($0) }
+        rows = RosterLineParser.parse(text: textView.text ?? "")
         let valid = rows.filter { $0.isValid }.count
         addButton.configuration?.title = valid == 1 ? "Add 1 valid player" : "Add \(valid) valid players"
         addButton.isEnabled = valid > 0
         tableView.reloadData()
-    }
-
-    private func parseLine(_ raw: String) -> ParsedRow? {
-        let trimmed = raw.trimmingCharacters(in: .whitespaces)
-        if trimmed.isEmpty { return nil }
-
-        // Split on commas or whitespace tokens, preserving order
-        let commaParts = trimmed.split(separator: ",").map {
-            $0.trimmingCharacters(in: .whitespaces)
-        }
-
-        if commaParts.count >= 3 {
-            let first = commaParts[0]
-            let second = commaParts[1]
-            let hcStr = commaParts[2]
-            let fullName: String
-            if let _ = Int(second) {
-                // Last, First, HC? Odd; but handle "First Last, HC, extra"
-                fullName = "\(first) \(second)"
-            } else {
-                // "Last, First, HC" → "First Last"
-                fullName = "\(second) \(first)"
-            }
-            guard let hc = Int(hcStr) else {
-                return ParsedRow(line: trimmed, name: fullName, handicap: nil,
-                                 error: "No handicap found")
-            }
-            guard hc >= 0 && hc <= 54 else {
-                return ParsedRow(line: trimmed, name: fullName, handicap: nil,
-                                 error: "Invalid handicap (must be 0–54)")
-            }
-            return ParsedRow(line: trimmed, name: fullName, handicap: hc, error: nil)
-        }
-
-        if commaParts.count == 2 {
-            let name = commaParts[0]
-            let hcStr = commaParts[1]
-            guard !name.isEmpty else {
-                return ParsedRow(line: trimmed, name: nil, handicap: nil, error: "Missing name")
-            }
-            guard let hc = Int(hcStr) else {
-                return ParsedRow(line: trimmed, name: name, handicap: nil,
-                                 error: "No handicap found")
-            }
-            guard hc >= 0 && hc <= 54 else {
-                return ParsedRow(line: trimmed, name: name, handicap: nil,
-                                 error: "Invalid handicap (must be 0–54)")
-            }
-            return ParsedRow(line: trimmed, name: name, handicap: hc, error: nil)
-        }
-
-        // Single-part line "First Last HC"
-        let tokens = trimmed.split(whereSeparator: { $0.isWhitespace }).map(String.init)
-        guard tokens.count >= 2 else {
-            return ParsedRow(line: trimmed, name: trimmed, handicap: nil,
-                             error: "No handicap found")
-        }
-        if let hc = Int(tokens.last!) {
-            guard hc >= 0 && hc <= 54 else {
-                return ParsedRow(line: trimmed, name: tokens.dropLast().joined(separator: " "),
-                                 handicap: nil, error: "Invalid handicap (must be 0–54)")
-            }
-            let name = tokens.dropLast().joined(separator: " ")
-            guard !name.isEmpty else {
-                return ParsedRow(line: trimmed, name: nil, handicap: nil, error: "Missing name")
-            }
-            return ParsedRow(line: trimmed, name: name, handicap: hc, error: nil)
-        }
-        return ParsedRow(line: trimmed, name: trimmed, handicap: nil, error: "No handicap found")
     }
 
     // MARK: - Submit
@@ -301,5 +231,108 @@ extension ClubEventPasteRosterViewController: UITableViewDataSource, UITableView
     }
     func tableView(_ tv: UITableView, heightForRowAt indexPath: IndexPath) -> CGFloat {
         UITableView.automaticDimension
+    }
+}
+
+// MARK: - RosterLineParser
+
+/// Pure parsing logic for bulk roster import (Paste Roster and Import CSV).
+/// Extracted at file scope so unit tests can reach it via @testable import.
+struct RosterLineParser {
+
+    struct ParsedRow {
+        let line:     String
+        let name:     String?
+        let handicap: Int?
+        let error:    String?
+        var isValid: Bool { name != nil && handicap != nil && error == nil }
+    }
+
+    /// Parses a full multi-line text block. Skips a leading header row when it
+    /// contains "name" or "handicap" (case-insensitive) and cannot be parsed as
+    /// a valid player line.
+    static func parse(text: String) -> [ParsedRow] {
+        var lines = text.components(separatedBy: .newlines)
+        if let idx = lines.firstIndex(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty }) {
+            let lower = lines[idx].lowercased()
+            if parseLine(lines[idx])?.isValid != true &&
+               (lower.contains("name") || lower.contains("handicap")) {
+                lines.remove(at: idx)
+            }
+        }
+        return lines.compactMap { parseLine($0) }
+    }
+
+    /// Parses a single line. Returns nil for blank lines.
+    static func parseLine(_ raw: String) -> ParsedRow? {
+        let trimmed = raw.trimmingCharacters(in: .whitespaces)
+        if trimmed.isEmpty { return nil }
+
+        let commaParts = trimmed.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+
+        if commaParts.count >= 3 {
+            let first  = commaParts[0]
+            let second = commaParts[1]
+            let hcStr  = commaParts[2]
+            let fullName: String
+            if Int(second) != nil {
+                fullName = "\(first) \(second)"
+            } else {
+                fullName = "\(second) \(first)"
+            }
+            guard let hc = parseHandicap(hcStr) else {
+                return ParsedRow(line: trimmed, name: fullName, handicap: nil, error: "No handicap found")
+            }
+            guard hc >= -10 && hc <= 54 else {
+                return ParsedRow(line: trimmed, name: fullName, handicap: nil,
+                                 error: "Invalid handicap (must be −10 to 54)")
+            }
+            return ParsedRow(line: trimmed, name: fullName, handicap: hc, error: nil)
+        }
+
+        if commaParts.count == 2 {
+            let name  = commaParts[0]
+            let hcStr = commaParts[1]
+            guard !name.isEmpty else {
+                return ParsedRow(line: trimmed, name: nil, handicap: nil, error: "Missing name")
+            }
+            guard let hc = parseHandicap(hcStr) else {
+                return ParsedRow(line: trimmed, name: name, handicap: nil, error: "No handicap found")
+            }
+            guard hc >= -10 && hc <= 54 else {
+                return ParsedRow(line: trimmed, name: name, handicap: nil,
+                                 error: "Invalid handicap (must be −10 to 54)")
+            }
+            return ParsedRow(line: trimmed, name: name, handicap: hc, error: nil)
+        }
+
+        // Single-part line "First Last HC"
+        let tokens = trimmed.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        guard tokens.count >= 2 else {
+            return ParsedRow(line: trimmed, name: trimmed, handicap: nil, error: "No handicap found")
+        }
+        if let hc = parseHandicap(tokens.last!) {
+            guard hc >= -10 && hc <= 54 else {
+                return ParsedRow(line: trimmed,
+                                 name: tokens.dropLast().joined(separator: " "),
+                                 handicap: nil, error: "Invalid handicap (must be −10 to 54)")
+            }
+            let name = tokens.dropLast().joined(separator: " ")
+            guard !name.isEmpty else {
+                return ParsedRow(line: trimmed, name: nil, handicap: nil, error: "Missing name")
+            }
+            return ParsedRow(line: trimmed, name: name, handicap: hc, error: nil)
+        }
+        return ParsedRow(line: trimmed, name: trimmed, handicap: nil, error: "No handicap found")
+    }
+
+    /// Parses a handicap string. "+N" is treated as −N (plus handicap convention).
+    static func parseHandicap(_ s: String) -> Int? {
+        let t = s.trimmingCharacters(in: .whitespaces)
+        if t.hasPrefix("+") {
+            guard let v = Int(t.dropFirst()) else { return nil }
+            return -v
+        }
+        return Int(t)
     }
 }
