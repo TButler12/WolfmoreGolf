@@ -349,52 +349,74 @@ final class RelativePopsEngineTests: XCTestCase {
     }
 
     // MARK: - Biltmore Country Club half-round (18-hole course, 9-Hole Match ON)
-    // Hole 3 has HC=14, 7th-hardest of the front 9 (ranks 7th among
-    // the nine [2,4,6,8,10,12,14,16,18] HC values). Ten (10) vs Zero (0).
     //
-    // Bug (pre-fix): dot path called absoluteStrokesGiven without halving delta.
-    //   delta=10, si=7, threshold=18 → 7 ≤ 10 → 1 stroke → dot shown. WRONG.
-    // Fix (bdfce7e): halve delta for 9-hole match; use holeCount=9.
-    //   delta=5, si=7, threshold=9 → 7 > 5 → 0 strokes → no dot. CORRECT.
+    // Exact case from bug report: Ten (10) vs Zero (0), Biltmore CC front 9.
+    // BILTMORE_CC_HCS front 9 (indices 0-8): [4,8,14,10,16,2,18,6,12]
+    // Sorted: [2,4,6,8,10,12,14,16,18] → HC=14 at hole 3 (index 2) ranks 7th.
+    //
+    // Root cause: hcForHole correctly returned rank-within-9 = 7, but the dot
+    // path did NOT halve delta. delta=10, si=7, absoluteStrokesGiven(10,7) = 1
+    // (7 ≤ 10) → red dot shown on hole 3. WRONG.
+    //
+    // Fix (GameViewController line 2249): halve delta for isNineHoleMatch, use
+    // holeCount=9. delta=5, NassauEngine.pops(5, 7, 9) = 0 → no dot. CORRECT.
+    //
+    // Note: hcForHole already ranked within the front 9 (not within all 18) even
+    // before the fix — the ONLY missing piece was the halving of delta.
 
     private func makeBiltmoreCCGameData() -> GameData {
-        // Biltmore CC front 9: HC=14 is at hole index 2 (Hole 3), ranking 7th.
-        // Even values 2–18 on front, odd 1–17 on back.
+        // Uses exact BILTMORE_CC_HCS from CourseLibrary.
         var gd = makeGameData(playerHCs: [0, 10])
         gd.isNineHoleMatch         = true
-        gd.nineHoleStartingHoleOpt = 1
-        gd.courseHCToPass = [4, 8, 14, 2, 6, 10, 16, 12, 18,
-                              1, 3,  5, 7, 9, 11, 13, 15, 17]
+        gd.nineHoleStartingHoleOpt = 1   // front 9: nineHoleSequence = [0..8]
+        gd.courseHCToPass          = BILTMORE_CC_HCS
         return gd
     }
 
-    func testBiltmoreCC_halfRound_hcForHoleReturnsRank7() {
+    func testBiltmoreCC_halfRound_totalHolesIs9NotEighteen() {
+        // Confirm that isNineHoleMatch=true → totalHoles=9 (not 18).
+        // The user's hypothesis: totalHoles might still be 18 for half-round play.
         let gd = makeBiltmoreCCGameData()
-        // Sorted front 9 HCs: 2,4,6,8,10,12,14,16,18 → HC=14 is rank 7
-        XCTAssertEqual(gd.hcForHole(2, player: 1), 7,
-                       "HC=14 must rank 7th within the front 9")
+        XCTAssertTrue(gd.isNineHoleMatch)
+        XCTAssertEqual(gd.totalHoles, 9, "9-Hole Match on 18-hole course must yield totalHoles=9")
+    }
+
+    func testBiltmoreCC_halfRound_hcForHoleReturnsRankWithin9NotWithin18() {
+        // Confirm hcForHole ranks HC=14 within the front 9 (rank 7), not within
+        // all 18 holes (rank 14). This was correct even before the fix.
+        let gd = makeBiltmoreCCGameData()
+        let rankWithin9  = gd.hcForHole(2, player: 1)   // isNineHoleMatch=true
+        XCTAssertEqual(rankWithin9, 7,
+            "HC=14 must rank 7th within front-9 HCs [2,4,6,8,10,12,14,16,18]")
+        XCTAssertNotEqual(rankWithin9, 14,
+            "Must not use rank-within-18 (old hypothesis)")
     }
 
     func testBiltmoreCC_halfRound_TenGetsNoStrokeOnHole3() {
-        // Dot path: hcForHole→7, delta=10 halved→5, holeCount=9; 7>5 → 0 strokes
+        // Full dot-path trace: hcForHole→7, delta=10→halved→5, holeCount=9 → 0 strokes.
         let gd    = makeBiltmoreCCGameData()
-        let si    = gd.hcForHole(2, player: 1)       // 7
-        var delta = max(0, gd.hcPlayers[1] - gd.hcPlayers[0])  // 10
-        XCTAssertEqual(delta, 10)
+        let si    = gd.hcForHole(2, player: 1)                  // rank 7
+        var delta = max(0, gd.hcPlayers[1] - gd.hcPlayers[0])   // 10
+        XCTAssertEqual(delta, 10, "raw delta before halving")
         if gd.isNineHoleMatch { delta = Int((Double(delta) / 2.0).rounded()) }
-        XCTAssertEqual(delta, 5)
+        XCTAssertEqual(delta, 5, "halved delta")
         XCTAssertEqual(si, 7)
-        XCTAssertEqual(NassauEngine.pops(for: delta, strokeIndex: si, holeCount: 9), 0,
-                       "Ten must get 0 strokes on hole 3 after half-round halving")
+        XCTAssertEqual(NassauEngine.pops(for: delta, strokeIndex: si, holeCount: gd.totalHoles), 0,
+                       "Ten must get 0 strokes on Biltmore CC hole 3 (half-round, 9-Hole Match ON)")
     }
 
-    func testBiltmoreCC_halfRound_unhalvedDeltaShowsDot_regression() {
-        // Before fix: no halving → delta=10, si=7 ≤ 10 → 1 stroke (dot shown)
-        XCTAssertEqual(NassauEngine.pops(for: 10, strokeIndex: 7, holeCount: 18), 1,
-                       "Without halving (old bug): rank-7 hole gets a dot")
-        // After fix: halved → delta=5, si=7 > 5 → 0 strokes
-        XCTAssertEqual(NassauEngine.pops(for:  5, strokeIndex: 7, holeCount:  9), 0,
-                       "With halving (fix): rank-7 hole gets no dot")
+    func testBiltmoreCC_halfRound_unhalvedDeltaWouldShowDot_regression() {
+        // Regression: the bug. delta NOT halved → delta=10, si=7 ≤ 10 → 1 stroke (dot).
+        // hcForHole already returned rank-within-9=7 before the fix; only halving was missing.
+        let gd = makeBiltmoreCCGameData()
+        let si = gd.hcForHole(2, player: 1)  // 7, correct even pre-fix
+        XCTAssertEqual(si, 7)
+        let unhalvedDelta = 10
+        XCTAssertEqual(NassauEngine.pops(for: unhalvedDelta, strokeIndex: si, holeCount: 9), 1,
+                       "Without halving (old bug): delta=10, rank-7 hole gets a dot")
+        let halvedDelta = 5
+        XCTAssertEqual(NassauEngine.pops(for: halvedDelta,   strokeIndex: si, holeCount: 9), 0,
+                       "With halving (fix): delta=5, rank-7 hole gets no dot")
     }
 
     func testBiltmore_9hole_correctPops_18holeThresholdWouldGiveWrongAnswer() {
