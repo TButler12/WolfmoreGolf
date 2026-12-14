@@ -32,6 +32,7 @@ struct ScorecardConfig {
     let isSameCourse: Bool
     let posLabel: String           // "H" same-course, "#" cross-course
     let title: String              // nav-bar title
+    var hideResults: Bool = false  // hide W/L/status when opponent's course is missing mid-nine
 }
 
 // MARK: - ScorecardBuilder (pure logic — no UIKit; testable)
@@ -54,6 +55,7 @@ enum ScorecardBuilder {
         let waitingForName: String? // non-nil when exactly one player hasn't scored
         let holeResult: Int        // +1 you win, -1 opp wins, 0 otherwise
         let runningNet: Int?       // cumulative after this hole if bothScored, else nil
+        var hideResult: Bool = false   // suppress W/L display (opponent course missing)
     }
 
     enum Item {
@@ -97,6 +99,21 @@ enum ScorecardBuilder {
             ))
         }
 
+        // When the opponent's course is missing, zero out W/L/running-net so only
+        // gross scores are visible until both players finish the nine.
+        if config.hideResults {
+            holeData = holeData.map {
+                HoleData(
+                    matchPos: $0.matchPos, yourHole: $0.yourHole, yourPar: $0.yourPar,
+                    yourGross: $0.yourGross, yourStrokes: $0.yourStrokes, yourNet: $0.yourNet,
+                    oppHole: $0.oppHole, oppPar: $0.oppPar, oppGross: $0.oppGross,
+                    oppStrokes: $0.oppStrokes, oppNet: $0.oppNet,
+                    bothScored: $0.bothScored, waitingForName: $0.waitingForName,
+                    holeResult: 0, runningNet: nil, hideResult: true
+                )
+            }
+        }
+
         // Press detection — same algorithm and parameters as LiveNassauViewController
         let frontCount = min(9, pairs.count)
         let frontPairs = Array(pairs.prefix(frontCount))
@@ -118,12 +135,13 @@ enum ScorecardBuilder {
         var fg = 0; var fo = 0   // front yours / opp
         var bg = 0; var bo = 0   // back yours / opp
 
+        let hideRes = config.hideResults
         var items: [Item] = [.header]
         for (i, hd) in holeData.enumerated() {
             // Subtotal after front 9 (only for 18-hole view)
             if i == 9 {
-                let r = nineResult(holeData: Array(holeData.prefix(9)),
-                                   ownerName: config.ownerName, oppName: config.opponentName)
+                let r = hideRes ? "—" : nineResult(holeData: Array(holeData.prefix(9)),
+                                                   ownerName: config.ownerName, oppName: config.opponentName)
                 items.append(.subtotal(nine: 1, yourGross: fg, oppGross: fo, result: r))
             }
             // Press markers starting at this match position
@@ -138,13 +156,13 @@ enum ScorecardBuilder {
         }
         // Final subtotal
         if pairs.count <= 9 {
-            let r = nineResult(holeData: holeData, ownerName: config.ownerName, oppName: config.opponentName)
+            let r = hideRes ? "—" : nineResult(holeData: holeData, ownerName: config.ownerName, oppName: config.opponentName)
             items.append(.subtotal(nine: 1, yourGross: fg, oppGross: fo, result: r))
         } else {
-            let r = nineResult(holeData: Array(holeData.suffix(from: 9)),
-                               ownerName: config.ownerName, oppName: config.opponentName)
+            let r = hideRes ? "—" : nineResult(holeData: Array(holeData.suffix(from: 9)),
+                                               ownerName: config.ownerName, oppName: config.opponentName)
             items.append(.subtotal(nine: 2, yourGross: bg, oppGross: bo, result: r))
-            let rAll = nineResult(holeData: holeData, ownerName: config.ownerName, oppName: config.opponentName)
+            let rAll = hideRes ? "—" : nineResult(holeData: holeData, ownerName: config.ownerName, oppName: config.opponentName)
             items.append(.subtotal(nine: 3, yourGross: fg + bg, oppGross: fo + bo, result: rAll))
         }
         return items
@@ -498,7 +516,7 @@ final class ScorecardHoleCell: UITableViewCell {
                 oGrossL.textColor = .tertiaryLabel; oNetL.textColor = .tertiaryLabel
             }
 
-            if hd.bothScored {
+            if hd.bothScored && !hd.hideResult {
                 switch hd.holeResult {
                 case 1:
                     resultL.text = "W"; resultL.textColor = .systemGreen
@@ -750,6 +768,7 @@ enum ScorecardRenderer {
     }
 
     static func computeNetMoney(config: ScorecardConfig) -> String {
+        guard !config.hideResults else { return "Pending" }
         let pairs      = config.pairs
         let frontCount = min(9, pairs.count)
         let frontPairs = Array(pairs.prefix(frontCount))

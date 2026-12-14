@@ -16,6 +16,7 @@ final class LiveNassauViewController: UIViewController {
         let moneyLine: String
         let isComplete: Bool
         let moneyDelta: Double   // signed from owner's perspective; 0 if incomplete or tied
+        let isPending: Bool      // true when opponent's course is missing and nine isn't done
     }
 
     private struct PairingSection {
@@ -25,6 +26,7 @@ final class LiveNassauViewController: UIViewController {
         let ownerName: String
         let opponentName: String
         var totalMoneyLine: String {
+            if rows.contains(where: { $0.isPending }) { return "Total: Pending" }
             let total = rows.reduce(0) { $0 + $1.moneyDelta }
             if total > 0 { return "Total: \(ownerName) +\(formatMoney(total))" }
             if total < 0 { return "Total: \(opponentName) +\(formatMoney(-total))" }
@@ -251,6 +253,17 @@ final class LiveNassauViewController: UIViewController {
         return !hostRaw.isEmpty && hostRaw.lowercased() == myName.lowercased()
     }
 
+    // True when the opponent's course isn't in the local CourseLibrary.
+    // Used to gate result display until both players finish the nine.
+    private var oppCourseMissingFromLibrary: Bool {
+        guard !isSameCourse else { return false }
+        let name = (amHost ? (match?.courseB ?? "") : (match?.courseA ?? ""))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return false }
+        let norm = { (s: String) in s.lowercased() }
+        return CourseLibrary.shared.courses.first { norm($0.name) == norm(name) } == nil
+    }
+
     // All distinct opponent names: opponentNames array → legacy opponentName → received scores.
     private func collectOpponentNames() -> [String] {
         let myLower = myName.lowercased()
@@ -364,10 +377,22 @@ final class LiveNassauViewController: UIViewController {
         let t1 = ownerName.isEmpty    ? "P1" : ownerName
         let t2 = opponentName.isEmpty ? "P2" : opponentName
 
+        // Hide results for a nine when the opponent's course isn't in the local library
+        // and that nine hasn't been fully committed yet. Once both players finish, reveal.
+        let missingCourse = oppCourseMissingFromLibrary
+        let hidingFront = missingCourse && !isFrontComplete && !frontPairs.isEmpty
+        let hidingBack  = missingCourse && !isBackComplete  && !backPairs.isEmpty
+
         var rows: [SegmentRow] = [
-            makeRow("Front 9",  status: frontStatus,   t1: t1, t2: t2, complete: isFrontComplete,   stake: stake),
-            makeRow("Back 9",   status: backStatus,    t1: t1, t2: t2, complete: isBackComplete,    stake: stake),
-            makeRow("18 Holes", status: overallStatus, t1: t1, t2: t2, complete: isOverallComplete, stake: stake),
+            hidingFront
+                ? makeHiddenRow("Front 9")
+                : makeRow("Front 9",  status: frontStatus,   t1: t1, t2: t2, complete: isFrontComplete,   stake: stake),
+            hidingBack
+                ? makeHiddenRow("Back 9")
+                : makeRow("Back 9",   status: backStatus,    t1: t1, t2: t2, complete: isBackComplete,    stake: stake),
+            (hidingFront || hidingBack)
+                ? makeHiddenRow("18 Holes")
+                : makeRow("18 Holes", status: overallStatus, t1: t1, t2: t2, complete: isOverallComplete, stake: stake),
         ]
 
         if pressMode == .auto {
@@ -384,7 +409,9 @@ final class LiveNassauViewController: UIViewController {
                 : detectPresses  (pairs: backPairs, holeOffset: 9, segmentEndPos: 18,
                                   trigger: trigger, stake: stake)
             for (i, p) in (frontPresses + backPresses).enumerated() {
-                let pressComplete = p.endPos <= 9 ? isFrontComplete : isBackComplete
+                let pressComplete  = p.endPos <= 9 ? isFrontComplete : isBackComplete
+                let isPressFront   = p.endPos <= 9
+                guard !(isPressFront ? hidingFront : hidingBack) else { continue }
                 let label = "Press \(i + 1) · \(holeRangeLabel(posLabel: posLabel, startPos: p.startPos, endPos: p.endPos))"
                 rows.append(makeRow(label, status: p.runningStatus, t1: t1, t2: t2,
                                     complete: pressComplete, stake: p.stake))
@@ -450,7 +477,16 @@ final class LiveNassauViewController: UIViewController {
         }
 
         return SegmentRow(title: title, statusLine: statusLine, moneyLine: moneyLine,
-                          isComplete: complete, moneyDelta: moneyDelta)
+                          isComplete: complete, moneyDelta: moneyDelta, isPending: false)
+    }
+
+    private func makeHiddenRow(_ title: String) -> SegmentRow {
+        SegmentRow(title: title,
+                   statusLine: "Pending — results shown when both finish",
+                   moneyLine: "",
+                   isComplete: false,
+                   moneyDelta: 0,
+                   isPending: true)
     }
 
     // MARK: - Scorecard detail
@@ -632,21 +668,25 @@ final class LiveNassauViewController: UIViewController {
         guard let section = pairings.first else { return }
         let front = buildPairedHoles(ownerName: section.ownerName, opponentName: section.opponentName, front: true)
         let back  = buildPairedHoles(ownerName: section.ownerName, opponentName: section.opponentName, front: false)
+        let isFrontDone  = front.filter { $0.hostScore != nil && $0.opponentScore != nil }.count == min(9, front.count)
+        let isBackDone   = back.isEmpty || back.filter { $0.hostScore != nil && $0.opponentScore != nil }.count == min(9, back.count)
+        let hideResults  = oppCourseMissingFromLibrary && !(isFrontDone && isBackDone)
         let config = scorecardConfig(ownerName: section.ownerName, opponentName: section.opponentName,
-                                     pairs: front + back, title: "Scorecard")
+                                     pairs: front + back, title: "Scorecard", hideResults: hideResults)
         navigationController?.pushViewController(NassauScorecardViewController(config: config), animated: true)
     }
 
     // Builds a ScorecardConfig from match settings + pre-built pairs.
     private func scorecardConfig(ownerName: String, opponentName: String,
-                                 pairs: [PairedHole], title: String) -> ScorecardConfig {
+                                 pairs: [PairedHole], title: String,
+                                 hideResults: Bool = false) -> ScorecardConfig {
         let stake     = match?.stake ?? 1.0
         let trigger   = match?.trigger ?? 2
         let pressMode = match.flatMap { NassauPressMode(rawValue: $0.pressMode ?? "") } ?? .auto
         let isV2      = match?.games?.contains("press_v2") == true
         let ownerCourse    = amHost ? (match?.courseA ?? "") : (match?.courseB ?? "")
         let opponentCourse = amHost ? (match?.courseB ?? "") : (match?.courseA ?? "")
-        return ScorecardConfig(
+        var config = ScorecardConfig(
             ownerName: ownerName.isEmpty    ? "You" : ownerName,
             opponentName: opponentName.isEmpty ? "Opp" : opponentName,
             ownerCourse:    ownerCourse,
@@ -658,6 +698,8 @@ final class LiveNassauViewController: UIViewController {
             posLabel: isSameCourse ? "H" : "#",
             title: title
         )
+        config.hideResults = hideResults
+        return config
     }
 
     @objc private func finalResultTapped() {
@@ -810,9 +852,12 @@ extension LiveNassauViewController: UITableViewDataSource {
         content.text = row.title
         content.textProperties.font = .systemFont(ofSize: 17, weight: .semibold)
 
-        content.secondaryText = "\(row.statusLine)\n\(row.moneyLine)"
+        content.secondaryText = row.moneyLine.isEmpty
+            ? row.statusLine
+            : "\(row.statusLine)\n\(row.moneyLine)"
         content.secondaryTextProperties.numberOfLines = 2
-        content.secondaryTextProperties.color = row.isComplete ? .label : .secondaryLabel
+        content.secondaryTextProperties.color = row.isPending  ? .tertiaryLabel
+                                              : row.isComplete ? .label : .secondaryLabel
 
         cell.accessoryType      = row.isComplete ? .checkmark : .none
         cell.contentConfiguration = content
@@ -830,6 +875,8 @@ extension LiveNassauViewController: UITableViewDelegate {
         guard indexPath.section < pairings.count,
               indexPath.row == 0 || indexPath.row == 1 else { return }
         let section = pairings[indexPath.section]
+        // Don't drill into a nine whose results are still pending
+        guard !section.rows[indexPath.row].isPending else { return }
         let front   = indexPath.row == 0
         let pairs  = buildPairedHoles(ownerName: section.ownerName, opponentName: section.opponentName, front: front)
         let title  = front ? "Front 9" : "Back 9"
