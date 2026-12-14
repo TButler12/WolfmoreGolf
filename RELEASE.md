@@ -7,6 +7,8 @@
 
 ## Step 2 — App Store
 - [ ] Upload build via Xcode Organizer
+- [ ] In App Store Connect, paste release notes. Include this line:
+      "In remote matches, if your opponent's course isn't in your library, results stay hidden until you both finish a nine."
 - [ ] Submit for review
 
 ## Step 3 — Database (prod: WolfMoreGolf / gxkzhdnqihbdwbfqpepn)
