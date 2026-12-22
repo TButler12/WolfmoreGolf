@@ -2474,6 +2474,47 @@ let BEAR_LAKES_BURN_TEES: [TeeInfo] = [
 // =======================================================
 
 // =======================================================
+// MARK: - Oceanside Country Club — Ormond Beach, FL
+// Par 72 | P. F. Seabloom (1907), renovated by Bobby Weed | Private
+// Ratings source: scorecard
+// =======================================================
+
+private let OCEANSIDE_CC_ID = UUID(uuidString: "0C5A1D3E-0001-4000-8000-000000000001")!
+
+let OCEANSIDE_CC_PARS: [Int] = [
+    4,4,4,3,4,5,5,4,3,   // OUT 36
+    4,4,5,4,3,4,3,5,4    // IN  36
+]
+
+// Gold / Blue men's handicaps (GOLD HCP row on scorecard)
+let OCEANSIDE_CC_GOLD_HCS: [Int] = [
+    7,1,5,17,15,13,11,3,9,
+    2,14,8,16,10,4,18,12,6
+]
+
+// Blue / White men's handicaps (BLUE/WHITE HCP row on scorecard)
+let OCEANSIDE_CC_BLUWHITE_HCS: [Int] = [
+    7,1,5,17,15,9,11,3,13,
+    4,14,6,16,12,2,18,10,8
+]
+
+// Green / Yellow handicaps — women's row on scorecard
+let OCEANSIDE_CC_GY_HCS: [Int] = [
+    11,3,13,15,7,5,1,9,17,
+    2,12,6,18,16,10,14,4,8
+]
+
+let OCEANSIDE_CC_TEES: [TeeInfo] = [
+    TeeInfo(teeName: "Gold",   yardage: 6567, rating: 73.0, slope: 132),
+    TeeInfo(teeName: "Blue",   yardage: 6134, rating: 70.9, slope: 130),
+    TeeInfo(teeName: "White",  yardage: 5582, rating: 68.3, slope: 124),
+    TeeInfo(teeName: "Green",  yardage: 5089, rating: 65.7, slope: 113),
+    TeeInfo(teeName: "Yellow", yardage: 3495, rating: 59.9, slope: 100),
+]
+
+// =======================================================
+
+// =======================================================
 // MARK: - Mountain Lake Golf Course — Lake Wales, FL
 // Par 70 | Seth Raynor | Private
 // Ratings source: GHIN/BlueGolf
@@ -16495,6 +16536,20 @@ private enum BuiltIns {
           type: "Private",
           phone: "(561) 478-0001",
           address: "1901 Village Boulevard, West Palm Beach, FL 33409"),
+
+        c(OCEANSIDE_CC_ID, "Oceanside Country Club", OCEANSIDE_CC_PARS, OCEANSIDE_CC_GOLD_HCS, OCEANSIDE_CC_TEES,
+          country: "USA",
+          state: "FL",
+          region: "Ormond Beach",
+          architect: "P. F. Seabloom / Bobby Weed",
+          type: "Private",
+          address: "Ormond Beach, FL",
+          teeSets: [
+            TeeSet(name: "Blue",   pars: OCEANSIDE_CC_PARS, hcs: OCEANSIDE_CC_BLUWHITE_HCS),
+            TeeSet(name: "White",  pars: OCEANSIDE_CC_PARS, hcs: OCEANSIDE_CC_BLUWHITE_HCS),
+            TeeSet(name: "Green",  pars: OCEANSIDE_CC_PARS, hcs: OCEANSIDE_CC_GY_HCS),
+            TeeSet(name: "Yellow", pars: OCEANSIDE_CC_PARS, hcs: OCEANSIDE_CC_GY_HCS),
+          ]),
 
         // -------------------------
         // Wisconsin
