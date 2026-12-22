@@ -518,6 +518,7 @@ struct RemoteNassauHoleScore: Codable {
     let handicap:   Int      // hole HC difficulty rank (1 = hardest)
     let playerHc:   Int?
     let playerName: String?
+    let createdAt:  String?  // ISO8601 from DB; used for opponent-idle reveal rule
 
     init(from decoder: Decoder) throws {
         let c       = try decoder.container(keyedBy: CodingKeys.self)
@@ -530,6 +531,7 @@ struct RemoteNassauHoleScore: Codable {
         handicap    = try c.decode(Int.self,     forKey: .handicap)
         playerHc    = try c.decodeIfPresent(Int.self,     forKey: .playerHc)
         playerName  = try c.decodeIfPresent(String.self,  forKey: .playerName)
+        createdAt   = try? c.decodeIfPresent(String.self, forKey: .createdAt)
     }
 
     enum CodingKeys: String, CodingKey {
@@ -539,6 +541,7 @@ struct RemoteNassauHoleScore: Codable {
         case pickUp     = "pick_up"
         case playerHc   = "player_hc"
         case playerName = "player_name"
+        case createdAt  = "created_at"
     }
 
     /// Only valid for Nassau rows (team == "" and grossScore != nil).

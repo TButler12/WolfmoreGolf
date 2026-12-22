@@ -53,6 +53,12 @@ Real Remote Nassau scoring lives entirely in **`LiveNassauViewController`**, rea
 1. Extract `LiveNassauViewController`'s scoring (pairing, strokes, presses, money) into a testable function and add unit tests, including: $3 stake, front/back/18 plus 2 presses = +$15.
 2. Remove the dead remote code (`RemoteNassauScorer`, `RemoteMatch`, `RemoteMatchStore`, `openRemoteMatch`, `RemoteNassauViewController`) or wire the live path to the shared scorer — one source of truth.
 
+### Remote Nassau — course name normalization (Item 3, deferred)
+- `oppCourseMissingFromLibrary` matches only by exact lowercased name — no abbreviation handling
+- Real-world variants that silently fail: `"Wolf Creek GC"` ≠ `"Wolf Creek Golf Club"`, trailing `"CC"` vs `"Country Club"`, etc.
+- When this bites: hiding stays on when it shouldn't (false negative — conservative, not dangerous)
+- Fix: expand common abbreviations before comparing, or store the library UUID in the match record at create/join time
+
 ### Press options (local Nassau only — remote stays no-presses)
 - Auto-press trigger: 1, 2, or 3 down (currently hardcoded to 2)
 - Rolling presses: option for a new press to fire when an existing press also goes X down

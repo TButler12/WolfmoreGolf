@@ -6,7 +6,8 @@ final class LiveNassauViewController: UIViewController {
 
     // MARK: - State
 
-    private var receivedScores: [HoleScoreRecord] = []
+    private var receivedScores:       [HoleScoreRecord]        = []
+    private var receivedNassauScores: [RemoteNassauHoleScore]  = []
 
     // MARK: - Table model
 
@@ -177,6 +178,7 @@ final class LiveNassauViewController: UIViewController {
                     prior = nassau.compactMap { $0.toHoleScoreRecord() }
                 }
                 await MainActor.run {
+                    if !nassau.isEmpty { self.receivedNassauScores = nassau }
                     self.receivedScores = prior
                     self.rebuildStandings()
                     self.setStatus(live: true)
@@ -262,6 +264,45 @@ final class LiveNassauViewController: UIViewController {
         guard !name.isEmpty else { return false }
         let norm = { (s: String) in s.lowercased() }
         return CourseLibrary.shared.courses.first { norm($0.name) == norm(name) } == nil
+    }
+
+    private var matchIsEnded: Bool { match?.status == "archived" }
+
+    /// Pure predicate: returns true when a hidden nine should stay hidden.
+    /// Extracted for unit testability — no UIKit or Supabase dependencies.
+    static func shouldHideNine(
+        missingCourse: Bool,
+        nineComplete: Bool,
+        matchEnded: Bool,
+        myNineDone: Bool,
+        oppLastScoreInterval: TimeInterval?
+    ) -> Bool {
+        guard missingCourse else { return false }
+        if nineComplete { return false }
+        if matchEnded   { return false }
+        if myNineDone, let interval = oppLastScoreInterval, interval > 4 * 3600 { return false }
+        return true
+    }
+
+    /// Seconds since the opponent's most recent score for the given nine.
+    /// Falls back to seconds since match creation when the opponent has no scores yet.
+    /// Returns nil only if no timestamp baseline is available.
+    private func oppIdleInterval(front: Bool) -> TimeInterval? {
+        let mySide  = GameManager.shared.currentGame?.remoteNassauSide ?? (amHost ? "A" : "B")
+        let oppSide = mySide == "A" ? "B" : "A"
+        let holeRange = front ? (1...9) : (10...18)
+
+        let fmt1 = ISO8601DateFormatter()
+        fmt1.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let fmt2 = ISO8601DateFormatter()
+        let parse: (String) -> Date? = { fmt1.date(from: $0) ?? fmt2.date(from: $0) }
+
+        let oppScores = receivedNassauScores.filter { $0.side == oppSide && holeRange.contains($0.hole) }
+        let dates = oppScores.compactMap { $0.createdAt.flatMap(parse) }
+        if let last = dates.max() { return Date().timeIntervalSince(last) }
+
+        if let str = match?.createdAt, let d = parse(str) { return Date().timeIntervalSince(d) }
+        return nil
     }
 
     // All distinct opponent names: opponentNames array → legacy opponentName → received scores.
@@ -377,11 +418,24 @@ final class LiveNassauViewController: UIViewController {
         let t1 = ownerName.isEmpty    ? "P1" : ownerName
         let t2 = opponentName.isEmpty ? "P2" : opponentName
 
-        // Hide results for a nine when the opponent's course isn't in the local library
-        // and that nine hasn't been fully committed yet. Once both players finish, reveal.
         let missingCourse = oppCourseMissingFromLibrary
-        let hidingFront = missingCourse && !isFrontComplete && !frontPairs.isEmpty
-        let hidingBack  = missingCourse && !isBackComplete  && !backPairs.isEmpty
+        let ended         = matchIsEnded
+        let myFrontDone   = frontPairs.filter { $0.hostScore != nil }.count >= 9
+        let myBackDone    = backPairs.filter  { $0.hostScore != nil }.count >= 9
+        let hidingFront = !frontPairs.isEmpty && Self.shouldHideNine(
+            missingCourse: missingCourse,
+            nineComplete:  isFrontComplete,
+            matchEnded:    ended,
+            myNineDone:    myFrontDone,
+            oppLastScoreInterval: oppIdleInterval(front: true)
+        )
+        let hidingBack  = !backPairs.isEmpty && Self.shouldHideNine(
+            missingCourse: missingCourse,
+            nineComplete:  isBackComplete,
+            matchEnded:    ended,
+            myNineDone:    myBackDone,
+            oppLastScoreInterval: oppIdleInterval(front: false)
+        )
 
         var rows: [SegmentRow] = [
             hidingFront
@@ -447,7 +501,8 @@ final class LiveNassauViewController: UIViewController {
         }
 
         tableView.reloadData()
-        finalButton?.isHidden = pairings.isEmpty || !pairings.allSatisfy { $0.isOverallComplete }
+        finalButton?.isHidden = pairings.isEmpty
+            || (!pairings.allSatisfy { $0.isOverallComplete } && !matchIsEnded)
     }
 
     private func makeRow(
@@ -670,7 +725,17 @@ final class LiveNassauViewController: UIViewController {
         let back  = buildPairedHoles(ownerName: section.ownerName, opponentName: section.opponentName, front: false)
         let isFrontDone  = front.filter { $0.hostScore != nil && $0.opponentScore != nil }.count == min(9, front.count)
         let isBackDone   = back.isEmpty || back.filter { $0.hostScore != nil && $0.opponentScore != nil }.count == min(9, back.count)
-        let hideResults  = oppCourseMissingFromLibrary && !(isFrontDone && isBackDone)
+        let myFrontDone  = front.filter { $0.hostScore != nil }.count >= min(9, front.count)
+        let myBackDone   = back.isEmpty || back.filter { $0.hostScore != nil }.count >= min(9, back.count)
+        let missing      = oppCourseMissingFromLibrary
+        let ended        = matchIsEnded
+        let hidingFront  = Self.shouldHideNine(missingCourse: missing, nineComplete: isFrontDone,
+                                               matchEnded: ended, myNineDone: myFrontDone,
+                                               oppLastScoreInterval: oppIdleInterval(front: true))
+        let hidingBack   = Self.shouldHideNine(missingCourse: missing, nineComplete: isBackDone,
+                                               matchEnded: ended, myNineDone: myBackDone,
+                                               oppLastScoreInterval: oppIdleInterval(front: false))
+        let hideResults  = hidingFront || hidingBack
         let config = scorecardConfig(ownerName: section.ownerName, opponentName: section.opponentName,
                                      pairs: front + back, title: "Scorecard", hideResults: hideResults)
         navigationController?.pushViewController(NassauScorecardViewController(config: config), animated: true)
@@ -902,6 +967,7 @@ extension LiveNassauViewController {
                 ? legacy
                 : nassau.compactMap { $0.toHoleScoreRecord() }
             await MainActor.run {
+                if !nassau.isEmpty { self.receivedNassauScores = nassau }
                 self.match = m
                 self.receivedScores = scores
                 self.rebuildStandings()
