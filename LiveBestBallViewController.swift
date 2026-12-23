@@ -57,7 +57,9 @@ final class LiveBestBallViewController: UIViewController {
 
     // keyed "side:team:hole", e.g. "A:1:7"
     private var allEntries: [String: HoleEntry] = [:]
-    private var saveTimers: [String: Timer]      = [:]
+    private var saveTimers:      [String: Timer]            = [:]
+    private var rawRemoteScores: [RemoteNassauHoleScore]    = []
+    private var refreshTimer:    Timer?
 
     // MARK: - Navigation
 
@@ -112,11 +114,16 @@ final class LiveBestBallViewController: UIViewController {
         }
         Task { await BestBallSyncQueue.shared.flush() }
         refreshSyncBanner()
+        refreshTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
+            Task { await self?.refreshScores() }
+        }
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         navigationController?.setNavigationBarHidden(false, animated: animated)
+        refreshTimer?.invalidate()
+        refreshTimer = nil
         flushSaveTimers()
         SupabaseService.shared.unsubscribeFromRemoteBestBallHoles(matchId: match.id)
     }
@@ -494,9 +501,20 @@ final class LiveBestBallViewController: UIViewController {
         return BestBallEngine.rawStrokes(effectiveHC: player.playingHc, holeRank: rank)
     }
 
-    private func hasScore(_ e: HoleEntry?) -> Bool {
+    private func hasScore(_ e: HoleEntry?) -> Bool { Self.hasEntryScored(e) }
+
+    static func hasEntryScored(_ e: HoleEntry?) -> Bool {
         guard let e else { return false }
         return e.gross > 0 || e.pickedUp
+    }
+
+    static func sideNineDone(entries: [String: HoleEntry], side: String, front: Bool) -> Bool {
+        let range = front ? (1...9) : (10...18)
+        for hole in range {
+            guard hasEntryScored(entries["\(side):1:\(hole)"]) &&
+                  hasEntryScored(entries["\(side):2:\(hole)"]) else { return false }
+        }
+        return true
     }
 
     private func isLocalHoleScored(_ hole: Int) -> Bool {
@@ -520,6 +538,41 @@ final class LiveBestBallViewController: UIViewController {
         return map[pid.uuidString] != nil
     }
 
+    // MARK: - Fallback hiding
+
+    private var oppCourseMissingFromLibrary: Bool {
+        let name = remoteCourseName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty && name != "Remote" else { return false }
+        let norm = { (s: String) in s.lowercased() }
+        return CourseLibrary.shared.courses.first { norm($0.name) == norm(name) } == nil
+    }
+
+    private var matchIsEnded: Bool { match.status == "archived" }
+
+    private func myNineDone(front: Bool) -> Bool {
+        Self.sideNineDone(entries: allEntries, side: mySide, front: front)
+    }
+
+    private func isNineComplete(front: Bool) -> Bool {
+        let results = allPairResults()
+        guard results.count == 18 else { return false }
+        let slice = front ? Array(results.prefix(9)) : Array(results.dropFirst(9))
+        return slice.allSatisfy { $0.status != .pending }
+    }
+
+    private func oppIdleInterval(front: Bool) -> TimeInterval? {
+        let holeRange = front ? (1...9) : (10...18)
+        let fmt1 = ISO8601DateFormatter()
+        fmt1.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let fmt2 = ISO8601DateFormatter()
+        let parse: (String) -> Date? = { fmt1.date(from: $0) ?? fmt2.date(from: $0) }
+        let oppScores = rawRemoteScores.filter { $0.side == remoteSide && holeRange.contains($0.hole) }
+        let dates = oppScores.compactMap { $0.createdAt.flatMap(parse) }
+        if let last = dates.max() { return Date().timeIntervalSince(last) }
+        if let str = match.createdAt, let d = parse(str) { return Date().timeIntervalSince(d) }
+        return nil
+    }
+
     // MARK: - Load & subscribe
 
     private func loadPriorScores() {
@@ -529,8 +582,14 @@ final class LiveBestBallViewController: UIViewController {
     }
 
     private func refreshScores() async {
-        guard let rows = try? await SupabaseService.shared.fetchRemoteBestBallHoles(matchId: match.id) else { return }
+        let matchId = match.id
+        async let rowsFetch  = SupabaseService.shared.fetchRemoteBestBallHoles(matchId: matchId)
+        async let matchFetch = SupabaseService.shared.fetchMatch(id: matchId)
+        guard let rows = try? await rowsFetch else { return }
+        let freshMatch = try? await matchFetch
         await MainActor.run {
+            rawRemoteScores = rows
+            if let m = freshMatch { match = m }
             for row in rows {
                 let k = key(row.side, row.team, row.hole)
                 var e = allEntries[k] ?? HoleEntry()
@@ -798,38 +857,63 @@ final class LiveBestBallViewController: UIViewController {
         let all   = results
         let stake = match.stake ?? 2.0
 
+        let missing = oppCourseMissingFromLibrary
+        let ended   = matchIsEnded
+        let hidingFront = LiveNassauViewController.shouldHideNine(
+            missingCourse: missing,
+            nineComplete:  isNineComplete(front: true),
+            matchEnded:    ended,
+            myNineDone:    myNineDone(front: true),
+            oppLastScoreInterval: oppIdleInterval(front: true))
+        let hidingBack = LiveNassauViewController.shouldHideNine(
+            missingCourse: missing,
+            nineComplete:  isNineComplete(front: false),
+            matchEnded:    ended,
+            myNineDone:    myNineDone(front: false),
+            oppLastScoreInterval: oppIdleInterval(front: false))
+
+        let pendingText = "Pending — results shown when all players finish"
         let frontPairing   = pairing.count >= 9  ? Array(pairing.prefix(9))    : pairing
         let backPairing    = pairing.count >= 18 ? Array(pairing.dropFirst(9)) : []
-        frontStatusLabel?.text   = segmentLine(front, pairingSlice: frontPairing, stake: stake)
-        backStatusLabel?.text    = segmentLine(back,  pairingSlice: backPairing,  stake: stake)
-        overallStatusLabel?.text = segmentLine(all,   pairingSlice: pairing,      stake: stake)
+        frontStatusLabel?.text   = hidingFront ? pendingText
+                                               : segmentLine(front, pairingSlice: frontPairing, stake: stake)
+        backStatusLabel?.text    = hidingBack  ? pendingText
+                                               : segmentLine(back,  pairingSlice: backPairing,  stake: stake)
+        overallStatusLabel?.text = (hidingFront || hidingBack) ? pendingText
+                                               : segmentLine(all,   pairingSlice: pairing,      stake: stake)
 
-        let fm = RemoteBestBallEngine.money(
-            status: RemoteBestBallEngine.runningStatus(from: front),
-            complete: front.allSatisfy { $0.status != .pending }, stake: stake)
-        let bm = RemoteBestBallEngine.money(
-            status: RemoteBestBallEngine.runningStatus(from: back),
-            complete: back.allSatisfy { $0.status != .pending }, stake: stake)
-        let om = RemoteBestBallEngine.money(
-            status: RemoteBestBallEngine.runningStatus(from: all),
-            complete: all.allSatisfy { $0.status != .pending }, stake: stake)
-        let total = fm + bm + om
-        if total > 0 {
-            totalLabel?.text = "\(team1Name) +\(moneyStr(total))"
-            totalLabel?.textColor = .label
-        } else if total < 0 {
-            totalLabel?.text = "\(team2Name) +\(moneyStr(-total))"
-            totalLabel?.textColor = .label
-        } else {
-            totalLabel?.text = "Even"
+        if hidingFront || hidingBack {
+            totalLabel?.text      = "Pending"
             totalLabel?.textColor = .secondaryLabel
+        } else {
+            let fm = RemoteBestBallEngine.money(
+                status: RemoteBestBallEngine.runningStatus(from: front),
+                complete: front.allSatisfy { $0.status != .pending }, stake: stake)
+            let bm = RemoteBestBallEngine.money(
+                status: RemoteBestBallEngine.runningStatus(from: back),
+                complete: back.allSatisfy { $0.status != .pending }, stake: stake)
+            let om = RemoteBestBallEngine.money(
+                status: RemoteBestBallEngine.runningStatus(from: all),
+                complete: all.allSatisfy { $0.status != .pending }, stake: stake)
+            let total = fm + bm + om
+            if total > 0 {
+                totalLabel?.text = "\(team1Name) +\(moneyStr(total))"
+                totalLabel?.textColor = .label
+            } else if total < 0 {
+                totalLabel?.text = "\(team2Name) +\(moneyStr(-total))"
+                totalLabel?.textColor = .label
+            } else {
+                totalLabel?.text = "Even"
+                totalLabel?.textColor = .secondaryLabel
+            }
         }
 
         let complete = results.count == 18 && results.allSatisfy { $0.status != .pending }
+        let showResult = complete || (ended && !hidingFront && !hidingBack)
         let wasHidden = resultButton?.isHidden ?? true
-        resultButton?.isHidden = !complete
-        if wasHidden != !complete {
-            footerContainer?.frame.size.height = complete ? 254 : 180
+        resultButton?.isHidden = !showResult
+        if wasHidden != !showResult {
+            footerContainer?.frame.size.height = showResult ? 254 : 180
             tableView.tableFooterView = tableView.tableFooterView
         }
     }

@@ -60,6 +60,7 @@
 		AB00001300000000000000FF /* GameDataMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB00001300000000000000AA /* GameDataMigrationTests.swift */; };
 		AB00001400000000000000FF /* RemoteNassauFallbackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB00001400000000000000AA /* RemoteNassauFallbackTests.swift */; };
 		AB00001500000000000000FF /* RemoteNassauRevealTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB00001500000000000000AA /* RemoteNassauRevealTests.swift */; };
+		AB00001600000000000000FF /* RemoteBestBallFallbackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB00001600000000000000AA /* RemoteBestBallFallbackTests.swift */; };
 		AB01CD02EF03AB04CD05EF06 /* TournamentRosterViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC02DE03F004BC05DE06F007 /* TournamentRosterViewController.swift */; };
 		AB01CD02EF03AB04CD05EF07 /* SavedPlayersPickerViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC02DE03F004BC05DE06F008 /* SavedPlayersPickerViewController.swift */; };
 		AC9C77DD4112482DBE3003DE /* ClubEventChangeLogViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7042D04A1D784DB3A73E87E9 /* ClubEventChangeLogViewController.swift */; };
@@ -304,6 +305,7 @@
 		AB00001300000000000000AA /* GameDataMigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameDataMigrationTests.swift; sourceTree = "<group>"; };
 		AB00001400000000000000AA /* RemoteNassauFallbackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteNassauFallbackTests.swift; sourceTree = "<group>"; };
 		AB00001500000000000000AA /* RemoteNassauRevealTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteNassauRevealTests.swift; sourceTree = "<group>"; };
+		AB00001600000000000000AA /* RemoteBestBallFallbackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteBestBallFallbackTests.swift; sourceTree = "<group>"; };
 		AI01B2C3D4E5F607182930A1 /* AISummaryViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AISummaryViewController.swift; sourceTree = "<group>"; };
 		AL01B2C3D4E5F607182930A9 /* ArchitectLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchitectLibrary.swift; sourceTree = "<group>"; };
 		AN01B2C3D4E5F607182930A3 /* AnalyticsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsService.swift; sourceTree = "<group>"; };
@@ -519,6 +521,7 @@
 				AB00001300000000000000AA /* GameDataMigrationTests.swift */,
 				AB00001400000000000000AA /* RemoteNassauFallbackTests.swift */,
 				AB00001500000000000000AA /* RemoteNassauRevealTests.swift */,
+				AB00001600000000000000AA /* RemoteBestBallFallbackTests.swift */,
 				304C63A729FA453F916DC262 /* BestBallEngineTests.swift */,
 				BB01CC02DD03EE04FF050003 /* RemoteBestBallEngineTests.swift */,
 				EE01FF02AA03BB04001100AA /* LiveBestBallSaveTests.swift */,
@@ -949,6 +952,7 @@
 				AB00001300000000000000FF /* GameDataMigrationTests.swift in Sources */,
 				AB00001400000000000000FF /* RemoteNassauFallbackTests.swift in Sources */,
 				AB00001500000000000000FF /* RemoteNassauRevealTests.swift in Sources */,
+				AB00001600000000000000FF /* RemoteBestBallFallbackTests.swift in Sources */,
 				9AA636CA5B404B6B983CF7FE /* BestBallEngineTests.swift in Sources */,
 				BB01CC02DD03EE04FF050004 /* RemoteBestBallEngineTests.swift in Sources */,
 				SC01FF02AA03BB04CC05DD06 /* ScoreFieldClearTests.swift in Sources */,
