@@ -69,6 +69,30 @@ final class RemoteBestBallFallbackTests: XCTestCase {
                        "zero gross without pickedUp is unscored")
     }
 
+    // MARK: - firstUnscoredHole
+
+    func testFirstUnscoredHole_noScores_returnsHole10() {
+        let entries: [String: Entry] = [:]
+        XCTAssertEqual(LiveBestBallViewController.firstUnscoredHole(entries: entries, side: "B", front: false), 10,
+                       "Empty entries: first back-nine unscored hole is 10")
+    }
+
+    func testFirstUnscoredHole_hole10Scored_returnsHole11() {
+        var entries: [String: Entry] = [:]
+        var e1 = Entry(); e1.gross = 4
+        var e2 = Entry(); e2.gross = 5
+        entries["B:1:10"] = e1
+        entries["B:2:10"] = e2
+        XCTAssertEqual(LiveBestBallViewController.firstUnscoredHole(entries: entries, side: "B", front: false), 11,
+                       "Hole 10 scored by both: next unscored is 11")
+    }
+
+    func testFirstUnscoredHole_allBackNineScored_returnsNil() {
+        let entries = filledEntries(side: "B", front: false)
+        XCTAssertNil(LiveBestBallViewController.firstUnscoredHole(entries: entries, side: "B", front: false),
+                     "All back-nine holes scored: returns nil")
+    }
+
     // MARK: - shouldHideNine integration (via LiveNassauViewController.shouldHideNine)
 
     func testHideNine_missingCourse_frontStillPending() {

@@ -3,13 +3,13 @@ import UIKit
 // MARK: - View model
 
 struct NassauResultCardViewModel {
-    let title:       String
-    let thruText:    String?   // "thru 7"; nil when complete, pending, or no holes played
-    let statusLine:  String    // "Tom 3 UP" / "All Square" / "Pending"
-    let moneyLine:   String?   // secondary line; nil when unused (e.g. Total rows)
-    let waitingNote: String?   // "Score your hole 8" / "Waiting on Sam's hole 8" / nil
-    let isComplete:  Bool
-    let isPending:   Bool
+    let title:         String
+    let thruText:      String?   // "thru 7" / "Final"; nil when pending or no holes played
+    let statusLine:    String    // "Tom 3 UP · +$1" / "All Square" / "Not started" / "Pending"
+    let waitingNote:   String?   // "Score your hole 8" / "Waiting on Sam's hole 8" / nil
+    let isComplete:    Bool
+    let isPending:     Bool
+    let isStatusMuted: Bool      // true for "Not started" — renders in secondaryLabel
 }
 
 // MARK: - Reusable card view
@@ -19,7 +19,6 @@ final class NassauResultCardView: UIView {
     private let titleLabel   = UILabel()
     private let thruLabel    = UILabel()
     private let statusLabel  = UILabel()
-    private let moneyLabel   = UILabel()
     private let waitingLabel = UILabel()
 
     override init(frame: CGRect) { super.init(frame: frame); setup() }
@@ -37,10 +36,6 @@ final class NassauResultCardView: UIView {
         statusLabel.font          = .systemFont(ofSize: 17, weight: .semibold)
         statusLabel.numberOfLines = 0
 
-        moneyLabel.font          = .systemFont(ofSize: 14, weight: .regular)
-        moneyLabel.textColor     = .secondaryLabel
-        moneyLabel.numberOfLines = 0
-
         waitingLabel.font          = .systemFont(ofSize: 12, weight: .regular)
         waitingLabel.textColor     = .tertiaryLabel
         waitingLabel.numberOfLines = 0
@@ -50,7 +45,7 @@ final class NassauResultCardView: UIView {
         headerRow.distribution = .fill
         headerRow.alignment    = .center
 
-        let stack = UIStackView(arrangedSubviews: [headerRow, statusLabel, moneyLabel, waitingLabel])
+        let stack = UIStackView(arrangedSubviews: [headerRow, statusLabel, waitingLabel])
         stack.axis    = .vertical
         stack.spacing = 2
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -70,10 +65,9 @@ final class NassauResultCardView: UIView {
         thruLabel.isHidden = vm.thruText == nil
 
         statusLabel.text      = vm.statusLine
-        statusLabel.textColor = vm.isPending ? .tertiaryLabel : .label
-
-        moneyLabel.text     = vm.moneyLine
-        moneyLabel.isHidden = (vm.moneyLine ?? "").isEmpty
+        statusLabel.textColor = vm.isPending     ? .tertiaryLabel
+                              : vm.isStatusMuted ? .secondaryLabel
+                              : .label
 
         waitingLabel.text     = vm.waitingNote
         waitingLabel.isHidden = vm.waitingNote == nil

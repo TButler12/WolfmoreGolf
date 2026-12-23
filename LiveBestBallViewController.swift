@@ -508,6 +508,15 @@ final class LiveBestBallViewController: UIViewController {
         return e.gross > 0 || e.pickedUp
     }
 
+    static func firstUnscoredHole(entries: [String: HoleEntry], side: String, front: Bool) -> Int? {
+        let range = front ? Array(1...9) : Array(10...18)
+        for hole in range {
+            guard hasEntryScored(entries["\(side):1:\(hole)"]) &&
+                  hasEntryScored(entries["\(side):2:\(hole)"]) else { return hole }
+        }
+        return nil
+    }
+
     static func sideNineDone(entries: [String: HoleEntry], side: String, front: Bool) -> Bool {
         let range = front ? (1...9) : (10...18)
         for hole in range {
@@ -808,22 +817,15 @@ final class LiveBestBallViewController: UIViewController {
         let stake   = match.stake ?? 2.0
 
         guard !results.isEmpty else {
-            let dash = NassauResultCardViewModel(title: "", thruText: nil, statusLine: "—",
-                                                moneyLine: nil, waitingNote: nil,
-                                                isComplete: false, isPending: false)
-            frontCardView?.configure(with: NassauResultCardViewModel(
-                title: "Front 9", thruText: nil, statusLine: "—", moneyLine: nil,
-                waitingNote: nil, isComplete: false, isPending: false))
-            backCardView?.configure(with: NassauResultCardViewModel(
-                title: "Back 9", thruText: nil, statusLine: "—", moneyLine: nil,
-                waitingNote: nil, isComplete: false, isPending: false))
-            overallCardView?.configure(with: NassauResultCardViewModel(
-                title: "Overall", thruText: nil, statusLine: "—", moneyLine: nil,
-                waitingNote: nil, isComplete: false, isPending: false))
-            totalCardView?.configure(with: NassauResultCardViewModel(
-                title: "Total", thruText: nil, statusLine: "—", moneyLine: nil,
-                waitingNote: nil, isComplete: false, isPending: false))
-            _ = dash  // silence unused warning
+            func notStarted(_ t: String) -> NassauResultCardViewModel {
+                NassauResultCardViewModel(title: t, thruText: nil, statusLine: "Not started",
+                                         waitingNote: nil, isComplete: false, isPending: false,
+                                         isStatusMuted: true)
+            }
+            frontCardView?.configure(with:   notStarted("Front 9"))
+            backCardView?.configure(with:    notStarted("Back 9"))
+            overallCardView?.configure(with: notStarted("Overall"))
+            totalCardView?.configure(with:   notStarted("Total"))
             return
         }
 
@@ -850,24 +852,30 @@ final class LiveBestBallViewController: UIViewController {
         let backPairing  = pairing.count >= 18 ? Array(pairing.dropFirst(9)) : []
 
         frontCardView?.configure(with:
-            segmentViewModel(title: "Front 9", results: front, pairingSlice: frontPairing, stake: stake, hiding: hidingFront))
+            segmentViewModel(title: "Front 9", results: front, pairingSlice: frontPairing,
+                             stake: stake, hiding: hidingFront, front: true))
         backCardView?.configure(with:
-            segmentViewModel(title: "Back 9", results: back, pairingSlice: backPairing, stake: stake, hiding: hidingBack))
+            segmentViewModel(title: "Back 9", results: back, pairingSlice: backPairing,
+                             stake: stake, hiding: hidingBack, front: false))
         overallCardView?.configure(with:
-            segmentViewModel(title: "Overall", results: all, pairingSlice: pairing, stake: stake, hiding: hidingFront || hidingBack))
+            segmentViewModel(title: "Overall", results: all, pairingSlice: pairing,
+                             stake: stake, hiding: hidingFront || hidingBack, front: nil))
 
-        let complete   = all.count == 18 && all.allSatisfy { $0.status != .pending }
+        let frontComplete = front.allSatisfy { $0.status != .pending }
+        let backComplete  = back.allSatisfy  { $0.status != .pending }
+        let complete      = all.count == 18 && frontComplete && backComplete
         let fm = RemoteBestBallEngine.money(
             status: RemoteBestBallEngine.runningStatus(from: front),
-            complete: front.allSatisfy { $0.status != .pending }, stake: stake)
+            complete: frontComplete, stake: stake)
         let bm = RemoteBestBallEngine.money(
             status: RemoteBestBallEngine.runningStatus(from: back),
-            complete: back.allSatisfy { $0.status != .pending }, stake: stake)
+            complete: backComplete, stake: stake)
         let om = RemoteBestBallEngine.money(
             status: RemoteBestBallEngine.runningStatus(from: all),
-            complete: all.allSatisfy { $0.status != .pending }, stake: stake)
+            complete: complete, stake: stake)
         totalCardView?.configure(with:
-            totalViewModel(hiding: hidingFront || hidingBack, fm: fm, bm: bm, om: om, complete: complete))
+            totalViewModel(hiding: hidingFront || hidingBack, fm: fm, bm: bm, om: om,
+                           complete: complete, frontComplete: frontComplete, backComplete: backComplete))
 
         let showResult = complete || (ended && !hidingFront && !hidingBack)
         resultButton?.isHidden = !showResult
@@ -879,83 +887,120 @@ final class LiveBestBallViewController: UIViewController {
         results: [RemoteBestBallEngine.PairedHoleResult],
         pairingSlice: [[Int]],
         stake: Double,
-        hiding: Bool
+        hiding: Bool,
+        front: Bool?
     ) -> NassauResultCardViewModel {
         if hiding {
             return NassauResultCardViewModel(
                 title: title, thruText: nil,
                 statusLine: "Pending",
-                moneyLine: "Results shown when all players finish",
-                waitingNote: nil, isComplete: false, isPending: true)
+                waitingNote: "Results shown when all players finish",
+                isComplete: false, isPending: true, isStatusMuted: false)
         }
         let completedCount = results.filter { $0.status != .pending }.count
         let complete = completedCount == results.count
         let status = RemoteBestBallEngine.runningStatus(from: results)
         let last   = status.last ?? 0
-        let money  = RemoteBestBallEngine.money(status: status, complete: complete, stake: stake)
+        let moneyAmt = RemoteBestBallEngine.money(status: status, complete: complete, stake: stake)
 
         let statusLine: String
-        if completedCount == 0 { statusLine = "—" }
-        else if last > 0       { statusLine = "\(team1Name) \(last) UP" }
-        else if last < 0       { statusLine = "\(team2Name) \(-last) UP" }
-        else                   { statusLine = "All Square" }
+        let isStatusMuted: Bool
+        if completedCount == 0 {
+            statusLine    = "Not started"
+            isStatusMuted = true
+        } else if last > 0 {
+            statusLine    = complete
+                ? "\(team1Name) \(last) UP · +\(moneyStr(moneyAmt))"
+                : "\(team1Name) \(last) UP"
+            isStatusMuted = false
+        } else if last < 0 {
+            statusLine    = complete
+                ? "\(team2Name) \(-last) UP · +\(moneyStr(-moneyAmt))"
+                : "\(team2Name) \(-last) UP"
+            isStatusMuted = false
+        } else {
+            statusLine    = complete ? "All Square · $0" : "All Square"
+            isStatusMuted = false
+        }
 
-        let moneyLine: String?
-        if complete {
-            if money > 0      { moneyLine = "\(team1Name) +\(moneyStr(money))" }
-            else if money < 0 { moneyLine = "\(team2Name) +\(moneyStr(-money))" }
-            else              { moneyLine = "Halved — Even" }
-        } else if last > 0 { moneyLine = "\(team1Name) leads" }
-        else if last < 0   { moneyLine = "\(team2Name) leads" }
-        else               { moneyLine = nil }
+        let thruText: String?
+        if complete && completedCount > 0 {
+            thruText = "Final"
+        } else if !complete && completedCount > 0 {
+            thruText = "thru \(completedCount)"
+        } else {
+            thruText = nil
+        }
 
-        let thruText = !complete && completedCount > 0 ? "thru \(completedCount)" : nil
-        let note = complete ? nil : bbWaitingNote(results: results, pairingSlice: pairingSlice)
+        let note = complete ? nil : bbWaitingNote(results: results, pairingSlice: pairingSlice, front: front)
 
         return NassauResultCardViewModel(
             title: title, thruText: thruText,
-            statusLine: statusLine, moneyLine: moneyLine,
-            waitingNote: note, isComplete: complete, isPending: false)
+            statusLine: statusLine,
+            waitingNote: note, isComplete: complete, isPending: false, isStatusMuted: isStatusMuted)
     }
 
-    private func totalViewModel(hiding: Bool, fm: Double, bm: Double, om: Double, complete: Bool) -> NassauResultCardViewModel {
+    private func totalViewModel(hiding: Bool, fm: Double, bm: Double, om: Double, complete: Bool,
+                                frontComplete: Bool, backComplete: Bool) -> NassauResultCardViewModel {
         if hiding {
             return NassauResultCardViewModel(
                 title: "Total", thruText: nil,
-                statusLine: "Pending", moneyLine: nil,
-                waitingNote: nil, isComplete: false, isPending: true)
+                statusLine: "Pending", waitingNote: nil,
+                isComplete: false, isPending: true, isStatusMuted: false)
         }
         let total = fm + bm + om
         let statusLine: String
+        let waitingNote: String?
         if complete {
             if total > 0      { statusLine = "\(team1Name) +\(moneyStr(total))" }
             else if total < 0 { statusLine = "\(team2Name) +\(moneyStr(-total))" }
             else              { statusLine = "Even · $0" }
+            waitingNote = nil
         } else {
-            if total > 0      { statusLine = "\(team1Name) leads" }
-            else if total < 0 { statusLine = "\(team2Name) leads" }
-            else              { statusLine = "$0 · settles when complete" }
+            if total > 0      { statusLine = "\(team1Name) +\(moneyStr(total))" }
+            else if total < 0 { statusLine = "\(team2Name) +\(moneyStr(-total))" }
+            else              { statusLine = "All Square · $0" }
+            var parts: [String] = []
+            if !frontComplete { parts.append("Front 9") }
+            if !backComplete  { parts.append("Back 9") }
+            parts.append("Overall")
+            if parts.count == 1 {
+                waitingNote = "\(parts[0]) still in play"
+            } else if parts.count == 2 {
+                waitingNote = "\(parts[0]) & \(parts[1]) still in play"
+            } else {
+                waitingNote = "\(parts[0]), \(parts[1]) & \(parts[2]) still in play"
+            }
         }
         return NassauResultCardViewModel(
             title: "Total", thruText: nil,
-            statusLine: statusLine, moneyLine: nil,
-            waitingNote: nil, isComplete: complete, isPending: false)
+            statusLine: statusLine, waitingNote: waitingNote,
+            isComplete: complete, isPending: false, isStatusMuted: false)
     }
 
     private func bbWaitingNote(
         results: [RemoteBestBallEngine.PairedHoleResult],
-        pairingSlice: [[Int]]
+        pairingSlice: [[Int]],
+        front: Bool?
     ) -> String? {
+        // Walk physical holes in ascending order — HC-rank order can point to hole 11
+        // as the "first pending" even when hole 10 hasn't been scored yet.
+        let holes: [Int]
+        switch front {
+        case true:  holes = Array(1...9)
+        case false: holes = Array(10...18)
+        case nil:   holes = Array(1...18)
+        }
+        for hole in holes {
+            if !isLocalHoleScored(hole) { return "Score your hole \(hole)" }
+        }
+        // All local holes scored — find first HC-rank pair the remote side hasn't completed
         guard let pIdx = results.firstIndex(where: { $0.status == .pending }),
               pIdx < pairingSlice.count else { return nil }
         let pair = pairingSlice[pIdx]
-        let lIdx = mySide == "A" ? 0 : 1
         let rIdx = mySide == "A" ? 1 : 0
-        let lh = pair[lIdx] + 1
-        let rh = pair[rIdx] + 1
-        if !isLocalHoleScored(lh)        { return "Score your hole \(lh)" }
-        if !isRemotePairScored(for: lh)  { return "Waiting on \(remoteCourseName) hole \(rh)" }
-        return nil
+        let rh   = pair[rIdx] + 1
+        return "Waiting on \(remoteCourseName) hole \(rh)"
     }
 
     private func resizeFooter() {

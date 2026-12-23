@@ -14,7 +14,7 @@ final class LiveNassauViewController: UIViewController {
     private struct SegmentRow {
         let title: String
         let statusLine: String
-        let moneyLine: String
+        let isStatusMuted: Bool
         let isComplete: Bool
         let moneyDelta: Double
         let isPending: Bool
@@ -23,16 +23,22 @@ final class LiveNassauViewController: UIViewController {
         let waitingNote: String?
 
         var viewModel: NassauResultCardViewModel {
-            let thruText = !isComplete && !isPending && holesPlayed > 0
-                ? "thru \(holesPlayed)" : nil
+            let thruText: String?
+            if isComplete && holesPlayed > 0 {
+                thruText = "Final"
+            } else if !isComplete && !isPending && holesPlayed > 0 {
+                thruText = "thru \(holesPlayed)"
+            } else {
+                thruText = nil
+            }
             return NassauResultCardViewModel(
-                title:       title,
-                thruText:    thruText,
-                statusLine:  statusLine,
-                moneyLine:   moneyLine.isEmpty ? nil : moneyLine,
-                waitingNote: waitingNote,
-                isComplete:  isComplete,
-                isPending:   isPending
+                title:         title,
+                thruText:      thruText,
+                statusLine:    statusLine,
+                waitingNote:   waitingNote,
+                isComplete:    isComplete,
+                isPending:     isPending,
+                isStatusMuted: isStatusMuted
             )
         }
     }
@@ -445,23 +451,27 @@ final class LiveNassauViewController: UIViewController {
             oppLastScoreInterval: oppIdleInterval(front: false)
         )
 
-        // Waiting notes — first incomplete hole where a score is missing
+        // Waiting notes — first physically-ordered incomplete hole where a score is missing
         let frontWaiting: String? = {
             guard !isFrontComplete && !hidingFront else { return nil }
-            if let p = frontPairs.first(where: { $0.hostScore == nil }) {
+            let byHost = frontPairs.sorted { $0.hostPhysicalHole < $1.hostPhysicalHole }
+            if let p = byHost.first(where: { $0.hostScore == nil }) {
                 return "Score your hole \(p.hostPhysicalHole)"
             }
-            if let p = frontPairs.first(where: { $0.opponentScore == nil }) {
+            let byOpp = frontPairs.sorted { $0.opponentPhysicalHole < $1.opponentPhysicalHole }
+            if let p = byOpp.first(where: { $0.opponentScore == nil }) {
                 return "Waiting on \(t2)'s hole \(p.opponentPhysicalHole)"
             }
             return nil
         }()
         let backWaiting: String? = {
             guard !isBackComplete && !hidingBack else { return nil }
-            if let p = backPairs.first(where: { $0.hostScore == nil }) {
+            let byHost = backPairs.sorted { $0.hostPhysicalHole < $1.hostPhysicalHole }
+            if let p = byHost.first(where: { $0.hostScore == nil }) {
                 return "Score your hole \(p.hostPhysicalHole)"
             }
-            if let p = backPairs.first(where: { $0.opponentScore == nil }) {
+            let byOpp = backPairs.sorted { $0.opponentPhysicalHole < $1.opponentPhysicalHole }
+            if let p = byOpp.first(where: { $0.opponentScore == nil }) {
                 return "Waiting on \(t2)'s hole \(p.opponentPhysicalHole)"
             }
             return nil
@@ -508,23 +518,37 @@ final class LiveNassauViewController: UIViewController {
         }
 
         // Total row
-        let hasPending   = rows.contains(where: { $0.isPending })
-        let totalMoney   = rows.reduce(0.0) { $0 + $1.moneyDelta }
-        let totalStatus: String = {
-            func fmt(_ v: Double) -> String { v == floor(v) ? "$\(Int(v))" : String(format: "$%.2f", v) }
-            if hasPending { return "Pending" }
-            if !isOverallComplete {
-                if totalMoney > 0      { return "\(t1) leads" }
-                if totalMoney < 0      { return "\(t2) leads" }
-                return "$0 · settles when complete"
+        let hasPending = rows.contains(where: { $0.isPending })
+        let totalMoney = rows.reduce(0.0) { $0 + $1.moneyDelta }
+        let totalStatus: String
+        let totalWaiting: String?
+        if hasPending {
+            totalStatus  = "Pending"
+            totalWaiting = nil
+        } else if isOverallComplete {
+            if totalMoney > 0      { totalStatus = "\(t1) +\(money(totalMoney))" }
+            else if totalMoney < 0 { totalStatus = "\(t2) +\(money(-totalMoney))" }
+            else                   { totalStatus = "Even · $0" }
+            totalWaiting = nil
+        } else {
+            if totalMoney > 0      { totalStatus = "\(t1) +\(money(totalMoney))" }
+            else if totalMoney < 0 { totalStatus = "\(t2) +\(money(-totalMoney))" }
+            else                   { totalStatus = "All Square · $0" }
+            var parts: [String] = []
+            if !isFrontComplete { parts.append("Front 9") }
+            if !isBackComplete  { parts.append("Back 9") }
+            parts.append("Overall")
+            if parts.count == 1 {
+                totalWaiting = "\(parts[0]) still in play"
+            } else if parts.count == 2 {
+                totalWaiting = "\(parts[0]) & \(parts[1]) still in play"
+            } else {
+                totalWaiting = "\(parts[0]), \(parts[1]) & \(parts[2]) still in play"
             }
-            if totalMoney > 0      { return "\(t1) +\(fmt(totalMoney))" }
-            if totalMoney < 0      { return "\(t2) +\(fmt(-totalMoney))" }
-            return "Even · $0"
-        }()
-        rows.append(SegmentRow(title: "Total", statusLine: totalStatus, moneyLine: "",
+        }
+        rows.append(SegmentRow(title: "Total", statusLine: totalStatus, isStatusMuted: false,
                                isComplete: isOverallComplete, moneyDelta: totalMoney,
-                               isPending: hasPending, holesPlayed: 0, totalHoles: 18, waitingNote: nil))
+                               isPending: hasPending, holesPlayed: 0, totalHoles: 18, waitingNote: totalWaiting))
 
         let courseA = amHost ? (match?.courseA ?? "") : (match?.courseB ?? "")
         let courseB = amHost ? (match?.courseB ?? "") : (match?.courseA ?? "")
@@ -571,24 +595,28 @@ final class LiveNassauViewController: UIViewController {
     ) -> SegmentRow {
         let last = status.last ?? 0
         let statusLine: String
-        let moneyLine: String
         let moneyDelta: Double
+        let isStatusMuted: Bool
 
-        if last > 0 {
-            statusLine = "\(t1) \(last) up"
-            moneyLine  = complete ? "\(t1) +\(money(stake))" : "\(t1) leads"
-            moneyDelta = complete ? stake : 0
+        if status.isEmpty {
+            statusLine    = "Not started"
+            moneyDelta    = 0
+            isStatusMuted = true
+        } else if last > 0 {
+            statusLine    = complete ? "\(t1) \(last) up · +\(money(stake))" : "\(t1) \(last) up"
+            moneyDelta    = complete ? stake : 0
+            isStatusMuted = false
         } else if last < 0 {
-            statusLine = "\(t2) \(abs(last)) up"
-            moneyLine  = complete ? "\(t2) +\(money(stake))" : "\(t2) leads"
-            moneyDelta = complete ? -stake : 0
+            statusLine    = complete ? "\(t2) \(abs(last)) up · +\(money(stake))" : "\(t2) \(abs(last)) up"
+            moneyDelta    = complete ? -stake : 0
+            isStatusMuted = false
         } else {
-            statusLine = status.isEmpty ? "Not started" : "All Square"
-            moneyLine  = complete ? "Halved — Even" : "All Square"
-            moneyDelta = 0
+            statusLine    = complete ? "All Square · $0" : "All Square"
+            moneyDelta    = 0
+            isStatusMuted = false
         }
 
-        return SegmentRow(title: title, statusLine: statusLine, moneyLine: moneyLine,
+        return SegmentRow(title: title, statusLine: statusLine, isStatusMuted: isStatusMuted,
                           isComplete: complete, moneyDelta: moneyDelta, isPending: false,
                           holesPlayed: holesPlayed, totalHoles: totalHoles, waitingNote: waitingNote)
     }
@@ -596,13 +624,13 @@ final class LiveNassauViewController: UIViewController {
     private func makeHiddenRow(_ title: String) -> SegmentRow {
         SegmentRow(title: title,
                    statusLine: "Pending",
-                   moneyLine: "Results shown when both players finish",
+                   isStatusMuted: false,
                    isComplete: false,
                    moneyDelta: 0,
                    isPending: true,
                    holesPlayed: 0,
                    totalHoles: 9,
-                   waitingNote: nil)
+                   waitingNote: "Results shown when both players finish")
     }
 
     // MARK: - Scorecard detail
