@@ -16,8 +16,25 @@ final class LiveNassauViewController: UIViewController {
         let statusLine: String
         let moneyLine: String
         let isComplete: Bool
-        let moneyDelta: Double   // signed from owner's perspective; 0 if incomplete or tied
-        let isPending: Bool      // true when opponent's course is missing and nine isn't done
+        let moneyDelta: Double
+        let isPending: Bool
+        let holesPlayed: Int
+        let totalHoles: Int
+        let waitingNote: String?
+
+        var viewModel: NassauResultCardViewModel {
+            let thruText = !isComplete && !isPending && holesPlayed > 0
+                ? "thru \(holesPlayed)" : nil
+            return NassauResultCardViewModel(
+                title:       title,
+                thruText:    thruText,
+                statusLine:  statusLine,
+                moneyLine:   moneyLine.isEmpty ? nil : moneyLine,
+                waitingNote: waitingNote,
+                isComplete:  isComplete,
+                isPending:   isPending
+            )
+        }
     }
 
     private struct PairingSection {
@@ -26,16 +43,6 @@ final class LiveNassauViewController: UIViewController {
         let isOverallComplete: Bool
         let ownerName: String
         let opponentName: String
-        var totalMoneyLine: String {
-            if rows.contains(where: { $0.isPending }) { return "Total: Pending" }
-            let total = rows.reduce(0) { $0 + $1.moneyDelta }
-            if total > 0 { return "Total: \(ownerName) +\(formatMoney(total))" }
-            if total < 0 { return "Total: \(opponentName) +\(formatMoney(-total))" }
-            return "Total: Even"
-        }
-        private func formatMoney(_ v: Double) -> String {
-            v == floor(v) ? "$\(Int(v))" : String(format: "$%.2f", v)
-        }
     }
 
     private var pairings: [PairingSection] = []
@@ -125,6 +132,7 @@ final class LiveNassauViewController: UIViewController {
         tableView.dataSource          = self
         tableView.delegate            = self
         tableView.register(UITableViewCell.self, forCellReuseIdentifier: "SegCell")
+        tableView.register(NassauResultCardCell.self, forCellReuseIdentifier: NassauResultCardCell.reuseID)
         tableView.rowHeight           = UITableView.automaticDimension
         tableView.estimatedRowHeight  = 72
         tableView.translatesAutoresizingMaskIntoConstraints = false
@@ -437,16 +445,41 @@ final class LiveNassauViewController: UIViewController {
             oppLastScoreInterval: oppIdleInterval(front: false)
         )
 
+        // Waiting notes — first incomplete hole where a score is missing
+        let frontWaiting: String? = {
+            guard !isFrontComplete && !hidingFront else { return nil }
+            if let p = frontPairs.first(where: { $0.hostScore == nil }) {
+                return "Score your hole \(p.hostPhysicalHole)"
+            }
+            if let p = frontPairs.first(where: { $0.opponentScore == nil }) {
+                return "Waiting on \(t2)'s hole \(p.opponentPhysicalHole)"
+            }
+            return nil
+        }()
+        let backWaiting: String? = {
+            guard !isBackComplete && !hidingBack else { return nil }
+            if let p = backPairs.first(where: { $0.hostScore == nil }) {
+                return "Score your hole \(p.hostPhysicalHole)"
+            }
+            if let p = backPairs.first(where: { $0.opponentScore == nil }) {
+                return "Waiting on \(t2)'s hole \(p.opponentPhysicalHole)"
+            }
+            return nil
+        }()
+
         var rows: [SegmentRow] = [
             hidingFront
                 ? makeHiddenRow("Front 9")
-                : makeRow("Front 9",  status: frontStatus,   t1: t1, t2: t2, complete: isFrontComplete,   stake: stake),
+                : makeRow("Front 9",  status: frontStatus,   t1: t1, t2: t2, complete: isFrontComplete,
+                          stake: stake, holesPlayed: frontCommitted, waitingNote: frontWaiting),
             hidingBack
                 ? makeHiddenRow("Back 9")
-                : makeRow("Back 9",   status: backStatus,    t1: t1, t2: t2, complete: isBackComplete,    stake: stake),
+                : makeRow("Back 9",   status: backStatus,    t1: t1, t2: t2, complete: isBackComplete,
+                          stake: stake, holesPlayed: backCommitted, waitingNote: backWaiting),
             (hidingFront || hidingBack)
                 ? makeHiddenRow("18 Holes")
-                : makeRow("18 Holes", status: overallStatus, t1: t1, t2: t2, complete: isOverallComplete, stake: stake),
+                : makeRow("18 Holes", status: overallStatus, t1: t1, t2: t2, complete: isOverallComplete,
+                          stake: stake, holesPlayed: frontCommitted + backCommitted, totalHoles: 18),
         ]
 
         if pressMode == .auto {
@@ -468,9 +501,30 @@ final class LiveNassauViewController: UIViewController {
                 guard !(isPressFront ? hidingFront : hidingBack) else { continue }
                 let label = "Press \(i + 1) · \(holeRangeLabel(posLabel: posLabel, startPos: p.startPos, endPos: p.endPos))"
                 rows.append(makeRow(label, status: p.runningStatus, t1: t1, t2: t2,
-                                    complete: pressComplete, stake: p.stake))
+                                    complete: pressComplete, stake: p.stake,
+                                    holesPlayed: p.runningStatus.count,
+                                    totalHoles: p.endPos - p.startPos + 1))
             }
         }
+
+        // Total row
+        let hasPending   = rows.contains(where: { $0.isPending })
+        let totalMoney   = rows.reduce(0.0) { $0 + $1.moneyDelta }
+        let totalStatus: String = {
+            func fmt(_ v: Double) -> String { v == floor(v) ? "$\(Int(v))" : String(format: "$%.2f", v) }
+            if hasPending { return "Pending" }
+            if !isOverallComplete {
+                if totalMoney > 0      { return "\(t1) leads" }
+                if totalMoney < 0      { return "\(t2) leads" }
+                return "$0 · settles when complete"
+            }
+            if totalMoney > 0      { return "\(t1) +\(fmt(totalMoney))" }
+            if totalMoney < 0      { return "\(t2) +\(fmt(-totalMoney))" }
+            return "Even · $0"
+        }()
+        rows.append(SegmentRow(title: "Total", statusLine: totalStatus, moneyLine: "",
+                               isComplete: isOverallComplete, moneyDelta: totalMoney,
+                               isPending: hasPending, holesPlayed: 0, totalHoles: 18, waitingNote: nil))
 
         let courseA = amHost ? (match?.courseA ?? "") : (match?.courseB ?? "")
         let courseB = amHost ? (match?.courseB ?? "") : (match?.courseA ?? "")
@@ -510,7 +564,10 @@ final class LiveNassauViewController: UIViewController {
         status: [Int],
         t1: String, t2: String,
         complete: Bool,
-        stake: Double
+        stake: Double,
+        holesPlayed: Int = 0,
+        totalHoles: Int = 9,
+        waitingNote: String? = nil
     ) -> SegmentRow {
         let last = status.last ?? 0
         let statusLine: String
@@ -532,16 +589,20 @@ final class LiveNassauViewController: UIViewController {
         }
 
         return SegmentRow(title: title, statusLine: statusLine, moneyLine: moneyLine,
-                          isComplete: complete, moneyDelta: moneyDelta, isPending: false)
+                          isComplete: complete, moneyDelta: moneyDelta, isPending: false,
+                          holesPlayed: holesPlayed, totalHoles: totalHoles, waitingNote: waitingNote)
     }
 
     private func makeHiddenRow(_ title: String) -> SegmentRow {
         SegmentRow(title: title,
-                   statusLine: "Pending — results shown when both finish",
-                   moneyLine: "",
+                   statusLine: "Pending",
+                   moneyLine: "Results shown when both players finish",
                    isComplete: false,
                    moneyDelta: 0,
-                   isPending: true)
+                   isPending: true,
+                   holesPlayed: 0,
+                   totalHoles: 9,
+                   waitingNote: nil)
     }
 
     // MARK: - Scorecard detail
@@ -905,28 +966,16 @@ extension LiveNassauViewController: UITableViewDataSource {
     }
 
     func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
-        guard section < pairings.count else { return nil }
-        return pairings[section].totalMoneyLine
+        nil  // Total is now a row
     }
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let row  = pairings[indexPath.section].rows[indexPath.row]
-        let cell = tableView.dequeueReusableCell(withIdentifier: "SegCell", for: indexPath)
-        var content = cell.defaultContentConfiguration()
-
-        content.text = row.title
-        content.textProperties.font = .systemFont(ofSize: 17, weight: .semibold)
-
-        content.secondaryText = row.moneyLine.isEmpty
-            ? row.statusLine
-            : "\(row.statusLine)\n\(row.moneyLine)"
-        content.secondaryTextProperties.numberOfLines = 2
-        content.secondaryTextProperties.color = row.isPending  ? .tertiaryLabel
-                                              : row.isComplete ? .label : .secondaryLabel
-
-        cell.accessoryType      = row.isComplete ? .checkmark : .none
-        cell.contentConfiguration = content
-        cell.selectionStyle     = .none
+        let cell = tableView.dequeueReusableCell(withIdentifier: NassauResultCardCell.reuseID,
+                                                 for: indexPath) as! NassauResultCardCell
+        cell.configure(with: row.viewModel)
+        cell.selectionStyle = (indexPath.row == 0 || indexPath.row == 1) && !row.isPending
+            ? .default : .none
         return cell
     }
 }

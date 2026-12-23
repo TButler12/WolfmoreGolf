@@ -73,13 +73,13 @@ final class LiveBestBallViewController: UIViewController {
     private weak var savedLabel:     UILabel?
     private var holeDotViews: [UIView] = []
     private let tableView = UITableView(frame: .zero, style: .insetGrouped)
-    // Footer labels (kept for refresh)
-    private weak var frontStatusLabel:   UILabel?
-    private weak var backStatusLabel:    UILabel?
-    private weak var overallStatusLabel: UILabel?
-    private weak var totalLabel:         UILabel?
-    private weak var resultButton:       UIButton?
-    private weak var footerContainer:    UIView?
+    // Footer card views (kept for refresh)
+    private weak var frontCardView:    NassauResultCardView?
+    private weak var backCardView:     NassauResultCardView?
+    private weak var overallCardView:  NassauResultCardView?
+    private weak var totalCardView:    NassauResultCardView?
+    private weak var resultButton:     UIButton?
+    private weak var footerContainer:  UIView?
     private weak var syncBannerLabel:    UILabel?
     private weak var codeLineBtn:        UIButton?
 
@@ -733,30 +733,17 @@ final class LiveBestBallViewController: UIViewController {
 
     private func buildFooter() -> UIView {
         let container = UIView()
-        container.frame = CGRect(x: 0, y: 0, width: 0, height: 180)
+        container.frame = CGRect(x: 0, y: 0, width: 0, height: 320)
         footerContainer = container
 
-        let stack = UIStackView()
-        stack.axis = .vertical
-        stack.spacing = 0
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        container.addSubview(stack)
-        NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: container.topAnchor, constant: 12),
-            stack.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 16),
-            stack.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -16),
-        ])
-
-        let (frontRow, frontLbl) = makeFooterRow(label: "Front 9")
-        let (backRow,  backLbl)  = makeFooterRow(label: "Back 9")
-        let (overRow,  overLbl)  = makeFooterRow(label: "Overall")
-        let (totRow,   totLbl)   = makeFooterRow(label: "Total", bold: true)
-        [frontRow, backRow, overRow, totRow].forEach { stack.addArrangedSubview($0) }
-
-        frontStatusLabel   = frontLbl
-        backStatusLabel    = backLbl
-        overallStatusLabel = overLbl
-        totalLabel         = totLbl
+        let frontCard   = NassauResultCardView()
+        let backCard    = NassauResultCardView()
+        let overallCard = NassauResultCardView()
+        let totalCard   = NassauResultCardView()
+        frontCardView   = frontCard
+        backCardView    = backCard
+        overallCardView = overallCard
+        totalCardView   = totalCard
 
         let btn = UIButton(type: .system)
         btn.setTitle("View Final Result", for: .normal)
@@ -766,15 +753,31 @@ final class LiveBestBallViewController: UIViewController {
         btn.layer.cornerRadius = 10
         btn.clipsToBounds = true
         btn.isHidden = true
-        btn.translatesAutoresizingMaskIntoConstraints = false
+        btn.heightAnchor.constraint(equalToConstant: 44).isActive = true
         btn.addTarget(self, action: #selector(viewFinalResultTapped), for: .touchUpInside)
-        container.addSubview(btn)
         resultButton = btn
+
+        func makeSep() -> UIView {
+            let v = UIView()
+            v.backgroundColor = .separator
+            v.heightAnchor.constraint(equalToConstant: 0.5).isActive = true
+            return v
+        }
+
+        let outerStack = UIStackView(arrangedSubviews: [
+            frontCard, makeSep(), backCard, makeSep(),
+            overallCard, makeSep(), totalCard, btn
+        ])
+        outerStack.axis = .vertical
+        outerStack.spacing = 0
+        outerStack.setCustomSpacing(14, after: totalCard)
+        outerStack.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(outerStack)
         NSLayoutConstraint.activate([
-            btn.topAnchor.constraint(equalTo: stack.bottomAnchor, constant: 14),
-            btn.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 16),
-            btn.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -16),
-            btn.heightAnchor.constraint(equalToConstant: 44),
+            outerStack.topAnchor.constraint(equalTo: container.topAnchor, constant: 12),
+            outerStack.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 16),
+            outerStack.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -16),
+            outerStack.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -20),
         ])
 
         refreshFooter()
@@ -799,63 +802,34 @@ final class LiveBestBallViewController: UIViewController {
         present(vc, animated: true)
     }
 
-    private func makeFooterRow(label: String, bold: Bool = false) -> (UIView, UILabel) {
-        let row = UIView()
-        row.translatesAutoresizingMaskIntoConstraints = false
-        row.heightAnchor.constraint(equalToConstant: 36).isActive = true
-
-        let sep = UIView()
-        sep.backgroundColor = .separator
-        sep.translatesAutoresizingMaskIntoConstraints = false
-        row.addSubview(sep)
-        NSLayoutConstraint.activate([
-            sep.topAnchor.constraint(equalTo: row.topAnchor),
-            sep.leadingAnchor.constraint(equalTo: row.leadingAnchor),
-            sep.trailingAnchor.constraint(equalTo: row.trailingAnchor),
-            sep.heightAnchor.constraint(equalToConstant: 0.5),
-        ])
-
-        let nameLabel = UILabel()
-        nameLabel.text = label
-        nameLabel.font = bold ? .systemFont(ofSize: 14, weight: .semibold)
-                               : .systemFont(ofSize: 14, weight: .regular)
-        nameLabel.textColor = .secondaryLabel
-        nameLabel.translatesAutoresizingMaskIntoConstraints = false
-        row.addSubview(nameLabel)
-
-        let statusLabel = UILabel()
-        statusLabel.font = bold ? .systemFont(ofSize: 14, weight: .semibold)
-                                 : .systemFont(ofSize: 14, weight: .regular)
-        statusLabel.textAlignment = .right
-        statusLabel.translatesAutoresizingMaskIntoConstraints = false
-        row.addSubview(statusLabel)
-
-        NSLayoutConstraint.activate([
-            nameLabel.leadingAnchor.constraint(equalTo: row.leadingAnchor),
-            nameLabel.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            nameLabel.widthAnchor.constraint(equalToConstant: 72),
-
-            statusLabel.leadingAnchor.constraint(equalTo: nameLabel.trailingAnchor, constant: 8),
-            statusLabel.trailingAnchor.constraint(equalTo: row.trailingAnchor),
-            statusLabel.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-        ])
-        return (row, statusLabel)
-    }
-
     private func refreshFooter() {
         refreshDots()
         let results = allPairResults()
+        let stake   = match.stake ?? 2.0
+
         guard !results.isEmpty else {
-            frontStatusLabel?.text   = "—"
-            backStatusLabel?.text    = "—"
-            overallStatusLabel?.text = "—"
-            totalLabel?.text         = "—"
+            let dash = NassauResultCardViewModel(title: "", thruText: nil, statusLine: "—",
+                                                moneyLine: nil, waitingNote: nil,
+                                                isComplete: false, isPending: false)
+            frontCardView?.configure(with: NassauResultCardViewModel(
+                title: "Front 9", thruText: nil, statusLine: "—", moneyLine: nil,
+                waitingNote: nil, isComplete: false, isPending: false))
+            backCardView?.configure(with: NassauResultCardViewModel(
+                title: "Back 9", thruText: nil, statusLine: "—", moneyLine: nil,
+                waitingNote: nil, isComplete: false, isPending: false))
+            overallCardView?.configure(with: NassauResultCardViewModel(
+                title: "Overall", thruText: nil, statusLine: "—", moneyLine: nil,
+                waitingNote: nil, isComplete: false, isPending: false))
+            totalCardView?.configure(with: NassauResultCardViewModel(
+                title: "Total", thruText: nil, statusLine: "—", moneyLine: nil,
+                waitingNote: nil, isComplete: false, isPending: false))
+            _ = dash  // silence unused warning
             return
         }
+
         let front = Array(results.prefix(9))
         let back  = Array(results.dropFirst(9))
         let all   = results
-        let stake = match.stake ?? 2.0
 
         let missing = oppCourseMissingFromLibrary
         let ended   = matchIsEnded
@@ -872,85 +846,129 @@ final class LiveBestBallViewController: UIViewController {
             myNineDone:    myNineDone(front: false),
             oppLastScoreInterval: oppIdleInterval(front: false))
 
-        let pendingText = "Pending — results shown when all players finish"
-        let frontPairing   = pairing.count >= 9  ? Array(pairing.prefix(9))    : pairing
-        let backPairing    = pairing.count >= 18 ? Array(pairing.dropFirst(9)) : []
-        frontStatusLabel?.text   = hidingFront ? pendingText
-                                               : segmentLine(front, pairingSlice: frontPairing, stake: stake)
-        backStatusLabel?.text    = hidingBack  ? pendingText
-                                               : segmentLine(back,  pairingSlice: backPairing,  stake: stake)
-        overallStatusLabel?.text = (hidingFront || hidingBack) ? pendingText
-                                               : segmentLine(all,   pairingSlice: pairing,      stake: stake)
+        let frontPairing = pairing.count >= 9  ? Array(pairing.prefix(9))    : pairing
+        let backPairing  = pairing.count >= 18 ? Array(pairing.dropFirst(9)) : []
 
-        if hidingFront || hidingBack {
-            totalLabel?.text      = "Pending"
-            totalLabel?.textColor = .secondaryLabel
-        } else {
-            let fm = RemoteBestBallEngine.money(
-                status: RemoteBestBallEngine.runningStatus(from: front),
-                complete: front.allSatisfy { $0.status != .pending }, stake: stake)
-            let bm = RemoteBestBallEngine.money(
-                status: RemoteBestBallEngine.runningStatus(from: back),
-                complete: back.allSatisfy { $0.status != .pending }, stake: stake)
-            let om = RemoteBestBallEngine.money(
-                status: RemoteBestBallEngine.runningStatus(from: all),
-                complete: all.allSatisfy { $0.status != .pending }, stake: stake)
-            let total = fm + bm + om
-            if total > 0 {
-                totalLabel?.text = "\(team1Name) +\(moneyStr(total))"
-                totalLabel?.textColor = .label
-            } else if total < 0 {
-                totalLabel?.text = "\(team2Name) +\(moneyStr(-total))"
-                totalLabel?.textColor = .label
-            } else {
-                totalLabel?.text = "Even"
-                totalLabel?.textColor = .secondaryLabel
-            }
-        }
+        frontCardView?.configure(with:
+            segmentViewModel(title: "Front 9", results: front, pairingSlice: frontPairing, stake: stake, hiding: hidingFront))
+        backCardView?.configure(with:
+            segmentViewModel(title: "Back 9", results: back, pairingSlice: backPairing, stake: stake, hiding: hidingBack))
+        overallCardView?.configure(with:
+            segmentViewModel(title: "Overall", results: all, pairingSlice: pairing, stake: stake, hiding: hidingFront || hidingBack))
 
-        let complete = results.count == 18 && results.allSatisfy { $0.status != .pending }
+        let complete   = all.count == 18 && all.allSatisfy { $0.status != .pending }
+        let fm = RemoteBestBallEngine.money(
+            status: RemoteBestBallEngine.runningStatus(from: front),
+            complete: front.allSatisfy { $0.status != .pending }, stake: stake)
+        let bm = RemoteBestBallEngine.money(
+            status: RemoteBestBallEngine.runningStatus(from: back),
+            complete: back.allSatisfy { $0.status != .pending }, stake: stake)
+        let om = RemoteBestBallEngine.money(
+            status: RemoteBestBallEngine.runningStatus(from: all),
+            complete: all.allSatisfy { $0.status != .pending }, stake: stake)
+        totalCardView?.configure(with:
+            totalViewModel(hiding: hidingFront || hidingBack, fm: fm, bm: bm, om: om, complete: complete))
+
         let showResult = complete || (ended && !hidingFront && !hidingBack)
-        let wasHidden = resultButton?.isHidden ?? true
         resultButton?.isHidden = !showResult
-        if wasHidden != !showResult {
-            footerContainer?.frame.size.height = showResult ? 254 : 180
-            tableView.tableFooterView = tableView.tableFooterView
-        }
+        resizeFooter()
     }
 
-    private func segmentLine(
-        _ results: [RemoteBestBallEngine.PairedHoleResult],
+    private func segmentViewModel(
+        title: String,
+        results: [RemoteBestBallEngine.PairedHoleResult],
         pairingSlice: [[Int]],
-        stake: Double
-    ) -> String {
-        let status = RemoteBestBallEngine.runningStatus(from: results)
-        let completedCount = results.filter { $0.status != .pending }.count
-        let totalCount = results.count
-        let complete = completedCount == totalCount
-        let pendingSuffix: String = {
-            guard !complete,
-                  let pIdx = results.firstIndex(where: { $0.status == .pending }),
-                  pIdx < pairingSlice.count else { return "" }
-            let pair = pairingSlice[pIdx]
-            let lIdx = mySide == "A" ? 0 : 1
-            let rIdx = mySide == "A" ? 1 : 0
-            let lh = pair[lIdx] + 1
-            let rh = pair[rIdx] + 1
-            if !isLocalHoleScored(lh)        { return " · you haven't scored #\(lh)" }
-            if !isRemotePairScored(for: lh)  { return " · waiting on \(remoteCourseName) #\(rh)" }
-            return ""
-        }()
-        guard !status.isEmpty else {
-            if completedCount == 0 { return "—" }
-            return "All Square (thru \(completedCount))\(pendingSuffix)"
+        stake: Double,
+        hiding: Bool
+    ) -> NassauResultCardViewModel {
+        if hiding {
+            return NassauResultCardViewModel(
+                title: title, thruText: nil,
+                statusLine: "Pending",
+                moneyLine: "Results shown when all players finish",
+                waitingNote: nil, isComplete: false, isPending: true)
         }
-        let last = status.last!
-        let thru = complete ? "" : " (thru \(completedCount))"
-        let money = RemoteBestBallEngine.money(status: status, complete: complete, stake: stake)
-        let moneyPart = money != 0 ? "  \(money > 0 ? "+" : "")\(moneyStr(money))" : ""
-        if last > 0 { return "\(team1Name) \(last) UP\(thru)\(moneyPart)\(pendingSuffix)" }
-        if last < 0 { return "\(team2Name) \(-last) UP\(thru)\(moneyPart)\(pendingSuffix)" }
-        return "All Square\(thru)\(moneyPart)\(pendingSuffix)"
+        let completedCount = results.filter { $0.status != .pending }.count
+        let complete = completedCount == results.count
+        let status = RemoteBestBallEngine.runningStatus(from: results)
+        let last   = status.last ?? 0
+        let money  = RemoteBestBallEngine.money(status: status, complete: complete, stake: stake)
+
+        let statusLine: String
+        if completedCount == 0 { statusLine = "—" }
+        else if last > 0       { statusLine = "\(team1Name) \(last) UP" }
+        else if last < 0       { statusLine = "\(team2Name) \(-last) UP" }
+        else                   { statusLine = "All Square" }
+
+        let moneyLine: String?
+        if complete {
+            if money > 0      { moneyLine = "\(team1Name) +\(moneyStr(money))" }
+            else if money < 0 { moneyLine = "\(team2Name) +\(moneyStr(-money))" }
+            else              { moneyLine = "Halved — Even" }
+        } else if last > 0 { moneyLine = "\(team1Name) leads" }
+        else if last < 0   { moneyLine = "\(team2Name) leads" }
+        else               { moneyLine = nil }
+
+        let thruText = !complete && completedCount > 0 ? "thru \(completedCount)" : nil
+        let note = complete ? nil : bbWaitingNote(results: results, pairingSlice: pairingSlice)
+
+        return NassauResultCardViewModel(
+            title: title, thruText: thruText,
+            statusLine: statusLine, moneyLine: moneyLine,
+            waitingNote: note, isComplete: complete, isPending: false)
+    }
+
+    private func totalViewModel(hiding: Bool, fm: Double, bm: Double, om: Double, complete: Bool) -> NassauResultCardViewModel {
+        if hiding {
+            return NassauResultCardViewModel(
+                title: "Total", thruText: nil,
+                statusLine: "Pending", moneyLine: nil,
+                waitingNote: nil, isComplete: false, isPending: true)
+        }
+        let total = fm + bm + om
+        let statusLine: String
+        if complete {
+            if total > 0      { statusLine = "\(team1Name) +\(moneyStr(total))" }
+            else if total < 0 { statusLine = "\(team2Name) +\(moneyStr(-total))" }
+            else              { statusLine = "Even · $0" }
+        } else {
+            if total > 0      { statusLine = "\(team1Name) leads" }
+            else if total < 0 { statusLine = "\(team2Name) leads" }
+            else              { statusLine = "$0 · settles when complete" }
+        }
+        return NassauResultCardViewModel(
+            title: "Total", thruText: nil,
+            statusLine: statusLine, moneyLine: nil,
+            waitingNote: nil, isComplete: complete, isPending: false)
+    }
+
+    private func bbWaitingNote(
+        results: [RemoteBestBallEngine.PairedHoleResult],
+        pairingSlice: [[Int]]
+    ) -> String? {
+        guard let pIdx = results.firstIndex(where: { $0.status == .pending }),
+              pIdx < pairingSlice.count else { return nil }
+        let pair = pairingSlice[pIdx]
+        let lIdx = mySide == "A" ? 0 : 1
+        let rIdx = mySide == "A" ? 1 : 0
+        let lh = pair[lIdx] + 1
+        let rh = pair[rIdx] + 1
+        if !isLocalHoleScored(lh)        { return "Score your hole \(lh)" }
+        if !isRemotePairScored(for: lh)  { return "Waiting on \(remoteCourseName) hole \(rh)" }
+        return nil
+    }
+
+    private func resizeFooter() {
+        guard let container = footerContainer else { return }
+        let width = tableView.bounds.width > 0 ? tableView.bounds.width : UIScreen.main.bounds.width
+        let size = container.systemLayoutSizeFitting(
+            CGSize(width: width, height: UIView.layoutFittingCompressedSize.height),
+            withHorizontalFittingPriority: .required,
+            verticalFittingPriority: .fittingSizeLevel
+        )
+        guard abs(container.frame.height - size.height) > 1 else { return }
+        container.frame = CGRect(x: 0, y: 0, width: container.frame.width, height: size.height)
+        tableView.tableFooterView = container
     }
 
     private func moneyStr(_ v: Double) -> String {
