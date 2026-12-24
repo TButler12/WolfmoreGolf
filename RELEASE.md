@@ -1,17 +1,14 @@
 # Release Checklist — custom-courses branch
 
-## Step 1 — Code
-- [ ] Merge `custom-courses` into `main`
-- [ ] Archive the release build in Xcode (WolfmoreGolf scheme, Any iOS Device)
-- [ ] All tests green before submit
+## Step 1 — Back up prod
 
-## Step 2 — App Store
-- [ ] Upload build via Xcode Organizer
-- [ ] In App Store Connect, paste release notes. Include this line:
-      "Remote matches: if your opponent's course isn't in your library, results stay hidden until you both finish a nine."
-- [ ] Submit for review
+Before touching the production database, trigger a manual backup:
 
-## Step 3 — Database (prod: WolfMoreGolf / gxkzhdnqihbdwbfqpepn)
+1. Open the Supabase dashboard → project **WolfMoreGolf** → **Settings → Database**
+2. Confirm Point-in-Time Recovery (PITR) is enabled — if not, take a manual snapshot from the **Backups** tab
+3. Note the current timestamp so you have a known-good restore point
+
+## Step 2 — Database (prod: WolfMoreGolf / gxkzhdnqihbdwbfqpepn)
 
 > **WARNING — read before touching prod**
 >
@@ -19,9 +16,9 @@
 >   migration file against prod, including the base schema migration, which
 >   would try to recreate tables that already exist and have live data.
 > * Before running `db push`, always run `--dry-run` first (see below).
->   If the dry-run lists anything other than the four migrations in Step 3c,
+>   If the dry-run lists anything other than the five migrations in Step 2c,
 >   **stop** and investigate before proceeding.
-> * Run the repair commands in Step 3b *before* `db push`. They must be
+> * Run the repair commands in Step 2b *before* `db push`. They must be
 >   recorded in `schema_migrations` first so `db push` skips them.
 
 ### Why repairs are needed
@@ -32,7 +29,7 @@ hand-built before migration tracking was set up. Several later migrations
 created on prod by hand. All three need to be marked applied so `db push`
 doesn't try to run them.
 
-### 3a — Link to prod
+### 2a — Link to prod
 
 ```bash
 supabase link --project-ref gxkzhdnqihbdwbfqpepn --yes
@@ -46,7 +43,7 @@ supabase projects list
 # WolfMoreGolf      should show linked:true
 ```
 
-### 3b — Mark hand-applied migrations as already done
+### 2b — Mark hand-applied migrations as already done
 
 ```bash
 supabase migration repair --status applied 20200101000000 --linked
@@ -78,7 +75,7 @@ What each one covers:
   `ai_summary_daily` from stub tables to the views prod has. All already
   present on prod.
 
-### 3c — Dry-run: confirm exactly five migrations will push
+### 2c — Dry-run: confirm exactly five migrations will push
 
 ```bash
 supabase db push --dry-run --linked
@@ -97,7 +94,7 @@ Expected output — exactly these five, in this order:
 **If anything else appears in the dry-run output, stop.** Do not push.
 Investigate why the unexpected migration is listed before continuing.
 
-### 3d — Push the five new-feature migrations
+### 2d — Push the five new-feature migrations
 
 ```bash
 supabase db push --linked
@@ -113,13 +110,44 @@ What each migration does to prod's schema:
 | `20261204000000` | `ADD COLUMN course_source TEXT NOT NULL DEFAULT 'builtin'`; replace with 16-param `create_club_event`; update version gate RPCs to check `course_source = 'imported'`; replace `group scorer insert/update score` RLS policies on `tournament_hole_scores` |
 | `20261223000000` | `ALTER TABLE matches ADD COLUMN pars_a INTEGER[], hcs_a INTEGER[], pars_b INTEGER[], hcs_b INTEGER[], host_hc INTEGER, joiner_hc INTEGER` |
 
-### 3e — Re-link to staging when done
+### 2e — Re-link to staging when done
 
 ```bash
 supabase link --project-ref gzepjvibkcnmejizjmql --yes
 ```
 
-## Step 4 — Smoke test on prod
+## Step 3 — Code
+
+- [ ] Merge `custom-courses` into `main`
+- [ ] Archive the release build in Xcode (WolfmoreGolf scheme, Any iOS Device)
+- [ ] All tests green before submit
+
+## Step 4 — TestFlight smoke test against prod
+
+Install the archived build on two devices via TestFlight and confirm against the prod database:
+
+- [ ] Remote Nassau 1v1: create a match on one device, join on the other — confirm paired-hole number shows in header, results cards update live, money tallies correctly
+- [ ] Best Ball 2v2: create on one device, join on the other — confirm paired holes, waiting-note shows player names (not course name), results cards show front/back/overall/total once both sides score
+
+## Step 5 — App Store
+
+- [ ] Upload build via Xcode Organizer
+- [ ] In App Store Connect, paste the What's New text below
+- [ ] Submit for review
+
+### What's New text
+
+```
+Remote matches across different courses now pair holes and strokes accurately, even when your opponent's course isn't in your library. Results update live for both players.
+New results cards for Nassau and Best Ball: clearer front, back, overall and money at a glance, with no cut-off text.
+Best Ball 2v2: fixed results not appearing for some courses, and shows who you're waiting on.
+New join screen for remote Nassau shows both courses and the handicap difference before you accept.
+If your opponent is on an older version and their course isn't in your library, results stay hidden until you both finish each nine. Update to get live results.
+Plus handicap support, 9-hole match play fixes and new courses.
+```
+
+## Step 6 — Smoke test on prod
+
 - [ ] Create a Club Event with a built-in course — confirm old App Store builds can still join
 - [ ] Create a Club Event with an imported course — confirm old builds are blocked with "Please update WolfMore Golf"
 - [ ] Go Live / Watch: confirm Live tab updates in real time (wolf_sessions + wolf_hole_results in realtime publication)
