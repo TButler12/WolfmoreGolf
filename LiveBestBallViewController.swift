@@ -281,6 +281,7 @@ final class LiveBestBallViewController: UIViewController {
         subLine.textAlignment = .center
         subLine.font = .systemFont(ofSize: 12, weight: .regular)
         subLine.textColor = UIColor.white.withAlphaComponent(0.60)
+        subLine.numberOfLines = 2
         subLine.adjustsFontSizeToFitWidth = true
         subLine.minimumScaleFactor = 0.7
         header.addSubview(subLine)
@@ -1082,7 +1083,9 @@ final class LiveBestBallViewController: UIViewController {
         let pair = pairingSlice[pIdx]
         let rIdx = mySide == "A" ? 1 : 0
         let rh   = pair[rIdx] + 1
-        return "Waiting on \(remoteCourseName) hole \(rh)"
+        let names = [remoteTeam1?.name, remoteTeam2?.name].compactMap { $0 }.filter { !$0.isEmpty }
+        let who = names.isEmpty ? "opponent" : names.joined(separator: " & ")
+        return "Waiting on \(who)'s hole \(rh)"
     }
 
     private func resizeFooter() {

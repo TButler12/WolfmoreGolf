@@ -1059,6 +1059,22 @@ extension LiveNassauViewController: UITableViewDataSource {
 // MARK: - UITableViewDelegate
 
 extension LiveNassauViewController: UITableViewDelegate {
+    func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
+        guard section < pairings.count else { return nil }
+        let header = UITableViewHeaderFooterView()
+        var config = header.defaultContentConfiguration()
+        config.text = pairings[section].title
+        config.textProperties.numberOfLines = 0
+        header.contentConfiguration = config
+        return header
+    }
+
+    func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {
+        UITableView.automaticDimension
+    }
+
+    func tableView(_ tableView: UITableView, estimatedHeightForHeaderInSection section: Int) -> CGFloat { 44 }
+
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
         // Rows 0 (Front 9) and 1 (Back 9) drill into the scorecard
