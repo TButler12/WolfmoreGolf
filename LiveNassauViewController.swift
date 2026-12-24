@@ -310,6 +310,18 @@ final class LiveNassauViewController: UIViewController {
         return CourseLibrary.shared.courses.first { norm($0.name) == norm(courseName) } != nil
     }
 
+    // Returns a CourseProfile from stored arrays (preferred) or CourseLibrary; nil when neither.
+    // Exposed so the scoring path is unit-testable: profile.hcs feeds directly into stroke calcs.
+    static func resolveOppCourseProfile(storedPars: [Int]?, storedHcs: [Int]?,
+                                         courseName: String, matchIsNineHole: Bool) -> CourseProfile? {
+        if let p = storedPars, let h = storedHcs,
+           courseArraysUsable(pars: p, hcs: h, matchIsNineHole: matchIsNineHole) {
+            return CourseProfile(name: courseName, pars: p, hcs: h)
+        }
+        let norm = { (s: String) in s.lowercased() }
+        return CourseLibrary.shared.courses.first { norm($0.name) == norm(courseName) }
+    }
+
     /// Pure predicate: returns true when a hidden nine should stay hidden.
     /// Extracted for unit testability — no UIKit or Supabase dependencies.
     static func shouldHideNine(
@@ -715,20 +727,10 @@ final class LiveNassauViewController: UIViewController {
         let storedOwnerHcs:  [Int]? = amHost ? match?.hcsA  : match?.hcsB
         let storedOppPars:   [Int]? = amHost ? match?.parsB : match?.parsA
         let storedOppHcs:    [Int]? = amHost ? match?.hcsB  : match?.hcsA
-        let ownerProfile: CourseProfile? = {
-            if let p = storedOwnerPars, let h = storedOwnerHcs,
-               Self.courseArraysUsable(pars: p, hcs: h, matchIsNineHole: isNine) {
-                return CourseProfile(name: ownerCourseName, pars: p, hcs: h)
-            }
-            return CourseLibrary.shared.courses.first { normCourse($0.name) == normCourse(ownerCourseName) }
-        }()
-        let oppProfile: CourseProfile? = {
-            if let p = storedOppPars, let h = storedOppHcs,
-               Self.courseArraysUsable(pars: p, hcs: h, matchIsNineHole: isNine) {
-                return CourseProfile(name: oppCourseName, pars: p, hcs: h)
-            }
-            return CourseLibrary.shared.courses.first { normCourse($0.name) == normCourse(oppCourseName) }
-        }()
+        let ownerProfile = Self.resolveOppCourseProfile(storedPars: storedOwnerPars, storedHcs: storedOwnerHcs,
+                                                          courseName: ownerCourseName, matchIsNineHole: isNine)
+        let oppProfile   = Self.resolveOppCourseProfile(storedPars: storedOppPars, storedHcs: storedOppHcs,
+                                                          courseName: oppCourseName, matchIsNineHole: isNine)
 
         func makePairedHole(rank: Int, o: HoleScoreRecord?, p: HoleScoreRecord?,
                             knownHostIdx: Int? = nil, knownOppIdx: Int? = nil) -> PairedHole {

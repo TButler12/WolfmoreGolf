@@ -499,13 +499,13 @@ final class LiveBestBallViewController: UIViewController {
         let localHCRankB: Int
         if mySide == "A" {
             localHCRankA = localHCs[safe: hA-1] ?? pairRank
-            // Remote side B: prefer stored remoteHCs, fall back to entry HC
-            let storedB = remoteHCs.isEmpty ? nil : remoteHCs[safe: hB-1]
-            localHCRankB = (storedB != nil && storedB! > 0) ? storedB! : hcFromEntry("B","1",hB, fallback: pairRank)
+            localHCRankB = Self.remoteHoleHCRank(hole: hB, storedHCs: remoteHCs,
+                                                  entryHC: hcFromEntry("B","1",hB, fallback: 0),
+                                                  fallback: pairRank)
         } else {
-            // Remote side A: prefer stored remoteHCs, fall back to entry HC
-            let storedA = remoteHCs.isEmpty ? nil : remoteHCs[safe: hA-1]
-            localHCRankA = (storedA != nil && storedA! > 0) ? storedA! : hcFromEntry("A","1",hA, fallback: pairRank)
+            localHCRankA = Self.remoteHoleHCRank(hole: hA, storedHCs: remoteHCs,
+                                                  entryHC: hcFromEntry("A","1",hA, fallback: 0),
+                                                  fallback: pairRank)
             localHCRankB = localHCs[safe: hB-1] ?? pairRank
         }
 
@@ -524,6 +524,13 @@ final class LiveBestBallViewController: UIViewController {
         return stored > 0 ? stored : fallback
     }
 
+    // Returns HC rank for a remote hole: stored arrays take priority over per-score entry HC.
+    // Exposed for unit testing — proves the stored-array preference without spinning up the VC.
+    static func remoteHoleHCRank(hole: Int, storedHCs: [Int], entryHC: Int, fallback: Int) -> Int {
+        if !storedHCs.isEmpty, let rank = storedHCs[safe: hole - 1], rank > 0 { return rank }
+        return entryHC > 0 ? entryHC : fallback
+    }
+
     private func strokesForPlayer(_ player: BestBallPlayer, localHole: Int, pairIdx: Int?) -> Int {
         let rank: Int
         if player.side == mySide {
@@ -532,11 +539,11 @@ final class LiveBestBallViewController: UIViewController {
         } else {
             let ph = pairIdx.flatMap { pairingIndexToRemoteHole[$0] } ?? 0
             let pairRankFallback = pairIdx.map { ($0 % 9) + 1 } ?? localHole
-            // Prefer stored remoteHCs; fall back to per-score handicap
-            let storedRank = ph > 0 && !remoteHCs.isEmpty ? remoteHCs[safe: ph - 1] : nil
-            rank = (storedRank != nil && storedRank! > 0)
-                ? storedRank!
-                : hcFromEntry(player.side, player.team, ph, fallback: pairRankFallback)
+            rank = Self.remoteHoleHCRank(
+                hole: ph > 0 ? ph : localHole,
+                storedHCs: ph > 0 ? remoteHCs : [],
+                entryHC: hcFromEntry(player.side, player.team, ph, fallback: 0),
+                fallback: pairRankFallback)
         }
         return BestBallEngine.rawStrokes(effectiveHC: player.playingHc, holeRank: rank)
     }

@@ -283,4 +283,56 @@ final class RemoteBestBallFallbackTests: XCTestCase {
                 courseName: "ZZZ Nonexistent Course XYZ 99999", matchIsNineHole: false),
             "Invalid stored arrays → treated as missing")
     }
+
+    // MARK: - Nassau scoring: resolveOppCourseProfile
+    // Profile.hcs feeds directly into NassauEngine.pops(for:strokeIndex:) →
+    // different HC ranks → different stroke assignments.
+
+    func testNassauScoring_storedArraysProduceProfileWithCorrectHCs() {
+        let storedPars: [Int] = [4,4,3,4,5,3,4,4,5,4,3,4,4,5,4,3,4,5]
+        let storedHCs:  [Int] = [7,13,11,1,3,15,9,5,17,2,16,10,8,6,4,18,12,14]
+        let profile = LiveNassauViewController.resolveOppCourseProfile(
+            storedPars: storedPars,
+            storedHcs: storedHCs,
+            courseName: "ZZZ Nonexistent Course XYZ 99999",
+            matchIsNineHole: false)
+        XCTAssertNotNil(profile,
+            "Valid stored arrays produce a profile even when course is not in CourseLibrary")
+        XCTAssertEqual(profile?.hcs, storedHCs,
+            "Profile HCs must match stored HCs — these feed directly into stroke calculations")
+        XCTAssertEqual(profile?.pars, storedPars)
+    }
+
+    func testNassauScoring_nullStoredArraysYieldNilProfileForUnknownCourse() {
+        let profile = LiveNassauViewController.resolveOppCourseProfile(
+            storedPars: nil, storedHcs: nil,
+            courseName: "ZZZ Nonexistent Course XYZ 99999",
+            matchIsNineHole: false)
+        XCTAssertNil(profile,
+            "No stored arrays + course not in library → nil profile → triggers hide-results fallback")
+    }
+
+    // MARK: - Best Ball scoring: remoteHoleHCRank
+    // Returned rank feeds into BestBallEngine.rawStrokes(effectiveHC:holeRank:) →
+    // rank 1 (hardest) gives strokes to more players than rank 18 (easiest).
+
+    func testBestBallScoring_storedHCOverridesEntryHC() {
+        // Stored: hole 3 is rank 1 (hardest). Entry (from score record): rank 9.
+        let stored = [4, 2, 1, 7, 8, 5, 3, 9, 6, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+        let result = LiveBestBallViewController.remoteHoleHCRank(
+            hole: 3, storedHCs: stored, entryHC: 9, fallback: 3)
+        XCTAssertEqual(result, 1, "Stored rank 1 should override entry rank 9 — different stroke outcome")
+    }
+
+    func testBestBallScoring_emptyStoredHCFallsBackToEntryHC() {
+        let result = LiveBestBallViewController.remoteHoleHCRank(
+            hole: 3, storedHCs: [], entryHC: 9, fallback: 3)
+        XCTAssertEqual(result, 9, "No stored arrays → use entry HC from score record")
+    }
+
+    func testBestBallScoring_emptyStoredAndZeroEntryFallsBackToPairRank() {
+        let result = LiveBestBallViewController.remoteHoleHCRank(
+            hole: 3, storedHCs: [], entryHC: 0, fallback: 7)
+        XCTAssertEqual(result, 7, "Zero entry HC → use pair-rank fallback")
+    }
 }
