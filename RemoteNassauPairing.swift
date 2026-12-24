@@ -135,6 +135,14 @@ enum RemoteNassauPairing {
         return (front + back).map { [$0.indexA, $0.indexB] }
     }
 
+    /// Computes the canonical 18-pair pairing directly from HC/par arrays (no CourseLibrary lookup).
+    /// Used when stored arrays are present but course names don't match the library.
+    static func computePairingFromArrays(parsA: [Int], hcsA: [Int], parsB: [Int], hcsB: [Int]) -> [[Int]] {
+        let front = parFirstPairedIndices(parsA: parsA, hcsA: hcsA, parsB: parsB, hcsB: hcsB, range: 0..<9)
+        let back  = parFirstPairedIndices(parsA: parsA, hcsA: hcsA, parsB: parsB, hcsB: hcsB, range: 9..<18)
+        return (front + back).map { [$0.indexA, $0.indexB] }
+    }
+
     /// Returns true when `pairing` looks like a complete, well-formed stored pairing.
     static func isValidStoredPairing(_ pairing: [[Int]]?) -> Bool {
         guard let p = pairing, p.count == 18 else { return false }

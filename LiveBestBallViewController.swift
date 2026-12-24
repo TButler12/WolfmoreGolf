@@ -185,8 +185,23 @@ final class LiveBestBallViewController: UIViewController {
         }
     }
 
+    // Exposed for unit testing — proves pairing=[] + stored arrays → pairing built (BF57XQ case).
+    static func resolveMatchPairing(matchPairing: [[Int]]?, parsA: [Int]?, hcsA: [Int]?,
+                                     parsB: [Int]?, hcsB: [Int]?) -> [[Int]] {
+        if let stored = matchPairing, !stored.isEmpty { return stored }
+        if let pA = parsA, let hA = hcsA, let pB = parsB, let hB = hcsB,
+           !pA.isEmpty && !hA.isEmpty && !pB.isEmpty && !hB.isEmpty {
+            return RemoteNassauPairing.computePairingFromArrays(parsA: pA, hcsA: hA, parsB: pB, hcsB: hB)
+        }
+        return []
+    }
+
     private func buildPairingMaps() {
-        guard let raw = match.pairing, !raw.isEmpty else { return }
+        let raw = Self.resolveMatchPairing(
+            matchPairing: match.pairing,
+            parsA: match.parsA, hcsA: match.hcsA,
+            parsB: match.parsB, hcsB: match.hcsB)
+        guard !raw.isEmpty else { return }
         pairing = raw
         for (idx, pair) in raw.enumerated() {
             guard pair.count >= 2 else { continue }
@@ -649,7 +664,11 @@ final class LiveBestBallViewController: UIViewController {
         let freshMatch = try? await matchFetch
         await MainActor.run {
             rawRemoteScores = rows
-            if let m = freshMatch { match = m; refreshRemoteCourseArrays() }
+            if let m = freshMatch {
+            match = m
+            refreshRemoteCourseArrays()
+            if pairing.isEmpty { buildPairingMaps() }
+        }
             for row in rows {
                 let k = key(row.side, row.team, row.hole)
                 var e = allEntries[k] ?? HoleEntry()
@@ -813,7 +832,9 @@ final class LiveBestBallViewController: UIViewController {
         btn.layer.cornerRadius = 10
         btn.clipsToBounds = true
         btn.isHidden = true
-        btn.heightAnchor.constraint(equalToConstant: 44).isActive = true
+        let btnHeight = btn.heightAnchor.constraint(equalToConstant: 44)
+        btnHeight.priority = UILayoutPriority(999)
+        btnHeight.isActive = true
         btn.addTarget(self, action: #selector(viewFinalResultTapped), for: .touchUpInside)
         resultButton = btn
 
@@ -862,21 +883,31 @@ final class LiveBestBallViewController: UIViewController {
         present(vc, animated: true)
     }
 
+    // Exposed for unit testing — proves empty-pairing → Pending, zero-scores → Not started.
+    static func emptyResultsViewModel(pairingBuilt: Bool, title: String) -> NassauResultCardViewModel {
+        if pairingBuilt {
+            return NassauResultCardViewModel(title: title, thruText: nil, statusLine: "Not started",
+                                             waitingNote: nil, isComplete: false, isPending: false,
+                                             isStatusMuted: true)
+        }
+        return NassauResultCardViewModel(title: title, thruText: nil, statusLine: "Pending",
+                                         waitingNote: "Waiting for course data",
+                                         isComplete: false, isPending: true, isStatusMuted: false)
+    }
+
     private func refreshFooter() {
         refreshDots()
         let results = allPairResults()
         let stake   = match.stake ?? 2.0
 
         guard !results.isEmpty else {
-            func notStarted(_ t: String) -> NassauResultCardViewModel {
-                NassauResultCardViewModel(title: t, thruText: nil, statusLine: "Not started",
-                                         waitingNote: nil, isComplete: false, isPending: false,
-                                         isStatusMuted: true)
+            func card(_ title: String) -> NassauResultCardViewModel {
+                Self.emptyResultsViewModel(pairingBuilt: !pairing.isEmpty, title: title)
             }
-            frontCardView?.configure(with:   notStarted("Front 9"))
-            backCardView?.configure(with:    notStarted("Back 9"))
-            overallCardView?.configure(with: notStarted("Overall"))
-            totalCardView?.configure(with:   notStarted("Total"))
+            frontCardView?.configure(with:   card("Front 9"))
+            backCardView?.configure(with:    card("Back 9"))
+            overallCardView?.configure(with: card("Overall"))
+            totalCardView?.configure(with:   card("Total"))
             return
         }
 

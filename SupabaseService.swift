@@ -173,7 +173,10 @@ final class SupabaseService {
             if match.games?.contains("pairing_v2") == true {
                 let effectiveCourseB = courseB.isEmpty ? (match.courseB ?? "") : courseB
                 let computed: [[Int]]?
-                if let aName = match.courseA, !aName.isEmpty, !effectiveCourseB.isEmpty {
+                if let pA = match.parsA, let hA = match.hcsA, !parsB.isEmpty, !hcsB.isEmpty,
+                   !pA.isEmpty && !hA.isEmpty {
+                    computed = RemoteNassauPairing.computePairingFromArrays(parsA: pA, hcsA: hA, parsB: parsB, hcsB: hcsB)
+                } else if let aName = match.courseA, !aName.isEmpty, !effectiveCourseB.isEmpty {
                     computed = RemoteNassauPairing.computeStoredPairing(courseAName: aName, courseBName: effectiveCourseB)
                 } else {
                     computed = nil
@@ -201,13 +204,21 @@ final class SupabaseService {
             g.nassauState = state
         }
 
-        // Rejoin path: store pairing if it was never written (e.g. first join was an old client).
-        // Rejoins don't change opponent_names so the server trigger never fires for this update.
-        if isRejoin, match.games?.contains("pairing_v2") == true, match.pairing == nil {
+        // Rejoin path: store pairing if it was never written or was stored empty (e.g. first join was
+        // an old client, or courses weren't in the library at join time).
+        if isRejoin, match.games?.contains("pairing_v2") == true,
+           match.pairing == nil || match.pairing?.isEmpty == true {
             let effectiveCourseB = courseB.isEmpty ? (match.courseB ?? "") : courseB
-            if let aName = match.courseA, !aName.isEmpty, !effectiveCourseB.isEmpty,
-               let stored = RemoteNassauPairing.computeStoredPairing(courseAName: aName, courseBName: effectiveCourseB) {
-                try? await storeMatchPairing(id: match.id, pairing: stored)
+            if !parsB.isEmpty, !hcsB.isEmpty,
+               let pA = match.parsA, let hA = match.hcsA, !pA.isEmpty, !hA.isEmpty {
+                try? await storeMatchPairing(id: match.id,
+                    pairing: RemoteNassauPairing.computePairingFromArrays(parsA: pA, hcsA: hA, parsB: parsB, hcsB: hcsB))
+            } else {
+                let effectiveCourseB2 = effectiveCourseB
+                if let aName = match.courseA, !aName.isEmpty, !effectiveCourseB2.isEmpty,
+                   let stored = RemoteNassauPairing.computeStoredPairing(courseAName: aName, courseBName: effectiveCourseB2) {
+                    try? await storeMatchPairing(id: match.id, pairing: stored)
+                }
             }
         }
 
@@ -309,13 +320,18 @@ final class SupabaseService {
             }
 
             let allPlayers = existingPlayers + players
-            let aName  = match.courseA ?? ""
             let pairing: [[Int]]
-            if !aName.isEmpty, !courseB.isEmpty,
-               let p = RemoteNassauPairing.computeStoredPairing(courseAName: aName, courseBName: courseB) {
-                pairing = p
+            if let pA = match.parsA, let hA = match.hcsA, let pB = parsB, let hB = hcsB,
+               !pA.isEmpty && !hA.isEmpty && !pB.isEmpty && !hB.isEmpty {
+                pairing = RemoteNassauPairing.computePairingFromArrays(parsA: pA, hcsA: hA, parsB: pB, hcsB: hB)
             } else {
-                pairing = []
+                let aName = match.courseA ?? ""
+                if !aName.isEmpty, !courseB.isEmpty,
+                   let p = RemoteNassauPairing.computeStoredPairing(courseAName: aName, courseBName: courseB) {
+                    pairing = p
+                } else {
+                    pairing = []
+                }
             }
 
             struct JoinUpdate: Encodable {

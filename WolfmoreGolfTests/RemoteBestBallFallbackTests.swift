@@ -335,4 +335,68 @@ final class RemoteBestBallFallbackTests: XCTestCase {
             hole: 3, storedHCs: [], entryHC: 0, fallback: 7)
         XCTAssertEqual(result, 7, "Zero entry HC → use pair-rank fallback")
     }
+
+    // MARK: - computePairingFromArrays
+
+    func testComputePairingFromArrays_produces18Pairs() {
+        let pA = [4,4,3,4,5,4,5,3,4,3,5,4,4,4,5,4,3,4]
+        let hA = [13,9,15,5,7,11,1,17,3,14,2,6,16,8,12,4,18,10]
+        let pB = [4,3,5,4,4,4,5,3,4,5,4,4,3,4,3,5,4,4]
+        let hB = [1,7,15,13,11,5,17,9,3,16,2,8,18,14,12,4,6,10]
+        let pairs = RemoteNassauPairing.computePairingFromArrays(parsA: pA, hcsA: hA, parsB: pB, hcsB: hB)
+        XCTAssertEqual(pairs.count, 18, "must produce exactly 18 pairs")
+        XCTAssertTrue(pairs.allSatisfy { $0.count == 2 }, "each pair must have 2 indices")
+    }
+
+    func testComputePairingFromArrays_courseNotInLibrary_pairsBuilt() {
+        // Reproduces BF57XQ: Laurel Ridge CC (not in library) vs Cambrian Ridge.
+        // Before the fix, computeStoredPairing returned nil → pairing=[].
+        // After the fix, computePairingFromArrays is used instead → 18 pairs.
+        let hcsA = [13,9,15,5,7,11,1,17,3,14,2,6,16,8,12,4,18,10]
+        let hcsB = [1,7,15,13,11,5,17,9,3,16,2,8,18,14,12,4,6,10]
+        let parsA = [4,4,3,4,5,4,5,3,4,3,5,4,4,4,5,4,3,4]
+        let parsB = [4,3,5,4,4,4,5,3,4,5,4,4,3,4,3,5,4,4]
+        XCTAssertNil(RemoteNassauPairing.computeStoredPairing(
+            courseAName: "Laurel Ridge Country Club",
+            courseBName: "Cambrian Ridge (Canyon / Loblolly)"),
+            "pre-condition: Laurel Ridge CC is not in CourseLibrary")
+        let pairs = RemoteNassauPairing.computePairingFromArrays(parsA: parsA, hcsA: hcsA, parsB: parsB, hcsB: hcsB)
+        XCTAssertEqual(pairs.count, 18, "stored arrays produce 18 pairs even when library lookup fails")
+    }
+
+    // MARK: - resolveMatchPairing (load-path: BF57XQ case)
+
+    func testResolveMatchPairing_emptyStoredPairing_fallsBackToArrays() {
+        let pA = [4,4,3,4,5,4,5,3,4,3,5,4,4,4,5,4,3,4]
+        let hA = [13,9,15,5,7,11,1,17,3,14,2,6,16,8,12,4,18,10]
+        let pB = [4,3,5,4,4,4,5,3,4,5,4,4,3,4,3,5,4,4]
+        let hB = [1,7,15,13,11,5,17,9,3,16,2,8,18,14,12,4,6,10]
+        let result = LiveBestBallViewController.resolveMatchPairing(
+            matchPairing: [],   // empty stored pairing — the BF57XQ DB state
+            parsA: pA, hcsA: hA, parsB: pB, hcsB: hB)
+        XCTAssertEqual(result.count, 18, "empty stored pairing falls back to array-computed pairing")
+    }
+
+    func testResolveMatchPairing_nilPairing_noArrays_returnsEmpty() {
+        let result = LiveBestBallViewController.resolveMatchPairing(
+            matchPairing: nil, parsA: nil, hcsA: nil, parsB: nil, hcsB: nil)
+        XCTAssertTrue(result.isEmpty, "nil pairing + no arrays → empty (Pending state)")
+    }
+
+    // MARK: - emptyResultsViewModel (Pending vs Not started)
+
+    func testEmptyResultsViewModel_pairingMissing_isPending() {
+        let vm = LiveBestBallViewController.emptyResultsViewModel(pairingBuilt: false, title: "Front 9")
+        XCTAssertTrue(vm.isPending, "no pairing → Pending, not Not started")
+        XCTAssertEqual(vm.statusLine, "Pending")
+        XCTAssertEqual(vm.waitingNote, "Waiting for course data")
+    }
+
+    func testEmptyResultsViewModel_pairingBuiltZeroScores_isNotStarted() {
+        let vm = LiveBestBallViewController.emptyResultsViewModel(pairingBuilt: true, title: "Front 9")
+        XCTAssertFalse(vm.isPending)
+        XCTAssertEqual(vm.statusLine, "Not started")
+        XCTAssertNil(vm.waitingNote)
+        XCTAssertTrue(vm.isStatusMuted)
+    }
 }
