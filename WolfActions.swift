@@ -257,9 +257,13 @@ enum WolfActions {
                                       courseName: String, from presenter: UIViewController) {
         Task {
             do {
+                let g = GameManager.shared.currentGame
                 var gameTags: [String] = ["nassau", "pairing_v2"]
                 if pressMode == .auto { gameTags.append("press_v2") }
-                if GameManager.shared.currentGame?.isNineHoleMatch == true { gameTags.append("holes_9") }
+                if g?.isNineHoleMatch == true { gameTags.append("holes_9") }
+                let hostPars  = g?.courseParToPass ?? []
+                let hostHCs   = g?.courseHCToPass  ?? []
+                let hostHc    = g?.hcPlayers[safe: slot] ?? 0
                 let match = try await SupabaseService.shared.createMatch(
                     courseA: courseName,
                     courseB: "",
@@ -267,7 +271,10 @@ enum WolfActions {
                     pressMode: pressMode,
                     trigger: trigger,
                     games: gameTags,
-                    playerName: name
+                    playerName: name,
+                    parsA: hostPars,
+                    hcsA: hostHCs,
+                    hostHc: hostHc
                 )
                 GameManager.shared.update { g in
                     if g.remoteNassauSideMap == nil {
@@ -370,15 +377,24 @@ enum WolfActions {
                 let joinerCourse = g?.course.name.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                 let joinerName   = g?.playerNames[safe: localSlot]?
                     .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let joinerHc     = g?.hcPlayers[safe: localSlot] ?? 0
+                let joinerPars   = g?.courseParToPass ?? []
+                let joinerHCs    = g?.courseHCToPass  ?? []
 
                 // Preview match rules before committing to join.
                 let preview = try await SupabaseService.shared.fetchMatch(code: code)
 
-                let accepted = await showJoinConfirmation(preview: preview, from: presenter)
+                let accepted = await showJoinConfirmation(
+                    preview: preview,
+                    joinerName: joinerName,
+                    joinerCourse: joinerCourse,
+                    joinerHc: joinerHc,
+                    from: presenter)
                 guard accepted else { return }
 
                 let match = try await SupabaseService.shared.joinMatch(
-                    code: code, courseB: joinerCourse, playerName: joinerName)
+                    code: code, courseB: joinerCourse, playerName: joinerName,
+                    parsB: joinerPars, hcsB: joinerHCs, joinerHc: joinerHc)
                 GameManager.shared.update { g in
                     if g.remoteNassauSideMap == nil {
                         var seeded: [String: String] = [:]
@@ -416,20 +432,28 @@ enum WolfActions {
     }
 
     @MainActor
-    private static func showJoinConfirmation(preview: MatchRecord, from presenter: UIViewController) async -> Bool {
+    private static func showJoinConfirmation(
+        preview: MatchRecord,
+        joinerName: String,
+        joinerCourse: String,
+        joinerHc: Int,
+        from presenter: UIViewController
+    ) async -> Bool {
         await withCheckedContinuation { cont in
-            let host = preview.hostName.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-                .flatMap { $0.isEmpty ? nil : $0 } ?? "Unknown"
-            let stake     = preview.stake ?? 1.0
-            let pressMode = preview.pressMode.flatMap(NassauPressMode.init(rawValue:)) ?? .auto
-            let trigger   = preview.trigger ?? 2
-            let isV2      = preview.games?.contains("press_v2") == true
-            let rules     = rulesDescription(stake: stake, pressMode: pressMode, trigger: trigger, isV2: isV2)
-            let msg = "Host: \(host)\n\(rules)\n\nRules are locked — set by the host."
-            let alert = UIAlertController(title: "Join Remote Match?", message: msg, preferredStyle: .alert)
-            alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in cont.resume(returning: false) })
-            alert.addAction(UIAlertAction(title: "Join",   style: .default) { _ in cont.resume(returning: true)  })
-            presenter.present(alert, animated: true)
+            let config = NassauJoinAcceptViewController.Config(
+                match:        preview,
+                joinerName:   joinerName,
+                joinerCourse: joinerCourse,
+                joinerHc:     joinerHc
+            )
+            let vc = NassauJoinAcceptViewController(config: config)
+            vc.onAccept  = { cont.resume(returning: true)  }
+            vc.onDecline = { cont.resume(returning: false) }
+            if let sheet = vc.sheetPresentationController {
+                sheet.detents = [.medium()]
+                sheet.prefersGrabberVisible = true
+            }
+            presenter.present(vc, animated: true)
         }
     }
 
@@ -573,14 +597,19 @@ enum WolfActions {
                                    playerID: uuid2)
                 ]
                 var extraTags: [String] = []
-                if GameManager.shared.currentGame?.isNineHoleMatch == true { extraTags.append("holes_9") }
+                let gg = GameManager.shared.currentGame
+                if gg?.isNineHoleMatch == true { extraTags.append("holes_9") }
+                let hostPars = gg?.courseParToPass ?? []
+                let hostHCs  = gg?.courseHCToPass  ?? []
                 let match = try await SupabaseService.shared.createBestBallMatch(
                     courseA:   courseName,
                     stake:     stake,
                     allowance: allowance,
                     players:   players,
                     hostName:  team1.name,
-                    extraTags: extraTags
+                    extraTags: extraTags,
+                    parsA:     hostPars.isEmpty ? nil : hostPars,
+                    hcsA:      hostHCs.isEmpty  ? nil : hostHCs
                 )
                 GameManager.shared.update { g in
                     if g.remoteNassauSideMap == nil {
@@ -771,10 +800,14 @@ enum WolfActions {
                                    courseHc: team2.courseHc, playingHc: playing2,
                                    playerID: uuid2)
                 ]
+                let joinerPars = GameManager.shared.currentGame?.courseParToPass ?? []
+                let joinerHCs  = GameManager.shared.currentGame?.courseHCToPass  ?? []
                 let joined = try await SupabaseService.shared.joinBestBallMatch(
                     code:    match.code,
                     courseB: course,
-                    players: players
+                    players: players,
+                    parsB:   joinerPars.isEmpty ? nil : joinerPars,
+                    hcsB:    joinerHCs.isEmpty  ? nil : joinerHCs
                 )
                 GameManager.shared.update { g in
                     if g.remoteNassauSideMap == nil {

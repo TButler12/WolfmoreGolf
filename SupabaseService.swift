@@ -35,26 +35,34 @@ final class SupabaseService {
         pressMode: NassauPressMode,
         trigger: Int,
         games: [String],
-        playerName: String
+        playerName: String,
+        parsA: [Int] = [],
+        hcsA: [Int] = [],
+        hostHc: Int = 0
     ) async throws -> MatchRecord {
         let code = generateCode()
         let nassau = GameManager.shared.currentGame?.nassauState
         let playerIncluded = nassau?.playerIncluded ?? Array(repeating: true, count: MAX_PLAYERS)
 
+        var payload: [String: AnyJSON] = [
+            "code":             AnyJSON.string(code),
+            "course_a":         AnyJSON.string(courseA),
+            "course_b":         AnyJSON.string(courseB),
+            "stake":            AnyJSON.double(stake),
+            "games":            AnyJSON.array(games.map { .string($0) }),
+            "status":           AnyJSON.string("active"),
+            "press_mode":       AnyJSON.string(pressMode.rawValue),
+            "trigger":          AnyJSON.integer(trigger),
+            "player_included":  AnyJSON.array(playerIncluded.map { .bool($0) }),
+            "host_name":        AnyJSON.string(playerName)
+        ]
+        if !parsA.isEmpty { payload["pars_a"]  = .array(parsA.map  { .integer($0) }) }
+        if !hcsA.isEmpty  { payload["hcs_a"]   = .array(hcsA.map   { .integer($0) }) }
+        if hostHc > 0     { payload["host_hc"] = .integer(hostHc) }
+
         let response: PostgrestResponse<MatchRecord> = try await client
             .from("matches")
-            .insert([
-                "code":             AnyJSON.string(code),
-                "course_a":         AnyJSON.string(courseA),
-                "course_b":         AnyJSON.string(courseB),
-                "stake":            AnyJSON.double(stake),
-                "games":            AnyJSON.array(games.map { .string($0) }),
-                "status":           AnyJSON.string("active"),
-                "press_mode":       AnyJSON.string(pressMode.rawValue),
-                "trigger":          AnyJSON.integer(trigger),
-                "player_included":  AnyJSON.array(playerIncluded.map { .bool($0) }),
-                "host_name":        AnyJSON.string(playerName)
-            ] as [String: AnyJSON])
+            .insert(payload)
             .select()
             .single()
             .execute()
@@ -98,7 +106,8 @@ final class SupabaseService {
     }
 
     // MARK: - Join match (applies host's Nassau settings to local state)
-    func joinMatch(code: String, courseB: String = "", playerName: String = "") async throws -> MatchRecord {
+    func joinMatch(code: String, courseB: String = "", playerName: String = "",
+                   parsB: [Int] = [], hcsB: [Int] = [], joinerHc: Int = 0) async throws -> MatchRecord {
         let response: PostgrestResponse<[MatchRecord]> = try await client
             .from("matches")
             .select()
@@ -149,6 +158,9 @@ final class SupabaseService {
                 "opponent_names": AnyJSON.array(newOpponents.map { .string($0) })
             ]
             if !courseB.isEmpty { updateFields["course_b"] = AnyJSON.string(courseB) }
+            if !parsB.isEmpty   { updateFields["pars_b"]   = .array(parsB.map  { .integer($0) }) }
+            if !hcsB.isEmpty    { updateFields["hcs_b"]    = .array(hcsB.map   { .integer($0) }) }
+            if joinerHc > 0     { updateFields["joiner_hc"] = .integer(joinerHc) }
             // Signal press_v2 capability so the DB trigger allows the join.
             if match.games?.contains("press_v2") == true {
                 updateFields["joiner_capability"] = AnyJSON.string("press_v2")
@@ -219,7 +231,9 @@ final class SupabaseService {
         allowance:  Double,
         players:    [BestBallPlayer],
         hostName:   String,
-        extraTags:  [String] = []
+        extraTags:  [String] = [],
+        parsA:      [Int]? = nil,
+        hcsA:       [Int]? = nil
     ) async throws -> MatchRecord {
         struct Insert: Encodable {
             let code, course_a, course_b, status, press_mode, host_name: String
@@ -228,6 +242,8 @@ final class SupabaseService {
             let games: [String]
             let players: [BestBallPlayer]
             let player_included: [Bool]
+            let pars_a: [Int]?
+            let hcs_a:  [Int]?
         }
         let row = Insert(
             code:            generateCode(),
@@ -241,7 +257,9 @@ final class SupabaseService {
             trigger:         0,
             games:           ["best_ball_v1", "pairing_v2"] + extraTags,
             players:         players,
-            player_included: Array(repeating: true, count: MAX_PLAYERS)
+            player_included: Array(repeating: true, count: MAX_PLAYERS),
+            pars_a:          parsA?.isEmpty == false ? parsA : nil,
+            hcs_a:           hcsA?.isEmpty  == false ? hcsA  : nil
         )
         let response: PostgrestResponse<MatchRecord> = try await client
             .from("matches")
@@ -256,7 +274,9 @@ final class SupabaseService {
     func joinBestBallMatch(
         code:     String,
         courseB:  String,
-        players:  [BestBallPlayer]   // side "B" players
+        players:  [BestBallPlayer],   // side "B" players
+        parsB:    [Int]? = nil,
+        hcsB:     [Int]? = nil
     ) async throws -> MatchRecord {
         let response: PostgrestResponse<[MatchRecord]> = try await client
             .from("matches")
@@ -304,6 +324,8 @@ final class SupabaseService {
                 let pairing: [[Int]]
                 let opponent_name: String
                 let opponent_names: [String]
+                let pars_b: [Int]?
+                let hcs_b:  [Int]?
             }
             let team1Joiner = players.first(where: { $0.team == "1" })?.name ?? ""
             let update = JoinUpdate(
@@ -311,7 +333,9 @@ final class SupabaseService {
                 players:        allPlayers,
                 pairing:        pairing,
                 opponent_name:  team1Joiner,
-                opponent_names: (match.opponentNames ?? []) + [team1Joiner]
+                opponent_names: (match.opponentNames ?? []) + [team1Joiner],
+                pars_b:         parsB?.isEmpty == false ? parsB : nil,
+                hcs_b:          hcsB?.isEmpty  == false ? hcsB  : nil
             )
             try await client
                 .from("matches")

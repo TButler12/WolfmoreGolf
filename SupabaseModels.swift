@@ -19,6 +19,12 @@ struct MatchRecord: Codable {
     let pairing: [[Int]]?           // stored hole-pair indices [[courseA_idx, courseB_idx] × 18]
     let players: [BestBallPlayer]?  // best-ball player roster; nil for Nassau matches
     let hcAllowance: Double?        // 1.0 = 100%, 0.9 = 90%; nil treated as 1.0
+    let parsA:    [Int]?            // host course: 18 pars; written at create time
+    let hcsA:     [Int]?            // host course: 18 HC ranks
+    let parsB:    [Int]?            // joiner course: written at join time
+    let hcsB:     [Int]?            // joiner course: 18 HC ranks
+    let hostHc:   Int?              // Nassau only: host player course HC
+    let joinerHc: Int?              // Nassau only: joiner player course HC
 
     enum CodingKeys: String, CodingKey {
         case id, code, stake, games, status, trigger, pairing, players
@@ -31,6 +37,12 @@ struct MatchRecord: Codable {
         case opponentNames  = "opponent_names"
         case createdAt      = "created_at"
         case hcAllowance    = "hc_allowance"
+        case parsA          = "pars_a"
+        case hcsA           = "hcs_a"
+        case parsB          = "pars_b"
+        case hcsB           = "hcs_b"
+        case hostHc         = "host_hc"
+        case joinerHc       = "joiner_hc"
     }
 
     init(from decoder: Decoder) throws {
@@ -52,6 +64,12 @@ struct MatchRecord: Codable {
         pairing        = try? c.decode([[Int]].self,         forKey: .pairing)
         players        = try? c.decode([BestBallPlayer].self, forKey: .players)
         hcAllowance    = try? c.decode(Double.self,          forKey: .hcAllowance)
+        parsA          = try? c.decode([Int].self,           forKey: .parsA)
+        hcsA           = try? c.decode([Int].self,           forKey: .hcsA)
+        parsB          = try? c.decode([Int].self,           forKey: .parsB)
+        hcsB           = try? c.decode([Int].self,           forKey: .hcsB)
+        hostHc         = try? c.decode(Int.self,             forKey: .hostHc)
+        joinerHc       = try? c.decode(Int.self,             forKey: .joinerHc)
     }
 }
 

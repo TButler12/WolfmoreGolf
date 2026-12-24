@@ -62,6 +62,7 @@
 		AB00001500000000000000FF /* RemoteNassauRevealTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB00001500000000000000AA /* RemoteNassauRevealTests.swift */; };
 		AB00001600000000000000FF /* RemoteBestBallFallbackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB00001600000000000000AA /* RemoteBestBallFallbackTests.swift */; };
 		AB00001700000000000000FF /* NassauResultCardCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB00001700000000000000AA /* NassauResultCardCell.swift */; };
+		AB00001800000000000000FF /* NassauJoinAcceptViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB00001800000000000000AA /* NassauJoinAcceptViewController.swift */; };
 		AB01CD02EF03AB04CD05EF06 /* TournamentRosterViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC02DE03F004BC05DE06F007 /* TournamentRosterViewController.swift */; };
 		AB01CD02EF03AB04CD05EF07 /* SavedPlayersPickerViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC02DE03F004BC05DE06F008 /* SavedPlayersPickerViewController.swift */; };
 		AC9C77DD4112482DBE3003DE /* ClubEventChangeLogViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7042D04A1D784DB3A73E87E9 /* ClubEventChangeLogViewController.swift */; };
@@ -308,6 +309,7 @@
 		AB00001500000000000000AA /* RemoteNassauRevealTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteNassauRevealTests.swift; sourceTree = "<group>"; };
 		AB00001600000000000000AA /* RemoteBestBallFallbackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteBestBallFallbackTests.swift; sourceTree = "<group>"; };
 		AB00001700000000000000AA /* NassauResultCardCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NassauResultCardCell.swift; sourceTree = "<group>"; };
+		AB00001800000000000000AA /* NassauJoinAcceptViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NassauJoinAcceptViewController.swift; sourceTree = "<group>"; };
 		AI01B2C3D4E5F607182930A1 /* AISummaryViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AISummaryViewController.swift; sourceTree = "<group>"; };
 		AL01B2C3D4E5F607182930A9 /* ArchitectLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchitectLibrary.swift; sourceTree = "<group>"; };
 		AN01B2C3D4E5F607182930A3 /* AnalyticsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsService.swift; sourceTree = "<group>"; };
@@ -589,6 +591,7 @@
 				FF01AA02BB03CC04001200AA /* RemoteMatchRouter.swift */,
 				AB00000900000000000000AA /* NassauPressDetector.swift */,
 				AB00001700000000000000AA /* NassauResultCardCell.swift */,
+				AB00001800000000000000AA /* NassauJoinAcceptViewController.swift */,
 				F6E008222F8E62C600763694 /* RoundHistoryStore.swift */,
 				F6E0081D2F8DBF2A00763694 /* ImportRemoteRoundViewController.swift */,
 				F6E008182F8D27EB00763694 /* RemoteMatchInviteCodec.swift */,
@@ -1127,6 +1130,7 @@
 				FF01AA02BB03CC04001200BB /* RemoteMatchRouter.swift in Sources */,
 				AB00000900000000000000FF /* NassauPressDetector.swift in Sources */,
 				AB00001700000000000000FF /* NassauResultCardCell.swift in Sources */,
+				AB00001800000000000000FF /* NassauJoinAcceptViewController.swift in Sources */,
 				F6E008232F8E62C600763694 /* RoundHistoryStore.swift in Sources */,
 				F63960752F60D62500EC0C30 /* PlayerSetupStore.swift in Sources */,
 				3CA14C74C54A4445BB0208B4 /* PermanentRosterStore.swift in Sources */,

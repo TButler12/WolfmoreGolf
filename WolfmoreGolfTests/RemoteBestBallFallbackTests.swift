@@ -172,4 +172,115 @@ final class RemoteBestBallFallbackTests: XCTestCase {
             "Course in library → never hide"
         )
     }
+
+    // MARK: - isValidCourseArrays
+
+    func testIsValid_valid18hole_returnsTrue() {
+        let pars = Array(repeating: 4, count: 18)
+        let hcs  = Array(1...18)
+        XCTAssertTrue(LiveNassauViewController.isValidCourseArrays(pars: pars, hcs: hcs))
+    }
+
+    func testIsValid_valid9hole_returnsTrue() {
+        let pars = Array(repeating: 4, count: 9)
+        let hcs  = Array(1...9)
+        XCTAssertTrue(LiveNassauViewController.isValidCourseArrays(pars: pars, hcs: hcs))
+    }
+
+    func testIsValid_wrongLength_returnsFalse() {
+        let pars = Array(repeating: 4, count: 10)
+        let hcs  = Array(1...10)
+        XCTAssertFalse(LiveNassauViewController.isValidCourseArrays(pars: pars, hcs: hcs),
+                       "Length 10 is not 9 or 18")
+    }
+
+    func testIsValid_parOutOfRange_returnsFalse() {
+        var pars = Array(repeating: 4, count: 18)
+        pars[0] = 2  // invalid par
+        let hcs = Array(1...18)
+        XCTAssertFalse(LiveNassauViewController.isValidCourseArrays(pars: pars, hcs: hcs),
+                       "Par 2 is below minimum 3")
+    }
+
+    func testIsValid_hcDuplicate_returnsFalse() {
+        let pars = Array(repeating: 4, count: 18)
+        var hcs  = Array(1...18)
+        hcs[0] = 2  // duplicate: two 2s
+        XCTAssertFalse(LiveNassauViewController.isValidCourseArrays(pars: pars, hcs: hcs),
+                       "Duplicate HC values should fail")
+    }
+
+    func testIsValid_hcCountMismatch_returnsFalse() {
+        let pars = Array(repeating: 4, count: 18)
+        let hcs  = Array(1...9)   // 9 HCs for 18 pars
+        XCTAssertFalse(LiveNassauViewController.isValidCourseArrays(pars: pars, hcs: hcs))
+    }
+
+    // MARK: - courseArraysUsable
+
+    func testUsable_18holeIn18holeMatch_returnsTrue() {
+        let pars = Array(repeating: 4, count: 18)
+        let hcs  = Array(1...18)
+        XCTAssertTrue(LiveNassauViewController.courseArraysUsable(pars: pars, hcs: hcs, matchIsNineHole: false))
+    }
+
+    func testUsable_9holeIn18holeMatch_returnsFalse() {
+        let pars = Array(repeating: 4, count: 9)
+        let hcs  = Array(1...9)
+        XCTAssertFalse(LiveNassauViewController.courseArraysUsable(pars: pars, hcs: hcs, matchIsNineHole: false),
+                       "9-element array in 18-hole match is treated as missing")
+    }
+
+    func testUsable_9holeIn9holeMatch_returnsTrue() {
+        let pars = Array(repeating: 4, count: 9)
+        let hcs  = Array(1...9)
+        XCTAssertTrue(LiveNassauViewController.courseArraysUsable(pars: pars, hcs: hcs, matchIsNineHole: true),
+                      "9-element array is valid in a 9-hole match")
+    }
+
+    func testUsable_invalidArrays_returnsFalse() {
+        let pars = [2, 4, 4, 4, 4, 4, 4, 4, 4]  // par 2 invalid
+        let hcs  = Array(1...9)
+        XCTAssertFalse(LiveNassauViewController.courseArraysUsable(pars: pars, hcs: hcs, matchIsNineHole: true))
+    }
+
+    // MARK: - oppCourseDataPresent
+
+    func testOppPresent_validStoredArrays_returnsTrue() {
+        let pars = Array(repeating: 4, count: 18)
+        let hcs  = Array(1...18)
+        XCTAssertTrue(
+            LiveNassauViewController.oppCourseDataPresent(
+                storedPars: pars, storedHcs: hcs,
+                courseName: "Some Unknown Course", matchIsNineHole: false),
+            "Valid stored arrays → present, even if course not in library")
+    }
+
+    func testOppPresent_nullArrays_notInLibrary_returnsFalse() {
+        XCTAssertFalse(
+            LiveNassauViewController.oppCourseDataPresent(
+                storedPars: nil, storedHcs: nil,
+                courseName: "ZZZ Nonexistent Course XYZ 99999", matchIsNineHole: false),
+            "No stored arrays + not in library → missing")
+    }
+
+    func testOppPresent_9holeArrayIn18holeMatch_notInLibrary_returnsFalse() {
+        let pars = Array(repeating: 4, count: 9)
+        let hcs  = Array(1...9)
+        XCTAssertFalse(
+            LiveNassauViewController.oppCourseDataPresent(
+                storedPars: pars, storedHcs: hcs,
+                courseName: "ZZZ Nonexistent Course XYZ 99999", matchIsNineHole: false),
+            "9-element arrays in 18-hole match are treated as missing")
+    }
+
+    func testOppPresent_invalidStoredArrays_notInLibrary_returnsFalse() {
+        let pars = [2, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4]  // par 2 invalid
+        let hcs  = Array(1...18)
+        XCTAssertFalse(
+            LiveNassauViewController.oppCourseDataPresent(
+                storedPars: pars, storedHcs: hcs,
+                courseName: "ZZZ Nonexistent Course XYZ 99999", matchIsNineHole: false),
+            "Invalid stored arrays → treated as missing")
+    }
 }

@@ -8,8 +8,11 @@ final class LiveBestBallViewController: UIViewController {
 
     private var mySide: String = "A"
     private var remoteSide: String { mySide == "A" ? "B" : "A" }
-    private var localPars: [Int] = Array(repeating: 4, count: 18)
-    private var localHCs:  [Int] = Array(1...18)
+    private var localPars:  [Int] = Array(repeating: 4, count: 18)
+    private var localHCs:   [Int] = Array(1...18)
+    // Remote course pars/HCs — populated from stored arrays or CourseLibrary
+    private var remotePars: [Int] = []
+    private var remoteHCs:  [Int] = []
     private var localCourseName:  String = ""
     private var remoteCourseName: String = ""
 
@@ -157,6 +160,29 @@ final class LiveBestBallViewController: UIViewController {
         sideATeam2 = players.first { $0.side == "A" && $0.team == "2" }
         sideBTeam1 = players.first { $0.side == "B" && $0.team == "1" }
         sideBTeam2 = players.first { $0.side == "B" && $0.team == "2" }
+        refreshRemoteCourseArrays()
+    }
+
+    // Populates remoteHCs/remotePars from stored match arrays (preferred) or CourseLibrary.
+    private func refreshRemoteCourseArrays() {
+        let isNine     = match.games?.contains("holes_9") == true
+        let storedPars: [Int]? = mySide == "A" ? match.parsB : match.parsA
+        let storedHcs:  [Int]? = mySide == "A" ? match.hcsB  : match.hcsA
+        if let p = storedPars, let h = storedHcs,
+           LiveNassauViewController.courseArraysUsable(pars: p, hcs: h, matchIsNineHole: isNine) {
+            remotePars = p
+            remoteHCs  = h
+            return
+        }
+        let name = remoteCourseName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let norm = { (s: String) in s.lowercased() }
+        if let profile = CourseLibrary.shared.courses.first(where: { norm($0.name) == norm(name) }) {
+            remotePars = profile.pars
+            remoteHCs  = profile.hcs
+        } else {
+            remotePars = []
+            remoteHCs  = []
+        }
     }
 
     private func buildPairingMaps() {
@@ -469,9 +495,19 @@ final class LiveBestBallViewController: UIViewController {
         aT1: BestBallPlayer, aT2: BestBallPlayer,
         bT1: BestBallPlayer, bT2: BestBallPlayer
     ) -> RemoteBestBallEngine.PairedHoleInput {
-        // HC rank for local course players — always use localHCs
-        let localHCRankA = mySide == "A" ? (localHCs[safe: hA-1] ?? pairRank) : hcFromEntry("A","1",hA, fallback: pairRank)
-        let localHCRankB = mySide == "B" ? (localHCs[safe: hB-1] ?? pairRank) : hcFromEntry("B","1",hB, fallback: pairRank)
+        let localHCRankA: Int
+        let localHCRankB: Int
+        if mySide == "A" {
+            localHCRankA = localHCs[safe: hA-1] ?? pairRank
+            // Remote side B: prefer stored remoteHCs, fall back to entry HC
+            let storedB = remoteHCs.isEmpty ? nil : remoteHCs[safe: hB-1]
+            localHCRankB = (storedB != nil && storedB! > 0) ? storedB! : hcFromEntry("B","1",hB, fallback: pairRank)
+        } else {
+            // Remote side A: prefer stored remoteHCs, fall back to entry HC
+            let storedA = remoteHCs.isEmpty ? nil : remoteHCs[safe: hA-1]
+            localHCRankA = (storedA != nil && storedA! > 0) ? storedA! : hcFromEntry("A","1",hA, fallback: pairRank)
+            localHCRankB = localHCs[safe: hB-1] ?? pairRank
+        }
 
         // Both players on the same course share the same HC rank for that hole
         return RemoteBestBallEngine.PairedHoleInput(
@@ -496,7 +532,11 @@ final class LiveBestBallViewController: UIViewController {
         } else {
             let ph = pairIdx.flatMap { pairingIndexToRemoteHole[$0] } ?? 0
             let pairRankFallback = pairIdx.map { ($0 % 9) + 1 } ?? localHole
-            rank = hcFromEntry(player.side, player.team, ph, fallback: pairRankFallback)
+            // Prefer stored remoteHCs; fall back to per-score handicap
+            let storedRank = ph > 0 && !remoteHCs.isEmpty ? remoteHCs[safe: ph - 1] : nil
+            rank = (storedRank != nil && storedRank! > 0)
+                ? storedRank!
+                : hcFromEntry(player.side, player.team, ph, fallback: pairRankFallback)
         }
         return BestBallEngine.rawStrokes(effectiveHC: player.playingHc, holeRank: rank)
     }
@@ -552,8 +592,12 @@ final class LiveBestBallViewController: UIViewController {
     private var oppCourseMissingFromLibrary: Bool {
         let name = remoteCourseName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty && name != "Remote" else { return false }
-        let norm = { (s: String) in s.lowercased() }
-        return CourseLibrary.shared.courses.first { norm($0.name) == norm(name) } == nil
+        let storedPars: [Int]? = mySide == "A" ? match.parsB : match.parsA
+        let storedHcs:  [Int]? = mySide == "A" ? match.hcsB  : match.hcsA
+        let isNine = match.games?.contains("holes_9") == true
+        return !LiveNassauViewController.oppCourseDataPresent(
+            storedPars: storedPars, storedHcs: storedHcs,
+            courseName: name, matchIsNineHole: isNine)
     }
 
     private var matchIsEnded: Bool { match.status == "archived" }
@@ -598,7 +642,7 @@ final class LiveBestBallViewController: UIViewController {
         let freshMatch = try? await matchFetch
         await MainActor.run {
             rawRemoteScores = rows
-            if let m = freshMatch { match = m }
+            if let m = freshMatch { match = m; refreshRemoteCourseArrays() }
             for row in rows {
                 let k = key(row.side, row.team, row.hole)
                 var e = allEntries[k] ?? HoleEntry()

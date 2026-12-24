@@ -269,18 +269,46 @@ final class LiveNassauViewController: UIViewController {
         return !hostRaw.isEmpty && hostRaw.lowercased() == myName.lowercased()
     }
 
-    // True when the opponent's course isn't in the local CourseLibrary.
+    // True when the opponent's course data isn't available (not in local library and no stored arrays).
     // Used to gate result display until both players finish the nine.
     private var oppCourseMissingFromLibrary: Bool {
         guard !isSameCourse else { return false }
+        let storedPars = amHost ? match?.parsB : match?.parsA
+        let storedHcs  = amHost ? match?.hcsB  : match?.hcsA
         let name = (amHost ? (match?.courseB ?? "") : (match?.courseA ?? ""))
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return false }
-        let norm = { (s: String) in s.lowercased() }
-        return CourseLibrary.shared.courses.first { norm($0.name) == norm(name) } == nil
+        let isNine = match?.games?.contains("holes_9") == true
+        return !Self.oppCourseDataPresent(storedPars: storedPars, storedHcs: storedHcs,
+                                          courseName: name, matchIsNineHole: isNine)
     }
 
     private var matchIsEnded: Bool { match?.status == "archived" }
+
+    // Returns true when stored pars/hcs are structurally valid: length 9 or 18,
+    // pars 3–6, HCs a permutation of 1…n.
+    static func isValidCourseArrays(pars: [Int], hcs: [Int]) -> Bool {
+        let n = pars.count
+        guard (n == 9 || n == 18), hcs.count == n else { return false }
+        guard pars.allSatisfy({ $0 >= 3 && $0 <= 6 }) else { return false }
+        return Set(hcs) == Set(1...n)
+    }
+
+    // Returns true when stored arrays are valid AND appropriate for the match length.
+    // A 9-element array is treated as missing in an 18-hole match context.
+    static func courseArraysUsable(pars: [Int], hcs: [Int], matchIsNineHole: Bool) -> Bool {
+        guard isValidCourseArrays(pars: pars, hcs: hcs) else { return false }
+        return matchIsNineHole || pars.count == 18
+    }
+
+    // Returns true when the opponent's course data is available via stored arrays or CourseLibrary.
+    static func oppCourseDataPresent(storedPars: [Int]?, storedHcs: [Int]?,
+                                      courseName: String, matchIsNineHole: Bool) -> Bool {
+        if let p = storedPars, let h = storedHcs,
+           courseArraysUsable(pars: p, hcs: h, matchIsNineHole: matchIsNineHole) { return true }
+        let norm = { (s: String) in s.lowercased() }
+        return CourseLibrary.shared.courses.first { norm($0.name) == norm(courseName) } != nil
+    }
 
     /// Pure predicate: returns true when a hidden nine should stay hidden.
     /// Extracted for unit testability — no UIKit or Supabase dependencies.
@@ -678,11 +706,29 @@ final class LiveNassauViewController: UIViewController {
         let oppDelta  = max(0, oppHc  - baseHC)
 
         // Look up each player's CourseProfile for par-relative hole comparison.
+        // Prefer stored arrays (agreed on at match time) over CourseLibrary lookup.
         let ownerCourseName = amHost ? (match?.courseA ?? "") : (match?.courseB ?? "")
         let oppCourseName   = amHost ? (match?.courseB ?? "") : (match?.courseA ?? "")
         func normCourse(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
-        let ownerProfile = CourseLibrary.shared.courses.first { normCourse($0.name) == normCourse(ownerCourseName) }
-        let oppProfile   = CourseLibrary.shared.courses.first { normCourse($0.name) == normCourse(oppCourseName)   }
+        let isNine = match?.games?.contains("holes_9") == true
+        let storedOwnerPars: [Int]? = amHost ? match?.parsA : match?.parsB
+        let storedOwnerHcs:  [Int]? = amHost ? match?.hcsA  : match?.hcsB
+        let storedOppPars:   [Int]? = amHost ? match?.parsB : match?.parsA
+        let storedOppHcs:    [Int]? = amHost ? match?.hcsB  : match?.hcsA
+        let ownerProfile: CourseProfile? = {
+            if let p = storedOwnerPars, let h = storedOwnerHcs,
+               Self.courseArraysUsable(pars: p, hcs: h, matchIsNineHole: isNine) {
+                return CourseProfile(name: ownerCourseName, pars: p, hcs: h)
+            }
+            return CourseLibrary.shared.courses.first { normCourse($0.name) == normCourse(ownerCourseName) }
+        }()
+        let oppProfile: CourseProfile? = {
+            if let p = storedOppPars, let h = storedOppHcs,
+               Self.courseArraysUsable(pars: p, hcs: h, matchIsNineHole: isNine) {
+                return CourseProfile(name: oppCourseName, pars: p, hcs: h)
+            }
+            return CourseLibrary.shared.courses.first { normCourse($0.name) == normCourse(oppCourseName) }
+        }()
 
         func makePairedHole(rank: Int, o: HoleScoreRecord?, p: HoleScoreRecord?,
                             knownHostIdx: Int? = nil, knownOppIdx: Int? = nil) -> PairedHole {

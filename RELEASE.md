@@ -78,25 +78,26 @@ What each one covers:
   `ai_summary_daily` from stub tables to the views prod has. All already
   present on prod.
 
-### 3c — Dry-run: confirm exactly four migrations will push
+### 3c — Dry-run: confirm exactly five migrations will push
 
 ```bash
 supabase db push --dry-run --linked
 ```
 
-Expected output — exactly these four, in this order:
+Expected output — exactly these five, in this order:
 
 ```
  • 20261201000000_course_snapshot.sql
  • 20261202000000_create_club_event_snapshot_rpc.sql
  • 20261203000000_setup_group_version_gate.sql
  • 20261204000000_course_source.sql
+ • 20261223000000_nassau_course_data.sql
 ```
 
 **If anything else appears in the dry-run output, stop.** Do not push.
 Investigate why the unexpected migration is listed before continuing.
 
-### 3d — Push the four new-feature migrations
+### 3d — Push the five new-feature migrations
 
 ```bash
 supabase db push --linked
@@ -110,6 +111,7 @@ What each migration does to prod's schema:
 | `20261202000000` | Drop 13-param `create_club_event`; replace with 15-param version (adds `p_course_pars`, `p_course_handicaps`) |
 | `20261203000000` | Rewrite `setup_club_event_group` and `submit_club_event_card` with build-80 app-version gate on `course_pars IS NOT NULL` |
 | `20261204000000` | `ADD COLUMN course_source TEXT NOT NULL DEFAULT 'builtin'`; replace with 16-param `create_club_event`; update version gate RPCs to check `course_source = 'imported'`; replace `group scorer insert/update score` RLS policies on `tournament_hole_scores` |
+| `20261223000000` | `ALTER TABLE matches ADD COLUMN pars_a INTEGER[], hcs_a INTEGER[], pars_b INTEGER[], hcs_b INTEGER[], host_hc INTEGER, joiner_hc INTEGER` |
 
 ### 3e — Re-link to staging when done
 
