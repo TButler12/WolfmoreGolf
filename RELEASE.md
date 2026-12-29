@@ -1,4 +1,4 @@
-# Release Checklist — custom-courses branch
+# Release Checklist — 3.4.0 (custom-courses branch)
 
 ## Step 1 — Back up prod
 
@@ -17,7 +17,8 @@ Before touching the production database, trigger a manual backup:
 >   would try to recreate tables that already exist and have live data.
 > * Before running `db push`, always run `--dry-run` first (see below).
 >   If the dry-run lists anything other than the five migrations in Step 2c,
->   **stop** and investigate before proceeding.
+>   **stop** and investigate before proceeding. (The Pick a Pro migration
+>   `20261229000000` belongs to the next release — it must not appear here.)
 > * Run the repair commands in Step 2b *before* `db push`. They must be
 >   recorded in `schema_migrations` first so `db push` skips them.
 
@@ -81,7 +82,7 @@ What each one covers:
 supabase db push --dry-run --linked
 ```
 
-Expected output — exactly these six, in this order:
+Expected output — exactly these five, in this order:
 
 ```
  • 20261201000000_course_snapshot.sql
@@ -89,13 +90,12 @@ Expected output — exactly these six, in this order:
  • 20261203000000_setup_group_version_gate.sql
  • 20261204000000_course_source.sql
  • 20261223000000_nassau_course_data.sql
- • 20261229000000_pick_a_pro_schema.sql
 ```
 
 **If anything else appears in the dry-run output, stop.** Do not push.
 Investigate why the unexpected migration is listed before continuing.
 
-### 2d — Push the six new-feature migrations
+### 2d — Push the five new-feature migrations
 
 ```bash
 supabase db push --linked
@@ -110,7 +110,6 @@ What each migration does to prod's schema:
 | `20261203000000` | Rewrite `setup_club_event_group` and `submit_club_event_card` with build-80 app-version gate on `course_pars IS NOT NULL` |
 | `20261204000000` | `ADD COLUMN course_source TEXT NOT NULL DEFAULT 'builtin'`; replace with 16-param `create_club_event`; update version gate RPCs to check `course_source = 'imported'`; replace `group scorer insert/update score` RLS policies on `tournament_hole_scores` |
 | `20261223000000` | `ALTER TABLE matches ADD COLUMN pars_a INTEGER[], hcs_a INTEGER[], pars_b INTEGER[], hcs_b INTEGER[], host_hc INTEGER, joiner_hc INTEGER` |
-| `20261229000000` | Pick a Pro schema: `CREATE TABLE tournament_pros`, `CREATE TABLE tournament_pro_hole_scores`; `ALTER TABLE tournament_events ADD COLUMN format, counting_rounds, points_scale, tour_event_name, tour_course_name, tour_pars, max_entries`; `ALTER TABLE tournament_players ADD COLUMN home_course_name, home_course_pars, home_course_hcs, pro_id, pro_assigned_at`; RLS on new tables + member home-course update policy |
 
 ### 2e — Re-link to staging when done
 
@@ -154,3 +153,43 @@ Plus handicap support, 9-hole match play fixes and new courses.
 - [ ] Create a Club Event with an imported course — confirm old builds are blocked with "Please update WolfMore Golf"
 - [ ] Go Live / Watch: confirm Live tab updates in real time (wolf_sessions + wolf_hole_results in realtime publication)
 - [ ] Event Board: confirm match_status appears correctly
+
+---
+
+# Next release — Pick a Pro Tournament
+
+## DB — prod migration (run after 3.4.0 is live)
+
+> Follow the same backup and link steps as above (Steps 1 and 2a).
+> No repair commands needed — `20261229000000` is a genuine new migration,
+> not a hand-applied one.
+
+### Dry-run: confirm exactly one migration will push
+
+```bash
+supabase db push --dry-run --linked
+```
+
+Expected output — exactly this one:
+
+```
+ • 20261229000000_pick_a_pro_schema.sql
+```
+
+**If anything else appears, stop and investigate before proceeding.**
+
+### Push
+
+```bash
+supabase db push --linked
+```
+
+| Migration | Change |
+|---|---|
+| `20261229000000` | `CREATE TABLE tournament_pros`, `CREATE TABLE tournament_pro_hole_scores`; `ALTER TABLE tournament_events ADD COLUMN format, counting_rounds, points_scale, tour_event_name, tour_course_name, tour_pars, max_entries`; `ALTER TABLE tournament_players ADD COLUMN home_course_name, home_course_pars, home_course_hcs, pro_id, pro_assigned_at`; RLS on new tables + member home-course update policy |
+
+### Re-link to staging when done
+
+```bash
+supabase link --project-ref gzepjvibkcnmejizjmql --yes
+```
