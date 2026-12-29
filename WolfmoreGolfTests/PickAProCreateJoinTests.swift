@@ -207,4 +207,22 @@ final class PickAProCreateJoinTests: XCTestCase {
     func testCountingDisplay_both() {
         XCTAssertEqual(PickAProValidator.countingRoundsDisplay("both"), "Saturday & Sunday")
     }
+
+    // MARK: - Field screen join code
+
+    func testFieldScreen_codeSection_firstRowShowsJoinCode() {
+        let code = "K7P2QX"
+        let event = ClubEventRecord(
+            id: UUID(), code: code, name: "Test Tournament", organizerDeviceId: "device-test",
+            numDays: 1, status: "setup", format: "pick_a_pro"
+        )
+        let vc = PickAProFieldViewController(event: event)
+        vc.loadViewIfNeeded()
+        // Call the data source directly — no window needed for configuration checks.
+        let cell = vc.tableView(vc.tableView, cellForRowAt: IndexPath(row: 0, section: 0))
+        guard let cfg = cell.contentConfiguration as? UIListContentConfiguration else {
+            XCTFail("Code cell should use UIListContentConfiguration"); return
+        }
+        XCTAssertEqual(cfg.text, code, "First row of join-code section must display the tournament code")
+    }
 }

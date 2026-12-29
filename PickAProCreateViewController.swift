@@ -18,7 +18,7 @@ final class PickAProCreateViewController: UITableViewController {
         case details, tourPars, settings, scale, createBtn
     }
 
-    private let detailsRows  = ["Event Name", "Tour Event", "Tour Course"]
+    private let detailsLabels = ["Event name", "Tour event", "Tour course"]
     private let scaleRows    = ["Bogey or Worse", "Par", "Birdie", "Eagle", "Albatross"]
 
     // MARK: - Callback (set when embedded as a child VC; nil when pushed standalone)
@@ -69,14 +69,14 @@ final class PickAProCreateViewController: UITableViewController {
     }
 
     override func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
-        section == Section.scale.rawValue ? "WolfMore formula: max(0, par+1−net) capped at 4." : nil
+        section == Section.scale.rawValue ? "Par = 1 point. Each stroke better = +1. Bogey or worse = 0." : nil
     }
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         switch Section(rawValue: indexPath.section)! {
         case .details:
             let cell = tableView.dequeueReusableCell(withIdentifier: TextFieldCell.reuseID, for: indexPath) as! TextFieldCell
-            cell.configure(placeholder: detailsRows[indexPath.row]) { [weak self] text in
+            cell.configure(label: detailsLabels[indexPath.row]) { [weak self] text in
                 guard let self else { return }
                 switch indexPath.row {
                 case 0: self.eventName      = text
@@ -97,7 +97,7 @@ final class PickAProCreateViewController: UITableViewController {
         case .settings:
             if indexPath.row == 0 {
                 let cell = tableView.dequeueReusableCell(withIdentifier: "cell", for: indexPath)
-                cell.textLabel?.text = "Counting Rounds"
+                cell.textLabel?.text = "Counts"
                 let sc = UISegmentedControl(items: ["Saturday", "Sunday", "Both"])
                 sc.selectedSegmentIndex = ["sat","sun","both"].firstIndex(of: countingRounds) ?? 0
                 sc.addTarget(self, action: #selector(countingChanged(_:)), for: .valueChanged)
@@ -223,29 +223,43 @@ final class PickAProCreateViewController: UITableViewController {
 
 private final class TextFieldCell: UITableViewCell {
     static let reuseID = "TextFieldCell"
-    private let field = UITextField()
+    private let titleLabel = UILabel()
+    private let field      = UITextField()
     private var onChange: ((String) -> Void)?
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
-        field.translatesAutoresizingMaskIntoConstraints = false
+        selectionStyle = .none
+
+        titleLabel.font = .systemFont(ofSize: 17)
+        titleLabel.setContentHuggingPriority(.required, for: .horizontal)
+        titleLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+        titleLabel.translatesAutoresizingMaskIntoConstraints = false
+
         field.clearButtonMode = .whileEditing
+        field.textAlignment   = .right
         field.addTarget(self, action: #selector(textChanged), for: .editingChanged)
+        field.translatesAutoresizingMaskIntoConstraints = false
+
+        contentView.addSubview(titleLabel)
         contentView.addSubview(field)
         NSLayoutConstraint.activate([
-            field.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 16),
+            titleLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 16),
+            titleLabel.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
+
+            field.leadingAnchor.constraint(equalTo: titleLabel.trailingAnchor, constant: 12),
             field.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -16),
             field.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 12),
             field.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -12),
         ])
-        selectionStyle = .none
     }
     required init?(coder: NSCoder) { fatalError() }
 
-    func configure(placeholder: String, onChange: @escaping (String) -> Void) {
-        field.placeholder = placeholder
-        self.onChange = onChange
-        field.text = ""
+    func configure(label: String, placeholder: String = "", onChange: @escaping (String) -> Void) {
+        titleLabel.text   = label
+        field.placeholder = placeholder.isEmpty ? label : placeholder
+        self.onChange     = onChange
+        field.text        = ""
     }
 
     @objc private func textChanged() { onChange?(field.text ?? "") }

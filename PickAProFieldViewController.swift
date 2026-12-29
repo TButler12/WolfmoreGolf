@@ -9,18 +9,35 @@ final class PickAProFieldViewController: UITableViewController {
     private var event: ClubEventRecord
     private var roster: [PickAProPlayerRecord] = []
     private var isLoading = false
+    private var localGroupNames: Set<String> = []
 
     private var isOrganizer: Bool {
         event.organizerDeviceId == DeviceID.id
     }
-    private var groupSummary: [(name: String, count: Int)] {
-        PickAProValidator.groupSummary(from: roster)
+    private var combinedGroupSummary: [(name: String, count: Int)] {
+        var summary = PickAProValidator.groupSummary(from: roster)
+        for name in localGroupNames.sorted() {
+            if !summary.contains(where: { $0.name == name }) {
+                summary.append((name: name, count: 0))
+            }
+        }
+        return summary.sorted { $0.name < $1.name }
     }
 
     // MARK: - Sections
 
     private enum Section: Int, CaseIterable {
-        case code, info, members, groups
+        case code, info, members, groups, actions
+    }
+
+    // MARK: - Reuse IDs
+
+    private enum ReuseID {
+        static let code    = "codeCell"
+        static let buttons = "codeButtonsCell"
+        static let info    = "infoCell"
+        static let plain   = "plainCell"
+        static let member  = MemberCell.reuseID
     }
 
     // MARK: - Init
@@ -36,8 +53,11 @@ final class PickAProFieldViewController: UITableViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         title = event.name
-        tableView.register(UITableViewCell.self,   forCellReuseIdentifier: "plain")
-        tableView.register(MemberCell.self,        forCellReuseIdentifier: MemberCell.reuseID)
+        tableView.register(UITableViewCell.self,   forCellReuseIdentifier: ReuseID.code)
+        tableView.register(UITableViewCell.self,   forCellReuseIdentifier: ReuseID.info)
+        tableView.register(UITableViewCell.self,   forCellReuseIdentifier: ReuseID.plain)
+        tableView.register(CodeButtonsCell.self,   forCellReuseIdentifier: ReuseID.buttons)
+        tableView.register(MemberCell.self,        forCellReuseIdentifier: ReuseID.member)
         navigationItem.rightBarButtonItem = UIBarButtonItem(
             barButtonSystemItem: .action, target: self, action: #selector(shareTapped))
     }
@@ -68,14 +88,24 @@ final class PickAProFieldViewController: UITableViewController {
 
     // MARK: - UITableViewDataSource
 
-    override func numberOfSections(in tableView: UITableView) -> Int { Section.allCases.count }
+    override func numberOfSections(in tableView: UITableView) -> Int {
+        isOrganizer ? Section.allCases.count : Section.allCases.count - 1
+    }
 
     override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
         switch Section(rawValue: section)! {
-        case .code:    return 1
-        case .info:    return infoRows.count
-        case .members: return roster.count + (isOrganizer ? 1 : 0)  // +1 for Add row
-        case .groups:  return groupSummary.isEmpty ? 1 : groupSummary.count
+        case .code:
+            return 2  // code label + action buttons
+        case .info:
+            return infoRows.count
+        case .members:
+            if roster.isEmpty { return isOrganizer ? 2 : 1 }  // empty-state + (Add row)
+            return roster.count + (isOrganizer ? 1 : 0)
+        case .groups:
+            let gs = combinedGroupSummary
+            return (gs.isEmpty ? 1 : gs.count) + (isOrganizer ? 1 : 0)
+        case .actions:
+            return isOrganizer ? 4 : 0
         }
     }
 
@@ -85,6 +115,7 @@ final class PickAProFieldViewController: UITableViewController {
         case .info:    return "Tournament"
         case .members: return "Members (\(roster.count)/\(event.maxEntries))"
         case .groups:  return "Groups"
+        case .actions: return isOrganizer ? "Manage" : nil
         }
     }
 
@@ -92,57 +123,106 @@ final class PickAProFieldViewController: UITableViewController {
         var rows: [(String, String)] = []
         if let te = event.tourEventName, !te.isEmpty  { rows.append(("Tour Event", te)) }
         if let tc = event.tourCourseName, !tc.isEmpty { rows.append(("Tour Course", tc)) }
-        rows.append(("Counting", PickAProValidator.countingRoundsDisplay(event.countingRounds ?? "sat")))
+        rows.append(("Counts", PickAProValidator.countingRoundsDisplay(event.countingRounds ?? "sat")))
         rows.append(("Status", statusDisplay(event.status)))
         return rows
     }
+
+    private let actionTitles = ["Pros", "Assign Pros", "Pro Scores", "Leaderboard"]
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         switch Section(rawValue: indexPath.section)! {
 
         case .code:
-            let cell = tableView.dequeueReusableCell(withIdentifier: "plain", for: indexPath)
-            cell.textLabel?.text = event.code
-            cell.textLabel?.font = UIFont.monospacedSystemFont(ofSize: 28, weight: .bold)
-            cell.textLabel?.textAlignment = .center
-            cell.accessoryType = .none
-            return cell
+            if indexPath.row == 0 {
+                let cell = tableView.dequeueReusableCell(withIdentifier: ReuseID.code, for: indexPath)
+                var cfg = cell.defaultContentConfiguration()
+                cfg.text = event.code
+                cfg.textProperties.font = UIFont.monospacedSystemFont(ofSize: 32, weight: .bold)
+                cfg.textProperties.alignment = .center
+                cell.contentConfiguration = cfg
+                cell.selectionStyle = .default
+                cell.accessoryType = .none
+                return cell
+            } else {
+                let cell = tableView.dequeueReusableCell(withIdentifier: ReuseID.buttons, for: indexPath) as! CodeButtonsCell
+                cell.onCopy  = { [weak self] in self?.copyCode() }
+                cell.onShare = { [weak self] in self?.shareTapped() }
+                cell.onQR    = { [weak self] in self?.showQR() }
+                return cell
+            }
 
         case .info:
             let row = infoRows[indexPath.row]
-            let cell = tableView.dequeueReusableCell(withIdentifier: "plain", for: indexPath)
-            cell.textLabel?.text = row.label
-            cell.detailTextLabel?.text = row.value
-            cell.selectionStyle = .none
+            let cell = tableView.dequeueReusableCell(withIdentifier: ReuseID.info, for: indexPath)
             var cfg = UIListContentConfiguration.valueCell()
             cfg.text = row.label
             cfg.secondaryText = row.value
             cell.contentConfiguration = cfg
+            cell.selectionStyle = .none
             return cell
 
         case .members:
-            if indexPath.row == roster.count {
-                // "Add Member" row (organizer only)
-                let cell = tableView.dequeueReusableCell(withIdentifier: "plain", for: indexPath)
-                cell.textLabel?.text = "Add Member by Hand…"
-                cell.textLabel?.textColor = .systemBlue
+            let addRow = roster.isEmpty ? 1 : roster.count
+            if roster.isEmpty && indexPath.row == 0 {
+                let cell = tableView.dequeueReusableCell(withIdentifier: ReuseID.plain, for: indexPath)
+                var cfg = cell.defaultContentConfiguration()
+                cfg.text = "No members yet — share the code above"
+                cfg.textProperties.color = .secondaryLabel
+                cell.contentConfiguration = cfg
+                cell.selectionStyle = .none
                 return cell
             }
-            let cell = tableView.dequeueReusableCell(withIdentifier: MemberCell.reuseID, for: indexPath) as! MemberCell
+            if isOrganizer && indexPath.row == addRow {
+                let cell = tableView.dequeueReusableCell(withIdentifier: ReuseID.plain, for: indexPath)
+                var cfg = cell.defaultContentConfiguration()
+                cfg.text = "Add Member by Hand…"
+                cfg.textProperties.color = .systemBlue
+                cell.contentConfiguration = cfg
+                return cell
+            }
+            let cell = tableView.dequeueReusableCell(withIdentifier: ReuseID.member, for: indexPath) as! MemberCell
             cell.configure(with: roster[indexPath.row])
             return cell
 
         case .groups:
-            let cell = tableView.dequeueReusableCell(withIdentifier: "plain", for: indexPath)
-            if groupSummary.isEmpty {
-                cell.textLabel?.text = isOrganizer ? "No groups yet — assign members via member rows" : "No groups"
-                cell.textLabel?.textColor = .secondaryLabel
-                cell.selectionStyle = .none
-            } else {
-                let g = groupSummary[indexPath.row]
-                cell.textLabel?.text = "\(g.name)  (\(g.count))"
-                cell.selectionStyle = .none
+            let gs = combinedGroupSummary
+            let addRow = gs.isEmpty ? 1 : gs.count
+            if isOrganizer && indexPath.row == addRow {
+                let cell = tableView.dequeueReusableCell(withIdentifier: ReuseID.plain, for: indexPath)
+                var cfg = cell.defaultContentConfiguration()
+                cfg.text = "Add Group…"
+                cfg.textProperties.color = .systemBlue
+                cell.contentConfiguration = cfg
+                return cell
             }
+            if gs.isEmpty {
+                let cell = tableView.dequeueReusableCell(withIdentifier: ReuseID.plain, for: indexPath)
+                var cfg = cell.defaultContentConfiguration()
+                let hint = isOrganizer
+                    ? "No groups yet — tap a member row to assign them to a group"
+                    : "No groups"
+                cfg.text = hint
+                cfg.textProperties.color = .secondaryLabel
+                cfg.textProperties.numberOfLines = 0
+                cell.contentConfiguration = cfg
+                cell.selectionStyle = .none
+                return cell
+            }
+            let g = gs[indexPath.row]
+            let cell = tableView.dequeueReusableCell(withIdentifier: ReuseID.plain, for: indexPath)
+            var cfg = cell.defaultContentConfiguration()
+            cfg.text = "\(g.name)  (\(g.count))"
+            cell.contentConfiguration = cfg
+            cell.selectionStyle = .none
+            return cell
+
+        case .actions:
+            let cell = tableView.dequeueReusableCell(withIdentifier: ReuseID.plain, for: indexPath)
+            var cfg = cell.defaultContentConfiguration()
+            cfg.text = actionTitles[indexPath.row]
+            cell.contentConfiguration = cfg
+            cell.accessoryType = .disclosureIndicator
             return cell
         }
     }
@@ -152,13 +232,16 @@ final class PickAProFieldViewController: UITableViewController {
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
         switch Section(rawValue: indexPath.section)! {
-        case .code:
-            UIPasteboard.general.string = event.code
-            showBanner("Code copied")
-        case .members where indexPath.row == roster.count:
+        case .code where indexPath.row == 0:
+            copyCode()
+        case .members where indexPath.row == (roster.isEmpty ? 1 : roster.count) && isOrganizer:
             addMemberByHand()
-        case .members:
+        case .members where !roster.isEmpty:
             if isOrganizer { memberActionSheet(for: roster[indexPath.row], at: indexPath) }
+        case .groups where isOrganizer && indexPath.row == (combinedGroupSummary.isEmpty ? 1 : combinedGroupSummary.count):
+            addGroupTapped()
+        case .actions:
+            showComingSoon(actionTitles[indexPath.row])
         default: break
         }
     }
@@ -169,12 +252,27 @@ final class PickAProFieldViewController: UITableViewController {
     ) -> UISwipeActionsConfiguration? {
         guard isOrganizer,
               indexPath.section == Section.members.rawValue,
+              !roster.isEmpty,
               indexPath.row < roster.count else { return nil }
         let remove = UIContextualAction(style: .destructive, title: "Remove") { [weak self] _, _, done in
             self?.confirmRemove(at: indexPath)
             done(true)
         }
         return UISwipeActionsConfiguration(actions: [remove])
+    }
+
+    // MARK: - Code Actions
+
+    private func copyCode() {
+        UIPasteboard.general.string = event.code
+        showBanner("Copied")
+    }
+
+    private func showQR() {
+        let url = ShareLinks.joinClubEvent(code: event.code)
+        let vc = QRCodeViewController(url: url, codeText: event.code)
+        let nav = UINavigationController(rootViewController: vc)
+        present(nav, animated: true)
     }
 
     // MARK: - Organizer Actions
@@ -186,6 +284,26 @@ final class PickAProFieldViewController: UITableViewController {
         let vc = UIActivityViewController(activityItems: [link, text], applicationActivities: nil)
         vc.popoverPresentationController?.barButtonItem = navigationItem.rightBarButtonItem
         present(vc, animated: true)
+    }
+
+    private func addGroupTapped() {
+        let ac = UIAlertController(title: "New Group", message: "Enter a name (e.g. 'A Flight', 'Group 1')", preferredStyle: .alert)
+        ac.addTextField { $0.placeholder = "Group name" }
+        ac.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        ac.addAction(UIAlertAction(title: "Add", style: .default) { [weak self, weak ac] _ in
+            guard let self else { return }
+            let name = (ac?.textFields?.first?.text ?? "").trimmingCharacters(in: .whitespaces)
+            guard !name.isEmpty else { return }
+            self.localGroupNames.insert(name)
+            self.tableView.reloadSections([Section.groups.rawValue], with: .automatic)
+        })
+        present(ac, animated: true)
+    }
+
+    private func showComingSoon(_ feature: String) {
+        let ac = UIAlertController(title: feature, message: "Coming in a future update.", preferredStyle: .alert)
+        ac.addAction(UIAlertAction(title: "OK", style: .default))
+        present(ac, animated: true)
     }
 
     private func addMemberByHand() {
@@ -243,7 +361,7 @@ final class PickAProFieldViewController: UITableViewController {
 
     private func changeGroupSheet(for player: PickAProPlayerRecord, at indexPath: IndexPath) {
         let sheet = UIAlertController(title: "Assign to Group", message: nil, preferredStyle: .actionSheet)
-        for g in groupSummary {
+        for g in combinedGroupSummary {
             sheet.addAction(UIAlertAction(title: g.name, style: .default) { [weak self] _ in
                 self?.setGroup(g.name, for: player, at: indexPath)
             })
@@ -263,7 +381,7 @@ final class PickAProFieldViewController: UITableViewController {
         ac.addTextField { $0.placeholder = "Group name" }
         ac.addAction(UIAlertAction(title: "Cancel", style: .cancel))
         ac.addAction(UIAlertAction(title: "Assign", style: .default) { [weak self, weak ac] _ in
-            let name = ac?.textFields?.first?.text?.trimmingCharacters(in: .whitespaces) ?? ""
+            let name = (ac?.textFields?.first?.text ?? "").trimmingCharacters(in: .whitespaces)
             guard !name.isEmpty else { return }
             self?.setGroup(name, for: player, at: indexPath)
         })
@@ -345,11 +463,70 @@ final class PickAProFieldViewController: UITableViewController {
         NSLayoutConstraint.activate([
             banner.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             banner.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -16),
-            banner.widthAnchor.constraint(greaterThanOrEqualToConstant: 120),
+            banner.widthAnchor.constraint(greaterThanOrEqualToConstant: 100),
             banner.heightAnchor.constraint(equalToConstant: 36),
         ])
-        UIView.animate(withDuration: 0.3, delay: 1.2, options: [], animations: { banner.alpha = 0 }) { _ in banner.removeFromSuperview() }
+        UIView.animate(withDuration: 0.3, delay: 1.2, options: [], animations: { banner.alpha = 0 }) { _ in
+            banner.removeFromSuperview()
+        }
     }
+}
+
+// MARK: - CodeButtonsCell
+
+private final class CodeButtonsCell: UITableViewCell {
+    static let reuseID = "CodeButtonsCell"
+
+    var onCopy:  (() -> Void)?
+    var onShare: (() -> Void)?
+    var onQR:    (() -> Void)?
+
+    private let copyButton  = UIButton(type: .system)
+    private let shareButton = UIButton(type: .system)
+    private let qrButton    = UIButton(type: .system)
+
+    override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
+        super.init(style: style, reuseIdentifier: reuseIdentifier)
+        selectionStyle = .none
+
+        for (btn, title, icon) in [
+            (copyButton,  "Copy",    "doc.on.doc"),
+            (shareButton, "Share",   "square.and.arrow.up"),
+            (qrButton,    "Show QR", "qrcode"),
+        ] as [(UIButton, String, String)] {
+            var cfg = UIButton.Configuration.tinted()
+            cfg.title = title
+            cfg.image = UIImage(systemName: icon)
+            cfg.imagePadding = 4
+            cfg.cornerStyle = .medium
+            btn.configuration = cfg
+            btn.translatesAutoresizingMaskIntoConstraints = false
+        }
+
+        copyButton.addTarget(self,  action: #selector(copyTapped),  for: .touchUpInside)
+        shareButton.addTarget(self, action: #selector(shareTapped), for: .touchUpInside)
+        qrButton.addTarget(self,    action: #selector(qrTapped),    for: .touchUpInside)
+
+        let stack = UIStackView(arrangedSubviews: [copyButton, shareButton, qrButton])
+        stack.axis = .horizontal
+        stack.distribution = .fillEqually
+        stack.spacing = 8
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 16),
+            stack.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -16),
+            stack.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 8),
+            stack.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -8),
+            stack.heightAnchor.constraint(equalToConstant: 44),
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    @objc private func copyTapped()  { onCopy?() }
+    @objc private func shareTapped() { onShare?() }
+    @objc private func qrTapped()    { onQR?() }
 }
 
 // MARK: - MemberCell
@@ -373,3 +550,72 @@ private final class MemberCell: UITableViewCell {
     }
 }
 
+// MARK: - QRCodeViewController
+
+private final class QRCodeViewController: UIViewController {
+
+    private let url:      String
+    private let codeText: String
+
+    init(url: String, codeText: String) {
+        self.url      = url
+        self.codeText = codeText
+        super.init(nibName: nil, bundle: nil)
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .white
+        navigationItem.leftBarButtonItem = UIBarButtonItem(
+            barButtonSystemItem: .close, target: self, action: #selector(closeTapped))
+        title = "Scan to Join"
+
+        let imageView = UIImageView()
+        imageView.contentMode = .scaleAspectFit
+        imageView.layer.magnificationFilter = .nearest
+        imageView.image = generateQR()
+        imageView.translatesAutoresizingMaskIntoConstraints = false
+
+        let label = UILabel()
+        label.text = codeText
+        label.font = UIFont.monospacedSystemFont(ofSize: 28, weight: .bold)
+        label.textAlignment = .center
+        label.translatesAutoresizingMaskIntoConstraints = false
+
+        let hint = UILabel()
+        hint.text = "Scan to open the join screen"
+        hint.font = .preferredFont(forTextStyle: .footnote)
+        hint.textColor = .secondaryLabel
+        hint.textAlignment = .center
+        hint.translatesAutoresizingMaskIntoConstraints = false
+
+        let stack = UIStackView(arrangedSubviews: [imageView, label, hint])
+        stack.axis = .vertical
+        stack.spacing = 12
+        stack.alignment = .center
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(stack)
+        NSLayoutConstraint.activate([
+            imageView.widthAnchor.constraint(equalToConstant: 280),
+            imageView.heightAnchor.constraint(equalToConstant: 280),
+            stack.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            stack.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            stack.leadingAnchor.constraint(greaterThanOrEqualTo: view.leadingAnchor, constant: 32),
+            stack.trailingAnchor.constraint(lessThanOrEqualTo: view.trailingAnchor, constant: -32),
+        ])
+    }
+
+    @objc private func closeTapped() { dismiss(animated: true) }
+
+    private func generateQR() -> UIImage? {
+        guard let filter = CIFilter(name: "CIQRCodeGenerator") else { return nil }
+        filter.setValue(url.data(using: .utf8), forKey: "inputMessage")
+        filter.setValue("H", forKey: "inputCorrectionLevel")
+        guard let output = filter.outputImage else { return nil }
+        let scale = 280.0 / output.extent.width
+        let scaled = output.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        guard let cgImage = CIContext().createCGImage(scaled, from: scaled.extent) else { return nil }
+        return UIImage(cgImage: cgImage)
+    }
+}
