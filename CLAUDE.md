@@ -65,3 +65,41 @@ Real Remote Nassau scoring lives entirely in **`LiveNassauViewController`**, rea
 - Presses per nine: 1, 2, 3, or unlimited (default 1)
 - Optional 18-hole overall press
 - All of the above are local-only settings; remote Nassau has no presses by design
+
+## Pick a Pro Tournament — Spec
+
+### Format
+Each team = 1 club member + 1 assigned tour pro. Up to 60 members per tournament.
+
+- **Member** plays NET Stableford at their home course.
+- **Pro** plays GROSS Stableford at the tour course.
+- **Team points per hole** = member points + pro points.
+
+**Points formula:** `max(0, par + 1 − net)` capped at 4.
+- Bogey or worse = 0, Par = 1, Birdie = 2, Eagle = 3, Albatross = 4.
+- This is NOT standard Stableford (`par + 2 − net`).
+
+**Counting days:** Sat only, Sun only, or Both (organizer chooses at creation).
+**Tiebreaker:** back 9 → last 6 → last 3 → last hole.
+**Leaderboard:** NOT live. No money.
+
+### Architecture
+- **Backend:** Club Events table (`tournament_events`) with `format = 'pick_a_pro'` discriminator — keeps existing Club Events unaffected.
+- **Entry point:** `RemoteMatchesViewController` "+" action sheet + a Tournaments section in the list. NOT a segment inside `RemoteMatchSetupViewController`.
+- **Per-member home course** stored at join time (locked once pros are assigned). Stored as `home_course_name`, `home_course_pars`, `home_course_hcs` on `tournament_players`.
+- **Score entry:** Post-round card entry only (v1). "Import from today's round" reads from local `GameManager` / `wolf_hole_results`. No third GameManager slot needed. No live scoring.
+- **Pro scores:** Organizer enters manually after each round.
+- **Pro assignment:** Organizer assigns pros Friday after cut via organizer screen.
+- **Leaderboard visibility:** Members who have the join code only.
+
+### Required DB migrations (new tables / columns — SQL review required before any schema change)
+- `tournament_events`: add `format TEXT NOT NULL DEFAULT 'club_event'`
+- `tournament_players`: add `home_course_name TEXT`, `home_course_pars INTEGER[]`, `home_course_hcs INTEGER[]`
+- New table `tournament_pros` — tour pros available to assign (name, world ranking or similar)
+- New table `tournament_pro_assignments` — maps `(tournament_id, player_id, pro_id, round)`
+- New table or column for pro hole scores per round
+
+### Notes
+- `tournament_rules` payout columns are inapplicable (no money) — leave as dead columns, don't delete.
+- "By group" leaderboard dimension: existing groups are scoring groups (`group_code`); if flights/divisions are needed that is a new concept — defer until needed.
+- "Import from today's round" has no existing code path; bridge between `wolf_hole_results`/local GameManager and `tournament_hole_scores` is new work.

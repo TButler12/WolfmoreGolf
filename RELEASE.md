@@ -81,7 +81,7 @@ What each one covers:
 supabase db push --dry-run --linked
 ```
 
-Expected output — exactly these five, in this order:
+Expected output — exactly these six, in this order:
 
 ```
  • 20261201000000_course_snapshot.sql
@@ -89,12 +89,13 @@ Expected output — exactly these five, in this order:
  • 20261203000000_setup_group_version_gate.sql
  • 20261204000000_course_source.sql
  • 20261223000000_nassau_course_data.sql
+ • 20261229000000_pick_a_pro_schema.sql
 ```
 
 **If anything else appears in the dry-run output, stop.** Do not push.
 Investigate why the unexpected migration is listed before continuing.
 
-### 2d — Push the five new-feature migrations
+### 2d — Push the six new-feature migrations
 
 ```bash
 supabase db push --linked
@@ -109,6 +110,7 @@ What each migration does to prod's schema:
 | `20261203000000` | Rewrite `setup_club_event_group` and `submit_club_event_card` with build-80 app-version gate on `course_pars IS NOT NULL` |
 | `20261204000000` | `ADD COLUMN course_source TEXT NOT NULL DEFAULT 'builtin'`; replace with 16-param `create_club_event`; update version gate RPCs to check `course_source = 'imported'`; replace `group scorer insert/update score` RLS policies on `tournament_hole_scores` |
 | `20261223000000` | `ALTER TABLE matches ADD COLUMN pars_a INTEGER[], hcs_a INTEGER[], pars_b INTEGER[], hcs_b INTEGER[], host_hc INTEGER, joiner_hc INTEGER` |
+| `20261229000000` | Pick a Pro schema: `CREATE TABLE tournament_pros`, `CREATE TABLE tournament_pro_hole_scores`; `ALTER TABLE tournament_events ADD COLUMN format, counting_rounds, points_scale, tour_event_name, tour_course_name, tour_pars, max_entries`; `ALTER TABLE tournament_players ADD COLUMN home_course_name, home_course_pars, home_course_hcs, pro_id, pro_assigned_at`; RLS on new tables + member home-course update policy |
 
 ### 2e — Re-link to staging when done
 
