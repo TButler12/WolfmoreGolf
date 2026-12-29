@@ -1,21 +1,24 @@
 import UIKit
 
-// Container sheet for creating Remote Nassau or Remote Best Ball.
-// Embeds the two type-specific setup VCs as children; swapping is lossless
+// Container sheet for creating Remote Nassau, Remote Best Ball, or a Pick a Pro Tournament.
+// Embeds the type-specific setup VCs as children; swapping is lossless
 // (each child retains its state when hidden and re-shown).
 final class RemoteMatchSetupViewController: UIViewController {
 
     private let nassauVC:   RemoteNassauSetupViewController
     private let bestBallVC: RemoteBestBallSetupViewController? // nil when < 2 players
+    private let pickAProVC: PickAProCreateViewController
     private var activeChild: UIViewController?
 
-    private let segmentedControl = UISegmentedControl(items: ["Nassau 1v1", "Best Ball Nassau 2v2"])
+    private let segmentedControl = UISegmentedControl(items: ["Nassau 1v1", "Best Ball Nassau 2v2", "Pick a Pro"])
     private let contentView = UIView()
 
     init(nassauVC: RemoteNassauSetupViewController,
-         bestBallVC: RemoteBestBallSetupViewController?) {
+         bestBallVC: RemoteBestBallSetupViewController?,
+         pickAProVC: PickAProCreateViewController) {
         self.nassauVC   = nassauVC
         self.bestBallVC = bestBallVC
+        self.pickAProVC = pickAProVC
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -51,21 +54,24 @@ final class RemoteMatchSetupViewController: UIViewController {
     }
 
     @objc private func segmentChanged() {
-        if segmentedControl.selectedSegmentIndex == 0 {
+        switch segmentedControl.selectedSegmentIndex {
+        case 0:
             switchTo(nassauVC)
-            return
+        case 1:
+            guard let bb = bestBallVC else {
+                segmentedControl.selectedSegmentIndex = 0
+                let alert = UIAlertController(
+                    title: "Need 2 Players",
+                    message: "Start a round with at least 2 players to create a Best Ball match.",
+                    preferredStyle: .alert)
+                alert.addAction(UIAlertAction(title: "OK", style: .default))
+                present(alert, animated: true)
+                return
+            }
+            switchTo(bb)
+        default:
+            switchTo(pickAProVC)
         }
-        guard let bb = bestBallVC else {
-            segmentedControl.selectedSegmentIndex = 0
-            let alert = UIAlertController(
-                title: "Need 2 Players",
-                message: "Start a round with at least 2 players to create a Best Ball match.",
-                preferredStyle: .alert)
-            alert.addAction(UIAlertAction(title: "OK", style: .default))
-            present(alert, animated: true)
-            return
-        }
-        switchTo(bb)
     }
 
     @objc private func cancelTapped() {

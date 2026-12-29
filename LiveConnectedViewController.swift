@@ -339,7 +339,7 @@ final class LiveConnectedViewController: UITableViewController {
                 self?.openCalcutta()
             },
             CardItem(title: "Remote Match",
-                     subtitle: "Nassau or 2v2 best ball vs. another course",
+                     subtitle: "Nassau, 2v2 best ball, or Pick a Pro vs. another course",
                      icon: "flag.2.crossed.fill",
                      tint: wolfGreen) { [weak self] in
                 guard let self else { return }

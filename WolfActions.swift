@@ -243,7 +243,16 @@ enum WolfActions {
             bestBallVC = vc
         }
 
-        let container = RemoteMatchSetupViewController(nassauVC: nassauVC, bestBallVC: bestBallVC)
+        let pickAProVC = PickAProCreateViewController()
+        pickAProVC.onCreated = { [weak presenter] record in
+            guard let presenter else { return }
+            presenter.dismiss(animated: true) {
+                let fieldVC = PickAProFieldViewController(event: record)
+                presenter.navigationController?.pushViewController(fieldVC, animated: true)
+            }
+        }
+
+        let container = RemoteMatchSetupViewController(nassauVC: nassauVC, bestBallVC: bestBallVC, pickAProVC: pickAProVC)
         let nav = UINavigationController(rootViewController: container)
         if let sheet = nav.sheetPresentationController {
             sheet.detents = [.large()]
@@ -683,8 +692,8 @@ enum WolfActions {
         pm.recordUse(.remoteNassau)
         pm.nudgeIfNeeded(for: .remoteNassau, from: presenter)
         let prompt = UIAlertController(
-            title: "Join Match",
-            message: "Enter the 6-character match code",
+            title: "Join Match or Tournament",
+            message: "Enter the 6-character code",
             preferredStyle: .alert
         )
         prompt.addTextField { tf in
@@ -704,8 +713,8 @@ enum WolfActions {
 
     static func routeJoin(code: String, from presenter: UIViewController) {
         Task {
-            do {
-                let match = try await SupabaseService.shared.fetchMatch(code: code)
+            // Try remote_matches first (Nassau / Best Ball)
+            if let match = try? await SupabaseService.shared.fetchMatch(code: code) {
                 await MainActor.run {
                     let g          = GameManager.shared.currentGame
                     let courseName = g?.course.name ?? ""
@@ -731,8 +740,25 @@ enum WolfActions {
                         showJoinPlayerPicker(code: code, from: presenter)
                     }
                 }
-            } catch {
-                await MainActor.run { showLiveMatchError(error, code: code, from: presenter) }
+                return
+            }
+
+            // Try tournament_events (Pick a Pro)
+            if let event = try? await SupabaseService.shared.fetchClubEvent(code: code),
+               event.format == "pick_a_pro" {
+                await MainActor.run {
+                    let vc = ClubEventJoinViewController(prefillCode: code)
+                    let nav = UINavigationController(rootViewController: vc)
+                    presenter.present(nav, animated: true)
+                }
+                return
+            }
+
+            await MainActor.run {
+                let err = NSError(domain: "WolfmoreGolf", code: 404, userInfo: [
+                    NSLocalizedDescriptionKey: "No match or tournament found with code \(code)."
+                ])
+                showLiveMatchError(err, code: code, from: presenter)
             }
         }
     }

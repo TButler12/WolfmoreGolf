@@ -21,6 +21,10 @@ final class PickAProCreateViewController: UITableViewController {
     private let detailsRows  = ["Event Name", "Tour Event", "Tour Course"]
     private let scaleRows    = ["Bogey or Worse", "Par", "Birdie", "Eagle", "Albatross"]
 
+    // MARK: - Callback (set when embedded as a child VC; nil when pushed standalone)
+
+    var onCreated: ((ClubEventRecord) -> Void)?
+
     // MARK: - Init
 
     init() { super.init(style: .insetGrouped) }
@@ -128,7 +132,7 @@ final class PickAProCreateViewController: UITableViewController {
 
         case .createBtn:
             let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
-            cell.textLabel?.text = "Create Tournament"
+            cell.textLabel?.text = "Create Tournament & Share Code"
             cell.textLabel?.textAlignment = .center
             cell.textLabel?.textColor = .white
             cell.backgroundColor = UIColor(red: 0.10, green: 0.42, blue: 0.42, alpha: 1.0)
@@ -152,7 +156,11 @@ final class PickAProCreateViewController: UITableViewController {
     // MARK: - Actions
 
     @objc private func cancelTapped() {
-        navigationController?.popViewController(animated: true)
+        if let nav = navigationController, nav.viewControllers.count > 1 {
+            nav.popViewController(animated: true)
+        } else {
+            dismiss(animated: true)
+        }
     }
 
     @objc private func countingChanged(_ sc: UISegmentedControl) {
@@ -183,11 +191,15 @@ final class PickAProCreateViewController: UITableViewController {
                 )
                 await MainActor.run {
                     spinner.dismiss(animated: false) {
-                        let fieldVC = PickAProFieldViewController(event: record)
-                        guard let nav = self.navigationController else { return }
-                        var stack = nav.viewControllers
-                        stack[stack.count - 1] = fieldVC
-                        nav.setViewControllers(stack, animated: true)
+                        if let onCreated = self.onCreated {
+                            onCreated(record)
+                        } else {
+                            let fieldVC = PickAProFieldViewController(event: record)
+                            guard let nav = self.navigationController else { return }
+                            var stack = nav.viewControllers
+                            stack[stack.count - 1] = fieldVC
+                            nav.setViewControllers(stack, animated: true)
+                        }
                     }
                 }
             } catch {

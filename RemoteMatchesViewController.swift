@@ -7,14 +7,14 @@ import UIKit
 final class RemoteMatchesViewController: UIViewController {
 
     private let tableView = UITableView(frame: .zero, style: .insetGrouped)
-    private let segmentedControl = UISegmentedControl(items: ["1v1", "2v2", "Tournament"])
+    private let segmentedControl = UISegmentedControl(items: ["1v1", "2v2", "Pick a Pro"])
     private var todayMatches: [MatchRecord] = []
     private var pastMatches:  [MatchRecord] = []
     private var myTournaments: [PickAProTournamentRow] = []
     private var isLoading = false
     private var isTournamentsLoading = false
 
-    private var isTournamentTab: Bool { segmentedControl.selectedSegmentIndex == 2 }
+    private var isPickAProTab: Bool { segmentedControl.selectedSegmentIndex == 2 }
 
     // Match sections filtered to the active segment type
     private var allSections: [(header: String, rows: [MatchRecord], isPast: Bool)] {
@@ -98,13 +98,13 @@ final class RemoteMatchesViewController: UIViewController {
 
     @objc private func segmentChanged() {
         tableView.reloadData()
-        if isTournamentTab && myTournaments.isEmpty && !isTournamentsLoading {
+        if isPickAProTab && myTournaments.isEmpty && !isTournamentsLoading {
             loadTournaments()
         }
     }
 
     @objc private func newMatchTapped() {
-        if isTournamentTab { return }
+        if isPickAProTab { return }
         let sheet = UIAlertController(title: nil, message: nil, preferredStyle: .actionSheet)
         sheet.addAction(UIAlertAction(title: "New Nassau 1v1", style: .default) { [weak self] _ in
             guard let self else { return }
@@ -129,7 +129,7 @@ final class RemoteMatchesViewController: UIViewController {
         super.viewWillAppear(animated)
         isLoading = false
         loadMatches()
-        if isTournamentTab { loadTournaments() }
+        if isPickAProTab { loadTournaments() }
     }
 
     private func loadMatches() {
@@ -153,12 +153,12 @@ final class RemoteMatchesViewController: UIViewController {
                         (Self.parseSupabaseDate($0.createdAt ?? "") ?? .distantPast) < startOfToday
                     }
                     self.isLoading = false
-                    if !self.isTournamentTab { self.tableView.reloadData() }
+                    if !self.isPickAProTab { self.tableView.reloadData() }
                 }
             } catch {
                 await MainActor.run {
                     self.isLoading = false
-                    if !self.isTournamentTab {
+                    if !self.isPickAProTab {
                         self.showAlert(title: "Load Failed", message: error.localizedDescription)
                     }
                 }
@@ -176,12 +176,12 @@ final class RemoteMatchesViewController: UIViewController {
                 await MainActor.run {
                     self.myTournaments = rows
                     self.isTournamentsLoading = false
-                    if self.isTournamentTab { self.tableView.reloadData() }
+                    if self.isPickAProTab { self.tableView.reloadData() }
                 }
             } catch {
                 await MainActor.run {
                     self.isTournamentsLoading = false
-                    if self.isTournamentTab { self.tableView.reloadData() }
+                    if self.isPickAProTab { self.tableView.reloadData() }
                 }
             }
         }
@@ -275,30 +275,30 @@ final class RemoteMatchesViewController: UIViewController {
 extension RemoteMatchesViewController: UITableViewDataSource {
 
     func numberOfSections(in tableView: UITableView) -> Int {
-        if isTournamentTab { return tournamentSections.count }
+        if isPickAProTab { return tournamentSections.count }
         if isLoading || allSections.isEmpty { return 1 }
         return allSections.count
     }
 
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        if isTournamentTab { return tournamentSections[section].rows.count }
+        if isPickAProTab { return tournamentSections[section].rows.count }
         if isLoading || allSections.isEmpty { return 0 }
         return allSections[section].rows.count
     }
 
     func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
-        if isTournamentTab { return tournamentSections[section].header }
+        if isPickAProTab { return tournamentSections[section].header }
         if isLoading { return "Loading…" }
         if allSections.isEmpty { return "No Matches" }
         return allSections[section].header
     }
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        if isTournamentTab {
+        if isPickAProTab {
             switch tournamentSections[indexPath.section].rows[indexPath.row] {
             case .createButton:
                 let cell = tableView.dequeueReusableCell(withIdentifier: TournamentActionCell.reuseID, for: indexPath) as! TournamentActionCell
-                cell.configure(title: "Create Pro Tournament", systemImage: "plus.circle.fill",   tint: .systemGreen)
+                cell.configure(title: "Create Tournament", systemImage: "plus.circle.fill", tint: .systemGreen)
                 return cell
             case .joinButton:
                 let cell = tableView.dequeueReusableCell(withIdentifier: TournamentActionCell.reuseID, for: indexPath) as! TournamentActionCell
@@ -331,7 +331,7 @@ extension RemoteMatchesViewController: UITableViewDelegate {
 
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
-        if isTournamentTab {
+        if isPickAProTab {
             switch tournamentSections[indexPath.section].rows[indexPath.row] {
             case .createButton:
                 createTournamentTapped()
@@ -352,7 +352,7 @@ extension RemoteMatchesViewController: UITableViewDelegate {
         _ tableView: UITableView,
         trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath
     ) -> UISwipeActionsConfiguration? {
-        if isTournamentTab { return nil }
+        if isPickAProTab { return nil }
         let action = UIContextualAction(style: .destructive, title: "Remove") { [weak self] _, _, done in
             self?.removeMatch(at: indexPath)
             done(true)
