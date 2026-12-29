@@ -8,8 +8,13 @@ final class PickAProFieldViewController: UITableViewController {
 
     private var event: ClubEventRecord
     private var roster: [PickAProPlayerRecord] = []
+    private var pros: [TournamentPro] = []
     private var isLoading = false
     private var localGroupNames: Set<String> = []
+
+    private var proNameById: [UUID: String] {
+        Dictionary(uniqueKeysWithValues: pros.map { ($0.id, $0.name) })
+    }
 
     private var isOrganizer: Bool {
         event.organizerDeviceId == DeviceID.id
@@ -73,10 +78,15 @@ final class PickAProFieldViewController: UITableViewController {
         guard !isLoading else { return }
         isLoading = true
         Task {
+            async let rosterResult = SupabaseService.shared.fetchPickAProRoster(tournamentId: event.id)
+            async let prosResult   = SupabaseService.shared.fetchTournamentPros(tournamentId: event.id)
+            async let eventResult  = SupabaseService.shared.fetchPickAProEvent(id: event.id)
             do {
-                let rows = try await SupabaseService.shared.fetchPickAProRoster(tournamentId: event.id)
+                let (rows, proRows, updatedEvent) = try await (rosterResult, prosResult, eventResult)
                 await MainActor.run {
-                    self.roster = rows
+                    self.roster   = rows
+                    self.pros     = proRows
+                    self.event    = updatedEvent
                     self.isLoading = false
                     self.tableView.reloadData()
                 }
@@ -182,7 +192,11 @@ final class PickAProFieldViewController: UITableViewController {
                 return cell
             }
             let cell = tableView.dequeueReusableCell(withIdentifier: ReuseID.member, for: indexPath) as! MemberCell
-            cell.configure(with: roster[indexPath.row])
+            let member = roster[indexPath.row]
+            let proName: String? = event.assignmentLocked
+                ? member.proId.flatMap { proNameById[$0] }
+                : nil
+            cell.configure(with: member, proName: proName)
             return cell
 
         case .groups:
@@ -241,7 +255,11 @@ final class PickAProFieldViewController: UITableViewController {
         case .groups where isOrganizer && indexPath.row == (combinedGroupSummary.isEmpty ? 1 : combinedGroupSummary.count):
             addGroupTapped()
         case .actions:
-            showComingSoon(actionTitles[indexPath.row])
+            switch indexPath.row {
+            case 0: pushProsVC()
+            case 1: pushAssignVC()
+            default: showComingSoon(actionTitles[indexPath.row])
+            }
         default: break
         }
     }
@@ -298,6 +316,20 @@ final class PickAProFieldViewController: UITableViewController {
             self.tableView.reloadSections([Section.groups.rawValue], with: .automatic)
         })
         present(ac, animated: true)
+    }
+
+    private func pushProsVC() {
+        navigationController?.pushViewController(
+            PickAProProsViewController(event: event), animated: true)
+    }
+
+    private func pushAssignVC() {
+        let vc = PickAProAssignViewController(event: event)
+        vc.onEventUpdated = { [weak self] updated in
+            self?.event = updated
+            self?.tableView.reloadData()
+        }
+        navigationController?.pushViewController(vc, animated: true)
     }
 
     private func showComingSoon(_ feature: String) {
@@ -540,11 +572,12 @@ private final class MemberCell: UITableViewCell {
     }
     required init?(coder: NSCoder) { fatalError() }
 
-    func configure(with p: PickAProPlayerRecord) {
+    func configure(with p: PickAProPlayerRecord, proName: String? = nil) {
         textLabel?.text = p.playerName
         var parts = [p.displayHandicap]
         if let c = p.homeCourseName { parts.append(c) }
         if let g = p.group          { parts.append("[\(g)]") }
+        if let pn = proName         { parts.append(pn) }
         detailTextLabel?.text = parts.joined(separator: "  ·  ")
         detailTextLabel?.textColor = .secondaryLabel
     }

@@ -2398,6 +2398,85 @@ final class SupabaseService {
             .execute()
     }
 
+    // MARK: - Pick a Pro Pros
+
+    func fetchTournamentPros(tournamentId: UUID) async throws -> [TournamentPro] {
+        try await client
+            .from("tournament_pros")
+            .select()
+            .eq("tournament_id", value: tournamentId.uuidString)
+            .order("name")
+            .execute()
+            .value
+    }
+
+    func addTournamentPro(tournamentId: UUID, name: String) async throws -> TournamentPro {
+        struct Row: Encodable {
+            let tournament_id: String
+            let name: String
+        }
+        let rows: [TournamentPro] = try await client
+            .from("tournament_pros")
+            .insert(Row(tournament_id: tournamentId.uuidString, name: name))
+            .select()
+            .execute()
+            .value
+        guard let record = rows.first else {
+            throw NSError(domain: "PickAPro", code: 500,
+                          userInfo: [NSLocalizedDescriptionKey: "Add pro failed."])
+        }
+        return record
+    }
+
+    func deleteTournamentPro(proId: UUID) async throws {
+        try await client
+            .from("tournament_pros")
+            .delete()
+            .eq("id", value: proId.uuidString)
+            .execute()
+    }
+
+    // MARK: - Pick a Pro Assignments
+
+    func saveAssignments(tournamentId: UUID, assignments: [UUID: UUID?]) async throws {
+        struct Assignment: Encodable {
+            let player_id: String
+            let pro_id: String?
+        }
+        struct Params: Encodable {
+            let p_organizer_device_id: String
+            let p_tournament_id: String
+            let p_assignments: [Assignment]
+        }
+        let list = assignments.map { Assignment(player_id: $0.key.uuidString, pro_id: $0.value?.uuidString) }
+        guard !list.isEmpty else { return }
+        try await client
+            .rpc("set_pick_a_pro_assignments", params: Params(
+                p_organizer_device_id: DeviceID.id,
+                p_tournament_id: tournamentId.uuidString,
+                p_assignments: list
+            ))
+            .execute()
+    }
+
+    func lockAssignments(tournamentId: UUID) async throws {
+        struct Row: Encodable { let assignment_locked: Bool }
+        try await client
+            .from("tournament_events")
+            .update(Row(assignment_locked: true))
+            .eq("id", value: tournamentId.uuidString)
+            .execute()
+    }
+
+    func unlockAssignments(tournamentId: UUID) async throws {
+        struct Row: Encodable { let assignment_locked: Bool }
+        try await client
+            .from("tournament_events")
+            .update(Row(assignment_locked: false))
+            .eq("id", value: tournamentId.uuidString)
+            .execute()
+    }
+
     // MARK: - Pick a Pro Tournaments (list)
 
     func fetchMyPickAProTournaments(deviceId: String) async throws -> [PickAProTournamentRow] {

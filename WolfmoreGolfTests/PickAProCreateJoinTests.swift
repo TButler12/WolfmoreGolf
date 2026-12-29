@@ -210,6 +210,72 @@ final class PickAProCreateJoinTests: XCTestCase {
 
     // MARK: - Field screen join code
 
+    // MARK: - Random draw
+
+    private func makePro(name: String) -> TournamentPro {
+        TournamentPro(id: UUID(), tournamentId: UUID(), name: name)
+    }
+
+    func testRandomDraw_allMembersAssigned() {
+        let pros    = ["Scheffler", "McIlroy", "Fleetwood"].map { makePro(name: $0) }
+        let members = ["A", "B", "C", "D", "E"].map { makePlayer(name: $0, group: nil) }
+        let result  = PickAProValidator.randomDraw(members: members, pros: pros, existingAssignments: [:])
+        XCTAssertEqual(result.count, members.count)
+        for m in members { XCTAssertNotNil(result[m.id]) }
+    }
+
+    func testRandomDraw_allProIDsValid() {
+        let pros    = ["Pro A", "Pro B"].map { makePro(name: $0) }
+        let members = (0..<5).map { makePlayer(name: "M\($0)", group: nil) }
+        let proIds  = Set(pros.map { $0.id })
+        let result  = PickAProValidator.randomDraw(members: members, pros: pros, existingAssignments: [:])
+        for (_, proId) in result { XCTAssertTrue(proIds.contains(proId)) }
+    }
+
+    func testRandomDraw_equalCounts_eachProUsedOnce() {
+        let pros    = ["A", "B", "C"].map { makePro(name: $0) }
+        let members = ["X", "Y", "Z"].map { makePlayer(name: $0, group: nil) }
+        let result  = PickAProValidator.randomDraw(members: members, pros: pros, existingAssignments: [:])
+        let assignedIds = result.values.map { $0 }
+        XCTAssertEqual(Set(assignedIds).count, 3, "With equal count, each pro used exactly once")
+    }
+
+    func testRandomDraw_preservesExistingAssignments() {
+        let pros    = ["Pro1", "Pro2", "Pro3"].map { makePro(name: $0) }
+        let members = ["A", "B", "C"].map { makePlayer(name: $0, group: nil) }
+        let existing: [UUID: UUID] = [members[0].id: pros[0].id]
+        let result  = PickAProValidator.randomDraw(members: members, pros: pros, existingAssignments: existing)
+        XCTAssertEqual(result[members[0].id], pros[0].id, "Existing assignment must be preserved")
+        XCTAssertNotNil(result[members[1].id])
+        XCTAssertNotNil(result[members[2].id])
+    }
+
+    func testRandomDraw_emptyPros_returnsExisting() {
+        let members = ["A", "B"].map { makePlayer(name: $0, group: nil) }
+        let result  = PickAProValidator.randomDraw(members: members, pros: [], existingAssignments: [:])
+        XCTAssertTrue(result.isEmpty)
+    }
+
+    func testRandomDraw_emptyMembers_returnsExisting() {
+        let pros   = ["Pro"].map { makePro(name: $0) }
+        let result = PickAProValidator.randomDraw(members: [], pros: pros, existingAssignments: [:])
+        XCTAssertTrue(result.isEmpty)
+    }
+
+    func testRandomDraw_moreMemsThanPros_noExcessiveReuse() {
+        // 2 pros, 6 members → each pro used exactly 3 times
+        let pros    = ["Pro1", "Pro2"].map { makePro(name: $0) }
+        let members = (0..<6).map { makePlayer(name: "M\($0)", group: nil) }
+        let result  = PickAProValidator.randomDraw(members: members, pros: pros, existingAssignments: [:])
+        var countByPro: [UUID: Int] = [:]
+        for (_, proId) in result { countByPro[proId, default: 0] += 1 }
+        for (_, count) in countByPro {
+            XCTAssertLessThanOrEqual(count, 3, "With 2 pros and 6 members, each pro used at most 3 times")
+        }
+    }
+
+    // MARK: - Field screen join code
+
     func testFieldScreen_codeSection_firstRowShowsJoinCode() {
         let code = "K7P2QX"
         let event = ClubEventRecord(

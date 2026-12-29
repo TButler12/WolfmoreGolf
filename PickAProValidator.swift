@@ -72,6 +72,34 @@ enum PickAProValidator {
         return tally.map { ($0.key, $0.value) }.sorted { $0.name < $1.name }
     }
 
+    // MARK: Random Draw
+
+    /// Assigns unassigned members to pros, cycling through a fresh shuffled pool when
+    /// the pool is exhausted (guarantees no pro is reused until every pro has been used once).
+    /// Returns a merged map of all assignments — existing + newly drawn.
+    static func randomDraw(
+        members: [PickAProPlayerRecord],
+        pros: [TournamentPro],
+        existingAssignments: [UUID: UUID]
+    ) -> [UUID: UUID] {
+        let unassigned = members.filter { existingAssignments[$0.id] == nil }
+        guard !pros.isEmpty && !unassigned.isEmpty else { return existingAssignments }
+
+        var result = existingAssignments
+        var pool = pros.map { $0.id }.shuffled()
+        var poolIndex = 0
+
+        for member in unassigned.shuffled() {
+            if poolIndex >= pool.count {
+                pool = pros.map { $0.id }.shuffled()
+                poolIndex = 0
+            }
+            result[member.id] = pool[poolIndex]
+            poolIndex += 1
+        }
+        return result
+    }
+
     static func countingRoundsDisplay(_ value: String) -> String {
         switch value {
         case "sat":  return "Saturday"

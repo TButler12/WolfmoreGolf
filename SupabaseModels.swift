@@ -609,13 +609,14 @@ struct ClubEventRecord: Codable {
     let tourPars: [Int]?
     let countingRounds: String? // 'sat' | 'sun' | 'both'
     let maxEntries: Int         // DEFAULT 60
+    let assignmentLocked: Bool  // DEFAULT FALSE
 
     init(id: UUID, code: String, name: String, organizerDeviceId: String,
          courseName: String? = nil, teeSet: String? = nil, numDays: Int, status: String,
          coursePars: [Int]? = nil, courseHandicaps: [Int]? = nil, courseSource: String = "builtin",
          format: String = "standard",
          tourEventName: String? = nil, tourCourseName: String? = nil, tourPars: [Int]? = nil,
-         countingRounds: String? = nil, maxEntries: Int = 60) {
+         countingRounds: String? = nil, maxEntries: Int = 60, assignmentLocked: Bool = false) {
         self.id = id; self.code = code; self.name = name
         self.organizerDeviceId = organizerDeviceId
         self.courseName = courseName; self.teeSet = teeSet
@@ -624,7 +625,7 @@ struct ClubEventRecord: Codable {
         self.courseSource = courseSource; self.format = format
         self.tourEventName = tourEventName; self.tourCourseName = tourCourseName
         self.tourPars = tourPars; self.countingRounds = countingRounds
-        self.maxEntries = maxEntries
+        self.maxEntries = maxEntries; self.assignmentLocked = assignmentLocked
     }
 
     enum CodingKeys: String, CodingKey {
@@ -641,6 +642,7 @@ struct ClubEventRecord: Codable {
         case tourPars          = "tour_pars"
         case countingRounds    = "counting_rounds"
         case maxEntries        = "max_entries"
+        case assignmentLocked  = "assignment_locked"
     }
 
     init(from decoder: Decoder) throws {
@@ -662,6 +664,7 @@ struct ClubEventRecord: Codable {
         tourPars          = try? c.decode([Int].self,   forKey: .tourPars)
         countingRounds    = try? c.decode(String.self,  forKey: .countingRounds)
         maxEntries        = (try? c.decode(Int.self,    forKey: .maxEntries))    ?? 60
+        assignmentLocked  = (try? c.decode(Bool.self,   forKey: .assignmentLocked)) ?? false
     }
 }
 
@@ -735,6 +738,32 @@ struct PickAProTournamentRow {
     let status: String
     let isOrganizer: Bool
     let assignedProName: String?
+}
+
+struct TournamentPro: Codable, Identifiable {
+    let id: UUID
+    let tournamentId: UUID
+    let name: String
+    let madeCut: Bool
+
+    init(id: UUID, tournamentId: UUID, name: String, madeCut: Bool = true) {
+        self.id = id; self.tournamentId = tournamentId
+        self.name = name; self.madeCut = madeCut
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, name
+        case tournamentId = "tournament_id"
+        case madeCut      = "made_cut"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id           = try  c.decode(UUID.self,   forKey: .id)
+        tournamentId = try  c.decode(UUID.self,   forKey: .tournamentId)
+        name         = try  c.decode(String.self, forKey: .name)
+        madeCut      = (try? c.decode(Bool.self,  forKey: .madeCut)) ?? true
+    }
 }
 
 struct PickAProPlayerRecord: Codable, Identifiable {
