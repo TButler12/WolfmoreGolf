@@ -2233,6 +2233,109 @@ final class SupabaseService {
             .execute()
             .value
     }
+
+    // MARK: - Pick a Pro Tournaments
+
+    func fetchMyPickAProTournaments(deviceId: String) async throws -> [PickAProTournamentRow] {
+        struct PlayerRef: Codable {
+            let tournamentId: UUID
+            let proId: UUID?
+            enum CodingKeys: String, CodingKey {
+                case tournamentId = "tournament_id"
+                case proId        = "pro_id"
+            }
+            init(from decoder: Decoder) throws {
+                let c = try decoder.container(keyedBy: CodingKeys.self)
+                tournamentId = try  c.decode(UUID.self, forKey: .tournamentId)
+                proId        = try? c.decode(UUID.self, forKey: .proId)
+            }
+        }
+        struct TinyEvent: Codable {
+            let id: UUID
+            let name: String
+            let status: String
+            let organizerDeviceId: String
+            enum CodingKeys: String, CodingKey {
+                case id, name, status
+                case organizerDeviceId = "organizer_device_id"
+            }
+        }
+        struct TinyPro: Codable {
+            let id: UUID
+            let name: String
+        }
+
+        // 1. My player registrations
+        let playerRefs: [PlayerRef] = try await client
+            .from("tournament_players")
+            .select("tournament_id, pro_id")
+            .eq("player_device_id", value: deviceId)
+            .execute()
+            .value
+
+        let memberTournamentIds = playerRefs.map { $0.tournamentId.uuidString }
+
+        // 2. Events where I'm organizer
+        let organizerEvents: [TinyEvent] = try await client
+            .from("tournament_events")
+            .select("id, name, status, organizer_device_id")
+            .eq("format", value: "pick_a_pro")
+            .eq("organizer_device_id", value: deviceId)
+            .execute()
+            .value
+
+        // 3. Events where I'm a player
+        var memberEvents: [TinyEvent] = []
+        if !memberTournamentIds.isEmpty {
+            memberEvents = try await client
+                .from("tournament_events")
+                .select("id, name, status, organizer_device_id")
+                .eq("format", value: "pick_a_pro")
+                .in("id", values: memberTournamentIds)
+                .execute()
+                .value
+        }
+
+        // 4. Pro names for assigned pros
+        let proIds = playerRefs.compactMap { $0.proId?.uuidString }
+        var proNameById: [UUID: String] = [:]
+        if !proIds.isEmpty {
+            let pros: [TinyPro] = try await client
+                .from("tournament_pros")
+                .select("id, name")
+                .in("id", values: proIds)
+                .execute()
+                .value
+            for pro in pros { proNameById[pro.id] = pro.name }
+        }
+
+        var proIdByTournamentId: [UUID: UUID] = [:]
+        for ref in playerRefs {
+            if let proId = ref.proId { proIdByTournamentId[ref.tournamentId] = proId }
+        }
+
+        var seen: Set<UUID> = []
+        var result: [PickAProTournamentRow] = []
+
+        func add(_ event: TinyEvent, isOrganizer: Bool) {
+            guard !seen.contains(event.id) else { return }
+            seen.insert(event.id)
+            let proId   = proIdByTournamentId[event.id]
+            let proName = proId.flatMap { proNameById[$0] }
+            result.append(PickAProTournamentRow(
+                id: event.id,
+                name: event.name,
+                status: event.status,
+                isOrganizer: isOrganizer,
+                assignedProName: proName
+            ))
+        }
+
+        for event in organizerEvents { add(event, isOrganizer: true) }
+        for event in memberEvents    { add(event, isOrganizer: event.organizerDeviceId == deviceId) }
+
+        return result.sorted { $0.name < $1.name }
+    }
 }
 
 // Encodable payload for a single best-ball row upsert.

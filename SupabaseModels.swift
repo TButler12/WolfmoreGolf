@@ -602,20 +602,23 @@ struct ClubEventRecord: Codable {
     let coursePars: [Int]?
     let courseHandicaps: [Int]?
     let courseSource: String
+    let format: String  // 'standard' | 'pick_a_pro'
 
     init(id: UUID, code: String, name: String, organizerDeviceId: String,
          courseName: String? = nil, teeSet: String? = nil, numDays: Int, status: String,
-         coursePars: [Int]? = nil, courseHandicaps: [Int]? = nil, courseSource: String = "builtin") {
+         coursePars: [Int]? = nil, courseHandicaps: [Int]? = nil, courseSource: String = "builtin",
+         format: String = "standard") {
         self.id = id; self.code = code; self.name = name
         self.organizerDeviceId = organizerDeviceId
         self.courseName = courseName; self.teeSet = teeSet
         self.numDays = numDays; self.status = status
         self.coursePars = coursePars; self.courseHandicaps = courseHandicaps
         self.courseSource = courseSource
+        self.format = format
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, code, name, status
+        case id, code, name, status, format
         case organizerDeviceId = "organizer_device_id"
         case courseName        = "course_name"
         case teeSet            = "tee_set"
@@ -638,6 +641,7 @@ struct ClubEventRecord: Codable {
         coursePars        = try? c.decode([Int].self,   forKey: .coursePars)
         courseHandicaps   = try? c.decode([Int].self,   forKey: .courseHandicaps)
         courseSource      = (try? c.decode(String.self, forKey: .courseSource)) ?? "builtin"
+        format            = (try? c.decode(String.self, forKey: .format))       ?? "standard"
     }
 }
 
@@ -701,6 +705,16 @@ struct ClubEventPlayer: Codable, Identifiable {
         try c.encode(cardSubmitted, forKey: .cardSubmitted)
         try c.encode(status,        forKey: .status)
     }
+}
+
+// MARK: - Pick a Pro Tournaments
+
+struct PickAProTournamentRow {
+    let id: UUID
+    let name: String
+    let status: String
+    let isOrganizer: Bool
+    let assignedProName: String?
 }
 
 struct ClubEventRules: Decodable {
