@@ -2234,7 +2234,171 @@ final class SupabaseService {
             .value
     }
 
-    // MARK: - Pick a Pro Tournaments
+    // MARK: - Pick a Pro: Create, Join, Roster
+
+    func createPickAProTournament(
+        name: String,
+        tourEventName: String,
+        tourCourseName: String,
+        tourPars: [Int],
+        countingRounds: String,
+        pointsScale: PickAProPointsScale,
+        maxEntries: Int
+    ) async throws -> ClubEventRecord {
+        struct ScaleParams: Encodable {
+            let bogey_or_worse: Int
+            let par: Int
+            let birdie: Int
+            let eagle: Int
+            let albatross: Int
+        }
+        struct Params: Encodable {
+            let p_organizer_device_id: String
+            let p_name: String
+            let p_tour_event_name: String
+            let p_tour_course_name: String
+            let p_tour_pars: [Int]
+            let p_counting_rounds: String
+            let p_points_scale: ScaleParams
+            let p_max_entries: Int
+        }
+        let rows: [ClubEventRecord] = try await client
+            .rpc("create_pick_a_pro_tournament", params: Params(
+                p_organizer_device_id: DeviceID.id,
+                p_name: name,
+                p_tour_event_name: tourEventName,
+                p_tour_course_name: tourCourseName,
+                p_tour_pars: tourPars,
+                p_counting_rounds: countingRounds,
+                p_points_scale: ScaleParams(
+                    bogey_or_worse: pointsScale.bogeyOrWorse,
+                    par: pointsScale.par,
+                    birdie: pointsScale.birdie,
+                    eagle: pointsScale.eagle,
+                    albatross: pointsScale.albatross
+                ),
+                p_max_entries: maxEntries
+            ))
+            .execute().value
+        guard let record = rows.first else {
+            throw NSError(domain: "PickAPro", code: 500,
+                          userInfo: [NSLocalizedDescriptionKey: "Tournament creation failed."])
+        }
+        return record
+    }
+
+    func joinPickAProTournament(
+        code: String,
+        playerName: String,
+        handicap: Double,
+        homeCourseName: String,
+        homeCoursePars: [Int],
+        homeCourseHcs: [Int]
+    ) async throws -> PickAProPlayerRecord {
+        struct Params: Encodable {
+            let p_code: String
+            let p_player_device_id: String
+            let p_player_name: String
+            let p_handicap: Double
+            let p_home_course_name: String
+            let p_home_course_pars: [Int]
+            let p_home_course_hcs: [Int]
+        }
+        let rows: [PickAProPlayerRecord] = try await client
+            .rpc("join_pick_a_pro_tournament", params: Params(
+                p_code: code.uppercased(),
+                p_player_device_id: DeviceID.id,
+                p_player_name: playerName,
+                p_handicap: handicap,
+                p_home_course_name: homeCourseName,
+                p_home_course_pars: homeCoursePars,
+                p_home_course_hcs: homeCourseHcs
+            ))
+            .execute().value
+        guard let record = rows.first else {
+            throw NSError(domain: "PickAPro", code: 500,
+                          userInfo: [NSLocalizedDescriptionKey: "Join failed."])
+        }
+        return record
+    }
+
+    func fetchPickAProEvent(id: UUID) async throws -> ClubEventRecord {
+        let rows: [ClubEventRecord] = try await client
+            .from("tournament_events")
+            .select()
+            .eq("id", value: id.uuidString)
+            .limit(1)
+            .execute()
+            .value
+        guard let record = rows.first else {
+            throw NSError(domain: "PickAPro", code: 404,
+                          userInfo: [NSLocalizedDescriptionKey: "Tournament not found."])
+        }
+        return record
+    }
+
+    func fetchPickAProRoster(tournamentId: UUID) async throws -> [PickAProPlayerRecord] {
+        try await client
+            .from("tournament_players")
+            .select()
+            .eq("tournament_id", value: tournamentId.uuidString)
+            .order("player_name")
+            .execute()
+            .value
+    }
+
+    func addPickAProMember(
+        tournamentId: UUID,
+        name: String,
+        handicap: Double,
+        homeCourseName: String? = nil,
+        homeCoursePars: [Int]? = nil,
+        homeCourseHcs: [Int]? = nil
+    ) async throws -> PickAProPlayerRecord {
+        struct Row: Encodable {
+            let tournament_id: String
+            let player_name: String
+            let handicap: Double
+            let home_course_name: String?
+            let home_course_pars: [Int]?
+            let home_course_hcs: [Int]?
+        }
+        let rows: [PickAProPlayerRecord] = try await client
+            .from("tournament_players")
+            .insert(Row(tournament_id: tournamentId.uuidString,
+                        player_name: name,
+                        handicap: handicap,
+                        home_course_name: homeCourseName,
+                        home_course_pars: homeCoursePars,
+                        home_course_hcs: homeCourseHcs))
+            .select()
+            .execute()
+            .value
+        guard let record = rows.first else {
+            throw NSError(domain: "PickAPro", code: 500,
+                          userInfo: [NSLocalizedDescriptionKey: "Add member failed."])
+        }
+        return record
+    }
+
+    func removePickAProMember(playerId: UUID) async throws {
+        try await client
+            .from("tournament_players")
+            .delete()
+            .eq("id", value: playerId.uuidString)
+            .execute()
+    }
+
+    func setPickAProGroup(playerId: UUID, group: String?) async throws {
+        struct Update: Encodable { let pick_a_pro_group: String? }
+        try await client
+            .from("tournament_players")
+            .update(Update(pick_a_pro_group: group))
+            .eq("id", value: playerId.uuidString)
+            .execute()
+    }
+
+    // MARK: - Pick a Pro Tournaments (list)
 
     func fetchMyPickAProTournaments(deviceId: String) async throws -> [PickAProTournamentRow] {
         struct PlayerRef: Codable {

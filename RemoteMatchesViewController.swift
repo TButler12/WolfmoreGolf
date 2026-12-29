@@ -187,6 +187,33 @@ final class RemoteMatchesViewController: UIViewController {
         }
     }
 
+    private func createTournamentTapped() {
+        let vc = PickAProCreateViewController()
+        navigationController?.pushViewController(vc, animated: true)
+    }
+
+    private func joinTournamentTapped() {
+        let vc = ClubEventJoinViewController()
+        let nav = UINavigationController(rootViewController: vc)
+        present(nav, animated: true)
+    }
+
+    private func openTournament(_ t: PickAProTournamentRow) {
+        Task {
+            do {
+                let event = try await SupabaseService.shared.fetchPickAProEvent(id: t.id)
+                await MainActor.run {
+                    let vc = PickAProFieldViewController(event: event)
+                    self.navigationController?.pushViewController(vc, animated: true)
+                }
+            } catch {
+                await MainActor.run {
+                    self.showAlert(title: "Load Failed", message: error.localizedDescription)
+                }
+            }
+        }
+    }
+
     private func match(at indexPath: IndexPath) -> MatchRecord {
         allSections[indexPath.section].rows[indexPath.row]
     }
@@ -307,11 +334,11 @@ extension RemoteMatchesViewController: UITableViewDelegate {
         if isTournamentTab {
             switch tournamentSections[indexPath.section].rows[indexPath.row] {
             case .createButton:
-                showAlert(title: "Coming Soon", message: "Pro Tournament creation will be available in a future update.")
+                createTournamentTapped()
             case .joinButton:
-                showAlert(title: "Coming Soon", message: "Joining a Pro Tournament with a code will be available in a future update.")
-            case .tournament:
-                break  // TODO: navigate to tournament detail
+                joinTournamentTapped()
+            case .tournament(let t):
+                openTournament(t)
             case .empty:
                 break
             }

@@ -405,6 +405,12 @@ final class ClubEventJoinViewController: UIViewController {
     // MARK: - Helpers
 
     func showEventCard(_ record: ClubEventRecord) {
+        // Pick a Pro events have their own join VC
+        if record.format == "pick_a_pro" {
+            let vc = PickAProJoinViewController(event: record)
+            navigationController?.pushViewController(vc, animated: true)
+            return
+        }
         eventNameLabel.text   = record.name
         var details: [String] = []
         if let course = record.courseName, !course.isEmpty { details.append(course) }
