@@ -207,7 +207,7 @@ final class PickAProAssignViewController: UITableViewController {
         let willLock = !event.assignmentLocked
         let title   = willLock ? "Lock Assignments?" : "Unlock Assignments?"
         let message = willLock
-            ? "Members will see their assigned pro. You can still unlock and reassign later."
+            ? "Members will see their assigned pro the next time they open the app. You can still unlock and reassign before the first counting round."
             : "Assignments will be hidden from members until you lock again."
         let actionTitle = willLock ? "Lock" : "Unlock"
         let ac = UIAlertController(title: title, message: message, preferredStyle: .alert)

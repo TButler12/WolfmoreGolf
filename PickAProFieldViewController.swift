@@ -31,9 +31,19 @@ final class PickAProFieldViewController: UITableViewController {
 
     // MARK: - Sections
 
-    private enum Section: Int, CaseIterable {
-        case code, info, members, groups, actions
+    private enum Section: Equatable {
+        case code, myAssignment, info, members, groups, actions
     }
+
+    // Organizer sees code/info/members/groups/actions (no personal assignment row).
+    // Members see code/myAssignment/info/members/groups (no actions).
+    private var sections: [Section] {
+        isOrganizer
+            ? [.code, .info, .members, .groups, .actions]
+            : [.code, .myAssignment, .info, .members, .groups]
+    }
+
+    private func sectionIndex(_ s: Section) -> Int { sections.firstIndex(of: s)! }
 
     // MARK: - Reuse IDs
 
@@ -98,34 +108,32 @@ final class PickAProFieldViewController: UITableViewController {
 
     // MARK: - UITableViewDataSource
 
-    override func numberOfSections(in tableView: UITableView) -> Int {
-        isOrganizer ? Section.allCases.count : Section.allCases.count - 1
-    }
+    override func numberOfSections(in tableView: UITableView) -> Int { sections.count }
 
     override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        switch Section(rawValue: section)! {
-        case .code:
-            return 2  // code label + action buttons
-        case .info:
-            return infoRows.count
+        switch sections[section] {
+        case .code:         return 2
+        case .myAssignment: return 1
+        case .info:         return infoRows.count
         case .members:
-            if roster.isEmpty { return isOrganizer ? 2 : 1 }  // empty-state + (Add row)
+            if roster.isEmpty { return isOrganizer ? 2 : 1 }
             return roster.count + (isOrganizer ? 1 : 0)
         case .groups:
             let gs = combinedGroupSummary
             return (gs.isEmpty ? 1 : gs.count) + (isOrganizer ? 1 : 0)
         case .actions:
-            return isOrganizer ? 4 : 0
+            return 4
         }
     }
 
     override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
-        switch Section(rawValue: section)! {
-        case .code:    return "Join Code"
-        case .info:    return "Tournament"
-        case .members: return "Members (\(roster.count)/\(event.maxEntries))"
-        case .groups:  return "Groups"
-        case .actions: return isOrganizer ? "Manage" : nil
+        switch sections[section] {
+        case .code:         return "Join Code"
+        case .myAssignment: return "Your Assignment"
+        case .info:         return "Tournament"
+        case .members:      return "Members (\(roster.count)/\(event.maxEntries))"
+        case .groups:       return "Groups"
+        case .actions:      return "Manage"
         }
     }
 
@@ -141,7 +149,30 @@ final class PickAProFieldViewController: UITableViewController {
     private let actionTitles = ["Pros", "Assign Pros", "Pro Scores", "Leaderboard"]
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        switch Section(rawValue: indexPath.section)! {
+        switch sections[indexPath.section] {
+
+        case .myAssignment:
+            let cell = tableView.dequeueReusableCell(withIdentifier: ReuseID.info, for: indexPath)
+            var cfg = UIListContentConfiguration.valueCell()
+            cfg.text = "Your Pro"
+            if event.assignmentLocked {
+                if let me = roster.first(where: { $0.playerDeviceId == DeviceID.id }),
+                   let proId = me.proId,
+                   let pro = pros.first(where: { $0.id == proId }) {
+                    cfg.secondaryText = pro.name
+                    cfg.secondaryTextProperties.font = .systemFont(ofSize: 17, weight: .semibold)
+                    cfg.secondaryTextProperties.color = .label
+                } else {
+                    cfg.secondaryText = "Assignment pending"
+                    cfg.secondaryTextProperties.color = .secondaryLabel
+                }
+            } else {
+                cfg.secondaryText = "Pros assigned Friday night"
+                cfg.secondaryTextProperties.color = .secondaryLabel
+            }
+            cell.contentConfiguration = cfg
+            cell.selectionStyle = .none
+            return cell
 
         case .code:
             if indexPath.row == 0 {
@@ -245,9 +276,11 @@ final class PickAProFieldViewController: UITableViewController {
 
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
-        switch Section(rawValue: indexPath.section)! {
+        switch sections[indexPath.section] {
         case .code where indexPath.row == 0:
             copyCode()
+        case .myAssignment:
+            break
         case .members where indexPath.row == (roster.isEmpty ? 1 : roster.count) && isOrganizer:
             addMemberByHand()
         case .members where !roster.isEmpty:
@@ -269,7 +302,7 @@ final class PickAProFieldViewController: UITableViewController {
         trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath
     ) -> UISwipeActionsConfiguration? {
         guard isOrganizer,
-              indexPath.section == Section.members.rawValue,
+              sections[indexPath.section] == .members,
               !roster.isEmpty,
               indexPath.row < roster.count else { return nil }
         let remove = UIContextualAction(style: .destructive, title: "Remove") { [weak self] _, _, done in
@@ -313,7 +346,7 @@ final class PickAProFieldViewController: UITableViewController {
             let name = (ac?.textFields?.first?.text ?? "").trimmingCharacters(in: .whitespaces)
             guard !name.isEmpty else { return }
             self.localGroupNames.insert(name)
-            self.tableView.reloadSections([Section.groups.rawValue], with: .automatic)
+            self.tableView.reloadSections(IndexSet(integer: self.sectionIndex(.groups)), with: .automatic)
         })
         present(ac, animated: true)
     }
@@ -365,7 +398,7 @@ final class PickAProFieldViewController: UITableViewController {
                 await MainActor.run {
                     self.roster.append(record)
                     self.roster.sort { $0.playerName < $1.playerName }
-                    self.tableView.reloadSections([Section.members.rawValue], with: .automatic)
+                    self.tableView.reloadSections(IndexSet(integer: self.sectionIndex(.members)), with: .automatic)
                 }
             } catch {
                 await MainActor.run { self.showAlert(error.localizedDescription) }
@@ -457,7 +490,7 @@ final class PickAProFieldViewController: UITableViewController {
                 try await SupabaseService.shared.removePickAProMember(playerId: player.id)
                 await MainActor.run {
                     self.roster.removeAll { $0.id == player.id }
-                    self.tableView.reloadSections([Section.members.rawValue, Section.groups.rawValue], with: .automatic)
+                    self.tableView.reloadSections(IndexSet([self.sectionIndex(.members), self.sectionIndex(.groups)]), with: .automatic)
                 }
             } catch {
                 await MainActor.run { self.showAlert(error.localizedDescription) }

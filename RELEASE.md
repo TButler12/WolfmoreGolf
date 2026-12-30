@@ -161,19 +161,20 @@ Plus handicap support, 9-hole match play fixes and new courses.
 ## DB — prod migration (run after 3.4.0 is live)
 
 > Follow the same backup and link steps as above (Steps 1 and 2a).
-> No repair commands needed — `20261229000000` is a genuine new migration,
-> not a hand-applied one.
+> No repair commands needed — both Pick a Pro migrations are genuine new
+> migrations, not hand-applied ones.
 
-### Dry-run: confirm exactly one migration will push
+### Dry-run: confirm exactly two migrations will push
 
 ```bash
 supabase db push --dry-run --linked
 ```
 
-Expected output — exactly this one:
+Expected output — exactly these two, in this order:
 
 ```
  • 20261229000000_pick_a_pro_schema.sql
+ • 20261230000001_pick_a_pro_pros.sql
 ```
 
 **If anything else appears, stop and investigate before proceeding.**
@@ -187,6 +188,7 @@ supabase db push --linked
 | Migration | Change |
 |---|---|
 | `20261229000000` | `CREATE TABLE tournament_pros`, `CREATE TABLE tournament_pro_hole_scores`; `ALTER TABLE tournament_events ADD COLUMN format, counting_rounds, points_scale, tour_event_name, tour_course_name, tour_pars, max_entries`; `ALTER TABLE tournament_players ADD COLUMN home_course_name, home_course_pars, home_course_hcs, pro_id, pro_assigned_at`; RLS on new tables + member home-course update policy |
+| `20261230000001` | `ALTER TABLE tournament_events ADD COLUMN assignment_locked BOOLEAN DEFAULT FALSE`; `CREATE FUNCTION set_pick_a_pro_assignments` SECURITY DEFINER — batch-sets `pro_id`/`pro_assigned_at` on `tournament_players` after verifying `organizer_device_id` matches the caller |
 
 ### Re-link to staging when done
 

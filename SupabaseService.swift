@@ -2438,6 +2438,12 @@ final class SupabaseService {
 
     // MARK: - Pick a Pro Assignments
 
+    // Authorization: set_pick_a_pro_assignments is SECURITY DEFINER.
+    // The RPC checks `organizer_device_id = p_organizer_device_id` on
+    // tournament_events before updating any rows — an unauthorized device
+    // receives "Not authorized or tournament not found." at the DB level.
+    // DeviceID.id is passed as p_organizer_device_id; the x-device-id
+    // global header is NOT used here (SECURITY DEFINER bypasses RLS).
     func saveAssignments(tournamentId: UUID, assignments: [UUID: UUID?]) async throws {
         struct Assignment: Encodable {
             let player_id: String

@@ -35,6 +35,10 @@ DECLARE
   v_player_id UUID;
   v_pro_id    UUID;
 BEGIN
+  -- Security check: p_organizer_device_id (= DeviceID.id from the Swift client)
+  -- must match the organizer_device_id stored on the tournament_events row.
+  -- This runs inside SECURITY DEFINER so RLS is bypassed; the explicit check
+  -- below is the sole authorization gate for this function.
   IF NOT EXISTS (
     SELECT 1 FROM tournament_events
     WHERE id = p_tournament_id
