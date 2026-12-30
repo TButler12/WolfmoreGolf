@@ -265,7 +265,9 @@ final class PickAProFieldViewController: UITableViewController {
             cfg.text = row.label
             cfg.secondaryText = row.value
             cell.contentConfiguration = cfg
-            cell.selectionStyle = .none
+            let isEditableByOrganizer = isOrganizer && row.label == "Play any day"
+            cell.selectionStyle = isEditableByOrganizer ? .default : .none
+            cell.accessoryType  = isEditableByOrganizer ? .disclosureIndicator : .none
             return cell
 
         case .leaderboard:
@@ -354,6 +356,8 @@ final class PickAProFieldViewController: UITableViewController {
         switch sections[indexPath.section] {
         case .code where indexPath.row == 0:
             copyCode()
+        case .info where isOrganizer && infoRows[indexPath.row].label == "Play any day":
+            pushEditWindowVC()
         case .myAssignment:
             break
         case .myCard:
@@ -463,6 +467,15 @@ final class PickAProFieldViewController: UITableViewController {
         navigationController?.pushViewController(
             PickAProLeaderboardViewController(event: event, isOrganizer: isOrganizer),
             animated: true)
+    }
+
+    private func pushEditWindowVC() {
+        let vc = PickAProEditWindowViewController(event: event)
+        vc.onWindowUpdated = { [weak self] in
+            self?.loadRoster()
+        }
+        let nav = UINavigationController(rootViewController: vc)
+        present(nav, animated: true)
     }
 
     private func showComingSoon(_ feature: String) {
@@ -656,6 +669,8 @@ final class PickAProFieldViewController: UITableViewController {
     // MARK: - Helpers
 
     private func statusDisplay(_ s: String) -> String {
+        if s == "closed"          { return "Final" }
+        if event.assignmentLocked { return "Pros Assigned" }
         switch s {
         case "setup":    return "Setting Up"
         case "active":   return "Active"
@@ -712,7 +727,7 @@ private final class CodeButtonsCell: UITableViewCell {
         for (btn, title, icon) in [
             (copyButton,  "Copy",    "doc.on.doc"),
             (shareButton, "Share",   "square.and.arrow.up"),
-            (qrButton,    "QR Code", "qrcode"),
+            (qrButton,    "QR",      "qrcode"),
         ] as [(UIButton, String, String)] {
             var cfg = UIButton.Configuration.tinted()
             cfg.title = title

@@ -2504,6 +2504,27 @@ final class SupabaseService {
             .value
     }
 
+    // Authorization: update_pick_a_pro_play_window is SECURITY DEFINER.
+    // The RPC verifies organizer_device_id before updating dates.
+    func updatePickAProPlayWindow(tournamentId: UUID, start: Date, end: Date) async throws {
+        struct Params: Encodable {
+            let p_organizer_device_id: String
+            let p_tournament_id: String
+            let p_window_start: String
+            let p_window_end: String
+        }
+        let fmt = ISO8601DateFormatter()
+        fmt.formatOptions = [.withFullDate]
+        try await client
+            .rpc("update_pick_a_pro_play_window", params: Params(
+                p_organizer_device_id: DeviceID.id,
+                p_tournament_id: tournamentId.uuidString,
+                p_window_start: fmt.string(from: start),
+                p_window_end:   fmt.string(from: end)
+            ))
+            .execute()
+    }
+
     // Authorization: close_pick_a_pro_tournament is SECURITY DEFINER.
     // The RPC verifies organizer_device_id and blocks if already closed.
     func closePickAProTournament(tournamentId: UUID) async throws {

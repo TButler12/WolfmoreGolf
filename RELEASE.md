@@ -164,13 +164,13 @@ Plus handicap support, 9-hole match play fixes and new courses.
 > No repair commands needed — both Pick a Pro migrations are genuine new
 > migrations, not hand-applied ones.
 
-### Dry-run: confirm exactly six migrations will push
+### Dry-run: confirm exactly seven migrations will push
 
 ```bash
 supabase db push --dry-run --linked
 ```
 
-Expected output — exactly these six, in this order:
+Expected output — exactly these seven, in this order:
 
 ```
  • 20261229000000_pick_a_pro_schema.sql
@@ -179,6 +179,7 @@ Expected output — exactly these six, in this order:
  • 20270101000000_pick_a_pro_play_window.sql
  • 20270101000001_pick_a_pro_pro_scores_rpc.sql
  • 20270101000002_pick_a_pro_close_rpc.sql
+ • 20270101000003_pick_a_pro_edit_window.sql
 ```
 
 **If anything else appears, stop and investigate before proceeding.**
@@ -197,6 +198,7 @@ supabase db push --linked
 | `20270101000000` | `ALTER TABLE tournament_events ADD COLUMN play_window_start DATE, play_window_end DATE`; `ALTER TABLE tournament_players ADD COLUMN played_day1_at DATE, played_day2_at DATE`; replace `create_pick_a_pro_tournament` to accept window params; replace `submit_pick_a_pro_card` to enforce window end and record play date |
 | `20270101000001` | Fixes `submit_pick_a_pro_card` to also block submissions before `play_window_start`; `CREATE FUNCTION upsert_pro_round_scores` SECURITY DEFINER — organizer upserts 18-hole pro scores into `tournament_pro_hole_scores` with optional `withdrew_after_hole` |
 | `20270101000002` | `CREATE FUNCTION close_pick_a_pro_tournament` SECURITY DEFINER — sets `status = 'closed'`, verified against `organizer_device_id`; existing submit and upsert RPCs already block on `'closed'` status |
+| `20270101000003` | `CREATE FUNCTION update_pick_a_pro_play_window` SECURITY DEFINER — organizer updates `play_window_start`/`play_window_end` after creation; validates end ≥ start |
 
 ### Re-link to staging when done
 
