@@ -38,7 +38,7 @@ final class PickAProCardViewController: UITableViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        title = "My Card — Day \(day) (\(day == 1 ? "Sat" : "Sun"))"
+        title = "My Card — Round \(day)"
         tableView.register(HoleScoreCell.self, forCellReuseIdentifier: HoleScoreCell.reuseID)
         tableView.register(UITableViewCell.self, forCellReuseIdentifier: "plain")
         loadExistingScores()

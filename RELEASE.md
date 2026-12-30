@@ -170,12 +170,13 @@ Plus handicap support, 9-hole match play fixes and new courses.
 supabase db push --dry-run --linked
 ```
 
-Expected output — exactly these three, in this order:
+Expected output — exactly these four, in this order:
 
 ```
  • 20261229000000_pick_a_pro_schema.sql
  • 20261230000001_pick_a_pro_pros.sql
  • 20261231000000_pick_a_pro_scorecards.sql
+ • 20270101000000_pick_a_pro_play_window.sql
 ```
 
 **If anything else appears, stop and investigate before proceeding.**
@@ -191,6 +192,7 @@ supabase db push --linked
 | `20261229000000` | `CREATE TABLE tournament_pros`, `CREATE TABLE tournament_pro_hole_scores`; `ALTER TABLE tournament_events ADD COLUMN format, counting_rounds, points_scale, tour_event_name, tour_course_name, tour_pars, max_entries`; `ALTER TABLE tournament_players ADD COLUMN home_course_name, home_course_pars, home_course_hcs, pro_id, pro_assigned_at`; RLS on new tables + member home-course update policy |
 | `20261230000001` | `ALTER TABLE tournament_events ADD COLUMN assignment_locked BOOLEAN DEFAULT FALSE`; `CREATE FUNCTION set_pick_a_pro_assignments` SECURITY DEFINER — batch-sets `pro_id`/`pro_assigned_at` on `tournament_players` after verifying `organizer_device_id` matches the caller |
 | `20261231000000` | `ALTER TABLE tournament_hole_scores ADD COLUMN pick_up BOOLEAN DEFAULT FALSE`; `ALTER TABLE tournament_players ADD COLUMN card_submitted_day1, card_submitted_day2 BOOLEAN DEFAULT FALSE`; `CREATE FUNCTION submit_pick_a_pro_card` SECURITY DEFINER — member submits 18-hole card, verifies player ownership + assignments locked; `CREATE FUNCTION unlock_pick_a_pro_card` SECURITY DEFINER — organizer unlocks a submitted card to allow correction |
+| `20270101000000` | `ALTER TABLE tournament_events ADD COLUMN play_window_start DATE, play_window_end DATE`; `ALTER TABLE tournament_players ADD COLUMN played_day1_at DATE, played_day2_at DATE`; replace `create_pick_a_pro_tournament` to accept window params; replace `submit_pick_a_pro_card` to enforce window end and record play date |
 
 ### Re-link to staging when done
 

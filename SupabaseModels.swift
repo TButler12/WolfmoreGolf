@@ -610,13 +610,16 @@ struct ClubEventRecord: Codable {
     let countingRounds: String? // 'sat' | 'sun' | 'both'
     let maxEntries: Int         // DEFAULT 60
     let assignmentLocked: Bool  // DEFAULT FALSE
+    let playWindowStart: String? // "yyyy-MM-dd" — first day members may submit a card
+    let playWindowEnd: String?   // "yyyy-MM-dd" — last day members may submit a card
 
     init(id: UUID, code: String, name: String, organizerDeviceId: String,
          courseName: String? = nil, teeSet: String? = nil, numDays: Int, status: String,
          coursePars: [Int]? = nil, courseHandicaps: [Int]? = nil, courseSource: String = "builtin",
          format: String = "standard",
          tourEventName: String? = nil, tourCourseName: String? = nil, tourPars: [Int]? = nil,
-         countingRounds: String? = nil, maxEntries: Int = 60, assignmentLocked: Bool = false) {
+         countingRounds: String? = nil, maxEntries: Int = 60, assignmentLocked: Bool = false,
+         playWindowStart: String? = nil, playWindowEnd: String? = nil) {
         self.id = id; self.code = code; self.name = name
         self.organizerDeviceId = organizerDeviceId
         self.courseName = courseName; self.teeSet = teeSet
@@ -626,6 +629,7 @@ struct ClubEventRecord: Codable {
         self.tourEventName = tourEventName; self.tourCourseName = tourCourseName
         self.tourPars = tourPars; self.countingRounds = countingRounds
         self.maxEntries = maxEntries; self.assignmentLocked = assignmentLocked
+        self.playWindowStart = playWindowStart; self.playWindowEnd = playWindowEnd
     }
 
     enum CodingKeys: String, CodingKey {
@@ -643,6 +647,8 @@ struct ClubEventRecord: Codable {
         case countingRounds    = "counting_rounds"
         case maxEntries        = "max_entries"
         case assignmentLocked  = "assignment_locked"
+        case playWindowStart   = "play_window_start"
+        case playWindowEnd     = "play_window_end"
     }
 
     init(from decoder: Decoder) throws {
@@ -665,6 +671,8 @@ struct ClubEventRecord: Codable {
         countingRounds    = try? c.decode(String.self,  forKey: .countingRounds)
         maxEntries        = (try? c.decode(Int.self,    forKey: .maxEntries))    ?? 60
         assignmentLocked  = (try? c.decode(Bool.self,   forKey: .assignmentLocked)) ?? false
+        playWindowStart   = try? c.decode(String.self,  forKey: .playWindowStart)
+        playWindowEnd     = try? c.decode(String.self,  forKey: .playWindowEnd)
     }
 }
 

@@ -419,6 +419,103 @@ final class PickAProCreateJoinTests: XCTestCase {
         XCTAssertNotNil(pts, "Pickup must return 0, not nil — it is an entered score")
     }
 
+    // MARK: - Play Window
+
+    private func makeEventWithWindow(start: String, end: String, counting: String = "sat") -> ClubEventRecord {
+        ClubEventRecord(
+            id: UUID(), code: "TESTXX", name: "Test", organizerDeviceId: "dev",
+            numDays: 1, status: "active", format: "pick_a_pro",
+            countingRounds: counting,
+            playWindowStart: start, playWindowEnd: end
+        )
+    }
+
+    private func makeDate(year: Int, month: Int, day: Int) -> Date {
+        var c = DateComponents(); c.year = year; c.month = month; c.day = day
+        return Calendar.current.date(from: c)!
+    }
+
+    func testPlayWindow_insideWindow() {
+        let event = makeEventWithWindow(start: "2026-01-10", end: "2026-01-13")
+        let tuesday = makeDate(year: 2026, month: 1, day: 12)
+        XCTAssertTrue(PickAProValidator.isWithinPlayWindow(date: tuesday, event: event))
+    }
+
+    func testPlayWindow_beforeWindow() {
+        let event = makeEventWithWindow(start: "2026-01-10", end: "2026-01-13")
+        let friday = makeDate(year: 2026, month: 1, day: 9)
+        XCTAssertFalse(PickAProValidator.isWithinPlayWindow(date: friday, event: event))
+    }
+
+    func testPlayWindow_afterWindow() {
+        let event = makeEventWithWindow(start: "2026-01-10", end: "2026-01-13")
+        let wednesday = makeDate(year: 2026, month: 1, day: 14)
+        XCTAssertFalse(PickAProValidator.isWithinPlayWindow(date: wednesday, event: event))
+    }
+
+    func testPlayWindow_nilWindow_returnsFalse() {
+        let event = ClubEventRecord(
+            id: UUID(), code: "TESTXX", name: "Test", organizerDeviceId: "dev",
+            numDays: 1, status: "active", format: "pick_a_pro"
+        )
+        XCTAssertFalse(PickAProValidator.isWithinPlayWindow(date: makeSaturday(), event: event))
+    }
+
+    func testPlayWindow_onStartDate_isInside() {
+        let event = makeEventWithWindow(start: "2026-01-10", end: "2026-01-13")
+        let startDay = makeDate(year: 2026, month: 1, day: 10)
+        XCTAssertTrue(PickAProValidator.isWithinPlayWindow(date: startDay, event: event))
+    }
+
+    func testPlayWindow_onEndDate_isInside() {
+        let event = makeEventWithWindow(start: "2026-01-10", end: "2026-01-13")
+        let endDay = makeDate(year: 2026, month: 1, day: 13)
+        XCTAssertTrue(PickAProValidator.isWithinPlayWindow(date: endDay, event: event))
+    }
+
+    // ── Available rounds ─────────────────────────────────────────────
+
+    func testAvailableRounds_sat_isOne() {
+        XCTAssertEqual(PickAProValidator.availableRounds(for: "sat"), [1])
+    }
+
+    func testAvailableRounds_sun_isOne() {
+        XCTAssertEqual(PickAProValidator.availableRounds(for: "sun"), [1])
+    }
+
+    func testAvailableRounds_both_isTwo() {
+        XCTAssertEqual(PickAProValidator.availableRounds(for: "both"), [1, 2])
+    }
+
+    func testTwoCards_bothCounting() {
+        // 'both' events should offer exactly Round 1 and Round 2
+        let event = makeEventWithWindow(start: "2026-01-10", end: "2026-01-13", counting: "both")
+        XCTAssertEqual(PickAProValidator.availableRounds(for: event.countingRounds ?? "sat"), [1, 2])
+    }
+
+    func testRoundPairing_independentOfPlayDate() {
+        // Round number is a property of counting_rounds, not the calendar day submission occurs on.
+        // A member submitting on Tuesday in a Sat window still submits Round 1.
+        let event = makeEventWithWindow(start: "2026-01-10", end: "2026-01-13", counting: "sat")
+        let tuesday = makeDate(year: 2026, month: 1, day: 12) // a Tuesday
+        XCTAssertTrue(PickAProValidator.isWithinPlayWindow(date: tuesday, event: event),
+                      "Tuesday is inside the window so Round 1 is submittable")
+        XCTAssertEqual(PickAProValidator.availableRounds(for: event.countingRounds ?? "sat"), [1],
+                       "Only Round 1 regardless of play date")
+    }
+
+    // ── Window display ───────────────────────────────────────────────
+
+    func testPlayWindowDisplay_formatsCorrectly() {
+        let result = PickAProValidator.playWindowDisplay(start: "2026-04-11", end: "2026-04-14")
+        XCTAssertNotNil(result)
+        XCTAssertTrue(result!.contains("Apr"), "Display should include month abbreviation")
+    }
+
+    func testPlayWindowDisplay_nilOnBadInput() {
+        XCTAssertNil(PickAProValidator.playWindowDisplay(start: "not-a-date", end: "2026-04-14"))
+    }
+
     // ── Field screen join code ─────────────────────────────────────────
 
     func testFieldScreen_codeSection_firstRowShowsJoinCode() {

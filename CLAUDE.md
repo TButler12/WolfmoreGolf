@@ -79,7 +79,10 @@ Each team = 1 club member + 1 assigned tour pro. Up to 60 members per tournament
 - Bogey or worse = 0, Par = 1, Birdie = 2, Eagle = 3, Albatross = 4.
 - This is NOT standard Stableford (`par + 2 − net`).
 
-**Counting days:** Sat only, Sun only, or Both (organizer chooses at creation).
+**Counting days / pro rounds:** `counting_rounds` (sat | sun | both) controls which pro rounds count. This is **not** the member play schedule.
+**Play window:** `play_window_start` / `play_window_end` (DATE) on `tournament_events` — the range of calendar days on which members may submit cards. Organizer sets at creation; default is counting day(s) through the following Tuesday. Members can submit on any day inside the window.
+**Member cards:** Cards are "Round 1" (pairs with pro's Saturday) and, if `counting_rounds = 'both'`, "Round 2" (pairs with Sunday). The round number is chosen explicitly by the member; it is **not** derived from the calendar day on which they play. The play date is recorded as `played_day1_at` / `played_day2_at` on `tournament_players`.
+**Submission gate:** `PickAProValidator.isWithinPlayWindow(event:)` replaces the old "today must be the counting weekday" check. Submission is blocked after `play_window_end` by both the app and the `submit_pick_a_pro_card` RPC, unless the organizer extends the window.
 **Tiebreaker:** back 9 → last 6 → last 3 → last hole.
 **Leaderboard:** NOT live. No money.
 
@@ -92,14 +95,20 @@ Each team = 1 club member + 1 assigned tour pro. Up to 60 members per tournament
 - **Pro assignment:** Organizer assigns pros Friday after cut via organizer screen.
 - **Leaderboard visibility:** Members who have the join code only.
 
-### Required DB migrations (new tables / columns — SQL review required before any schema change)
-- `tournament_events`: add `format TEXT NOT NULL DEFAULT 'club_event'`
-- `tournament_players`: add `home_course_name TEXT`, `home_course_pars INTEGER[]`, `home_course_hcs INTEGER[]`
-- New table `tournament_pros` — tour pros available to assign (name, world ranking or similar)
-- New table `tournament_pro_assignments` — maps `(tournament_id, player_id, pro_id, round)`
-- New table or column for pro hole scores per round
+### Key validator functions
+- `PickAProValidator.isWithinPlayWindow(date:event:)` — submission gate; `#if DEBUG` override key `"debug_inside_play_window"` (bool) in `PickAProFieldViewController`
+- `PickAProValidator.availableRounds(for:)` — returns `[1]` for sat/sun, `[1, 2]` for both
+- `PickAProValidator.defaultPlayWindow(countingRounds:referenceDate:)` — computes default window for create form
+- `PickAProValidator.countingDay(countingRounds:date:)` — still present for labeling/tests; no longer gates card entry
+
+### Schema (applied migrations)
+- `tournament_events`: `format`, `tour_event_name`, `tour_course_name`, `tour_pars`, `counting_rounds`, `points_scale`, `max_entries`, `assignment_locked`, **`play_window_start DATE`**, **`play_window_end DATE`**
+- `tournament_players`: `home_course_name`, `home_course_pars`, `home_course_hcs`, `pick_a_pro_group`, `pro_id`, `pro_assigned_at`, `card_submitted_day1`, `card_submitted_day2`, **`played_day1_at DATE`**, **`played_day2_at DATE`**
+- `tournament_pros`: id, name, world_ranking, tournament_id
+- `tournament_hole_scores`: gross_score, pick_up, points, day, hole_number
+- RPCs: `create_pick_a_pro_tournament`, `join_pick_a_pro_tournament`, `set_pick_a_pro_assignments`, `submit_pick_a_pro_card`, `unlock_pick_a_pro_card`
 
 ### Notes
 - `tournament_rules` payout columns are inapplicable (no money) — leave as dead columns, don't delete.
 - "By group" leaderboard dimension: existing groups are scoring groups (`group_code`); if flights/divisions are needed that is a new concept — defer until needed.
-- "Import from today's round" has no existing code path; bridge between `wolf_hole_results`/local GameManager and `tournament_hole_scores` is new work.
+- "Import from today's round" bridges `wolf_hole_results`/local GameManager → `tournament_hole_scores` via `PickAProValidator.importLocalRound(_:)` and the card submit RPC.

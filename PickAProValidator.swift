@@ -102,20 +102,26 @@ enum PickAProValidator {
 
     // MARK: Scorecards
 
+    // "yyyy-MM-dd" formatter in the device's local time zone — shared by all helpers below.
+    private static let ymdFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+    private static let displayFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "EEE MMM d"
+        return f
+    }()
+
     /// Returns the counting-day number (1 = Sat card, 2 = Sun card) for a given
     /// date, or nil when it is not a counting day for this tournament.
     /// Takes a date parameter so the logic is unit-testable.
+    /// Note: this is used only for counting-day labeling; the submission gate
+    /// is isWithinPlayWindow, not this function.
     static func countingDay(countingRounds: String, date: Date = Date()) -> Int? {
-        #if DEBUG
-        if let overrideWeekday = UserDefaults.standard.object(forKey: "debug_weekday_override") as? Int {
-            switch countingRounds {
-            case "sat":  return overrideWeekday == 7 ? 1 : nil
-            case "sun":  return overrideWeekday == 1 ? 1 : nil
-            case "both": return overrideWeekday == 7 ? 1 : overrideWeekday == 1 ? 2 : nil
-            default:     return nil
-            }
-        }
-        #endif
         let weekday = Calendar.current.component(.weekday, from: date)
         // weekday: 1 = Sunday, 7 = Saturday
         switch countingRounds {
@@ -124,6 +130,51 @@ enum PickAProValidator {
         case "both": return weekday == 7 ? 1 : weekday == 1 ? 2 : nil
         default:     return nil
         }
+    }
+
+    /// True when today falls within the event's play window (inclusive of both endpoints).
+    /// Returns false when the window is not set (nil dates → window not configured yet).
+    /// DEBUG builds can force-return true via UserDefaults key "debug_inside_play_window".
+    static func isWithinPlayWindow(date: Date = Date(), event: ClubEventRecord) -> Bool {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "debug_inside_play_window") { return true }
+        #endif
+        guard let startStr = event.playWindowStart, let endStr = event.playWindowEnd else { return false }
+        let today = ymdFormatter.string(from: date)
+        return today >= startStr && today <= endStr
+    }
+
+    /// Round numbers available for a given counting_rounds setting.
+    /// 'sat' or 'sun' → [1]; 'both' → [1, 2].
+    /// The round number is chosen by the member at submission time, independent of calendar day.
+    static func availableRounds(for countingRounds: String) -> [Int] {
+        countingRounds == "both" ? [1, 2] : [1]
+    }
+
+    /// Default play window for a new tournament: start = next Saturday (or Sunday for 'sun'),
+    /// end = the following Tuesday. Organisers can override in the create/edit form.
+    static func defaultPlayWindow(countingRounds: String, referenceDate: Date = Date()) -> (start: Date, end: Date) {
+        let cal = Calendar.current
+        let weekday = cal.component(.weekday, from: referenceDate) // 1=Sun..7=Sat
+        let daysToNextSat = weekday == 7 ? 7 : (7 - weekday + 7) % 7
+        let nextSat  = cal.date(byAdding: .day, value: daysToNextSat, to: referenceDate)!
+        let nextSun  = cal.date(byAdding: .day, value: 1, to: nextSat)!
+        let tue      = cal.date(byAdding: .day, value: 3, to: nextSat)! // Sat+3 = Tue
+        switch countingRounds {
+        case "sun": return (start: nextSun, end: tue)
+        default:    return (start: nextSat, end: tue)  // sat, both
+        }
+    }
+
+    /// Formats a Date as "yyyy-MM-dd" for database storage.
+    static func formatDate(_ date: Date) -> String { ymdFormatter.string(from: date) }
+
+    /// Human-readable window string, e.g. "Sat Apr 11 – Tue Apr 14".
+    /// Returns nil if either date string cannot be parsed.
+    static func playWindowDisplay(start: String, end: String) -> String? {
+        guard let s = ymdFormatter.date(from: start),
+              let e = ymdFormatter.date(from: end) else { return nil }
+        return "\(displayFormatter.string(from: s)) – \(displayFormatter.string(from: e))"
     }
 
     /// True when all 18 hole entries are non-pending (gross or pickup).

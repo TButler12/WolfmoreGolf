@@ -52,13 +52,7 @@ final class PickAProFieldViewController: UITableViewController {
         roster.first(where: { $0.playerDeviceId == DeviceID.id })
     }
 
-    private var currentCountingDay: Int? {
-        PickAProValidator.countingDay(countingRounds: event.countingRounds ?? "sat")
-    }
-
-    private var shouldShowCardEntry: Bool {
-        event.assignmentLocked && currentCountingDay != nil
-    }
+    private var shouldShowCardEntry: Bool { event.assignmentLocked }
 
     private func sectionIndex(_ s: Section) -> Int { sections.firstIndex(of: s)! }
 
@@ -136,7 +130,7 @@ final class PickAProFieldViewController: UITableViewController {
         switch sections[section] {
         case .code:         return 2
         case .myAssignment: return 1
-        case .myCard:       return 1
+        case .myCard:       return PickAProValidator.availableRounds(for: event.countingRounds ?? "sat").count
         case .info:         return infoRows.count
         case .members:
             if roster.isEmpty { return isOrganizer ? 2 : 1 }
@@ -153,7 +147,7 @@ final class PickAProFieldViewController: UITableViewController {
         switch sections[section] {
         case .code:         return "Join Code"
         case .myAssignment: return "Your Assignment"
-        case .myCard:       return "My Card"
+        case .myCard:       return event.countingRounds == "both" ? "My Cards" : "My Card"
         case .info:         return "Tournament"
         case .members:      return "Members (\(roster.count)/\(event.maxEntries))"
         case .groups:       return "Groups"
@@ -166,6 +160,10 @@ final class PickAProFieldViewController: UITableViewController {
         if let te = event.tourEventName, !te.isEmpty  { rows.append(("Tour Event", te)) }
         if let tc = event.tourCourseName, !tc.isEmpty { rows.append(("Tour Course", tc)) }
         rows.append(("Counts", PickAProValidator.countingRoundsDisplay(event.countingRounds ?? "sat")))
+        if let s = event.playWindowStart, let e = event.playWindowEnd,
+           let display = PickAProValidator.playWindowDisplay(start: s, end: e) {
+            rows.append(("Play any day", display))
+        }
         rows.append(("Status", statusDisplay(event.status)))
         return rows
     }
@@ -201,19 +199,24 @@ final class PickAProFieldViewController: UITableViewController {
         case .myCard:
             let cell = tableView.dequeueReusableCell(withIdentifier: ReuseID.plain, for: indexPath)
             var cfg = cell.defaultContentConfiguration()
-            if let d = currentCountingDay {
-                let dayLabel   = d == 1 ? "Day 1 (Sat)" : "Day 2 (Sun)"
-                let submitted  = d == 1 ? (me?.cardSubmittedDay1 ?? false)
-                                        : (me?.cardSubmittedDay2 ?? false)
-                if submitted {
-                    cfg.text = "Card submitted — \(dayLabel) ✓"
-                    cfg.textProperties.color = .secondaryLabel
-                    cell.selectionStyle = .none
-                } else {
-                    cfg.text = "Enter my card — \(dayLabel)"
-                    cfg.textProperties.color = .systemBlue
-                    cell.selectionStyle = .default
-                }
+            let round = indexPath.row + 1
+            let isBoth = event.countingRounds == "both"
+            let roundLabel = isBoth ? "Round \(round)" : "Round 1"
+            let submitted = round == 1 ? (me?.cardSubmittedDay1 ?? false)
+                                       : (me?.cardSubmittedDay2 ?? false)
+            let windowOpen = PickAProValidator.isWithinPlayWindow(event: event)
+            if submitted {
+                cfg.text = "\(roundLabel) submitted ✓"
+                cfg.textProperties.color = .secondaryLabel
+                cell.selectionStyle = .none
+            } else if windowOpen {
+                cfg.text = "Enter \(roundLabel) card"
+                cfg.textProperties.color = .systemBlue
+                cell.selectionStyle = .default
+            } else {
+                cfg.text = "\(roundLabel) – window closed"
+                cfg.textProperties.color = .secondaryLabel
+                cell.selectionStyle = .none
             }
             cell.contentConfiguration = cfg
             return cell
@@ -326,10 +329,12 @@ final class PickAProFieldViewController: UITableViewController {
         case .myAssignment:
             break
         case .myCard:
-            guard let d = currentCountingDay, let memberRecord = me else { break }
-            let submitted = d == 1 ? memberRecord.cardSubmittedDay1 : memberRecord.cardSubmittedDay2
+            let round = indexPath.row + 1
+            guard let memberRecord = me else { break }
+            let submitted = round == 1 ? memberRecord.cardSubmittedDay1 : memberRecord.cardSubmittedDay2
             guard !submitted else { break }
-            let cardVC = PickAProCardViewController(event: event, player: memberRecord, day: d)
+            guard PickAProValidator.isWithinPlayWindow(event: event) else { break }
+            let cardVC = PickAProCardViewController(event: event, player: memberRecord, day: round)
             cardVC.onCardSubmitted = { [weak self] in self?.loadRoster() }
             navigationController?.pushViewController(cardVC, animated: true)
         case .members where indexPath.row == (roster.isEmpty ? 1 : roster.count) && isOrganizer:
@@ -581,27 +586,21 @@ final class PickAProFieldViewController: UITableViewController {
 
     #if DEBUG
     @objc private func debugCountingDayTapped() {
-        let current = UserDefaults.standard.object(forKey: "debug_weekday_override") as? Int
+        let isActive = UserDefaults.standard.bool(forKey: "debug_inside_play_window")
         let sheet = UIAlertController(
-            title: "Debug: Counting Day",
-            message: "Override today's weekday for card testing. Resets on next app launch.",
+            title: "Debug: Play Window",
+            message: "Override the play window check for card testing.",
             preferredStyle: .actionSheet)
         sheet.addAction(UIAlertAction(
-            title: current == 7 ? "✓ Pretend it's Saturday" : "Pretend it's Saturday",
+            title: isActive ? "✓ Pretend today is inside the window" : "Pretend today is inside the window",
             style: .default) { [weak self] _ in
-            UserDefaults.standard.set(7, forKey: "debug_weekday_override")
+            UserDefaults.standard.set(true, forKey: "debug_inside_play_window")
             self?.tableView.reloadData()
         })
         sheet.addAction(UIAlertAction(
-            title: current == 1 ? "✓ Pretend it's Sunday" : "Pretend it's Sunday",
+            title: !isActive ? "✓ Use real date" : "Use real date",
             style: .default) { [weak self] _ in
-            UserDefaults.standard.set(1, forKey: "debug_weekday_override")
-            self?.tableView.reloadData()
-        })
-        sheet.addAction(UIAlertAction(
-            title: current == nil ? "✓ Use real date" : "Use real date",
-            style: .default) { [weak self] _ in
-            UserDefaults.standard.removeObject(forKey: "debug_weekday_override")
+            UserDefaults.standard.removeObject(forKey: "debug_inside_play_window")
             self?.tableView.reloadData()
         })
         sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel))

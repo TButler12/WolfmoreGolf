@@ -11,6 +11,8 @@ final class PickAProCreateViewController: UITableViewController {
     private var countingRounds  = "sat"
     private var pointsScale     = PickAProPointsScale.standard
     private var maxEntries      = 60
+    private var playWindowStart = Date()
+    private var playWindowEnd   = Date()
 
     // MARK: - Sections
 
@@ -18,8 +20,13 @@ final class PickAProCreateViewController: UITableViewController {
         case details, tourPars, settings, scale, createBtn
     }
 
-    private let detailsLabels = ["Event name", "Tour event", "Tour course"]
-    private let scaleRows    = ["Bogey or Worse", "Par", "Birdie", "Eagle", "Albatross"]
+    private let detailsLabels  = ["Event name", "Tour event", "Tour course"]
+    private let scaleRows      = ["Bogey or Worse", "Par", "Birdie", "Eagle", "Albatross"]
+    // settings row indices
+    private let settingsRowCounting    = 0
+    private let settingsRowWindowStart = 1
+    private let settingsRowWindowEnd   = 2
+    private let settingsRowMaxEntries  = 3
 
     // MARK: - Callback (set when embedded as a child VC; nil when pushed standalone)
 
@@ -37,11 +44,15 @@ final class PickAProCreateViewController: UITableViewController {
         title = "New Pro Tournament"
         navigationItem.leftBarButtonItem = UIBarButtonItem(
             barButtonSystemItem: .cancel, target: self, action: #selector(cancelTapped))
-        tableView.register(UITableViewCell.self, forCellReuseIdentifier: "cell")
-        tableView.register(TextFieldCell.self,   forCellReuseIdentifier: TextFieldCell.reuseID)
-        tableView.register(ParGridCell.self,     forCellReuseIdentifier: ParGridCell.reuseID)
-        tableView.register(StepperCell.self,     forCellReuseIdentifier: StepperCell.reuseID)
+        tableView.register(UITableViewCell.self,  forCellReuseIdentifier: "cell")
+        tableView.register(TextFieldCell.self,    forCellReuseIdentifier: TextFieldCell.reuseID)
+        tableView.register(ParGridCell.self,      forCellReuseIdentifier: ParGridCell.reuseID)
+        tableView.register(StepperCell.self,      forCellReuseIdentifier: StepperCell.reuseID)
+        tableView.register(DatePickerCell.self,   forCellReuseIdentifier: DatePickerCell.reuseID)
         tableView.keyboardDismissMode = .onDrag
+        let (s, e) = PickAProValidator.defaultPlayWindow(countingRounds: countingRounds)
+        playWindowStart = s
+        playWindowEnd   = e
     }
 
     // MARK: - UITableViewDataSource
@@ -52,7 +63,7 @@ final class PickAProCreateViewController: UITableViewController {
         switch Section(rawValue: section)! {
         case .details:   return 3
         case .tourPars:  return 1
-        case .settings:  return 2  // counting rounds, max entries
+        case .settings:  return 4  // counting rounds, window start, window end, max entries
         case .scale:     return 5
         case .createBtn: return 1
         }
@@ -95,7 +106,8 @@ final class PickAProCreateViewController: UITableViewController {
             return cell
 
         case .settings:
-            if indexPath.row == 0 {
+            switch indexPath.row {
+            case settingsRowCounting:
                 let cell = tableView.dequeueReusableCell(withIdentifier: "cell", for: indexPath)
                 cell.textLabel?.text = "Counts"
                 let sc = UISegmentedControl(items: ["Saturday", "Sunday", "Both"])
@@ -104,7 +116,21 @@ final class PickAProCreateViewController: UITableViewController {
                 cell.accessoryView = sc
                 cell.selectionStyle = .none
                 return cell
-            } else {
+            case settingsRowWindowStart:
+                let cell = tableView.dequeueReusableCell(withIdentifier: DatePickerCell.reuseID, for: indexPath) as! DatePickerCell
+                cell.configure(title: "Window opens", date: playWindowStart) { [weak self] d in
+                    guard let self else { return }
+                    self.playWindowStart = d
+                    if d > self.playWindowEnd { self.playWindowEnd = d }
+                }
+                return cell
+            case settingsRowWindowEnd:
+                let cell = tableView.dequeueReusableCell(withIdentifier: DatePickerCell.reuseID, for: indexPath) as! DatePickerCell
+                cell.configure(title: "Window closes", date: playWindowEnd, minimumDate: playWindowStart) { [weak self] d in
+                    self?.playWindowEnd = d
+                }
+                return cell
+            default:
                 let cell = tableView.dequeueReusableCell(withIdentifier: StepperCell.reuseID, for: indexPath) as! StepperCell
                 cell.configure(title: "Max Entries", value: Double(maxEntries), min: 2, max: 200, step: 1) { [weak self] v in
                     self?.maxEntries = Int(v)
@@ -165,6 +191,12 @@ final class PickAProCreateViewController: UITableViewController {
 
     @objc private func countingChanged(_ sc: UISegmentedControl) {
         countingRounds = ["sat","sun","both"][sc.selectedSegmentIndex]
+        let (s, e) = PickAProValidator.defaultPlayWindow(countingRounds: countingRounds)
+        playWindowStart = s; playWindowEnd = e
+        tableView.reloadRows(at: [
+            IndexPath(row: settingsRowWindowStart, section: Section.settings.rawValue),
+            IndexPath(row: settingsRowWindowEnd,   section: Section.settings.rawValue),
+        ], with: .none)
     }
 
     private func createTapped() {
@@ -187,7 +219,9 @@ final class PickAProCreateViewController: UITableViewController {
                     tourPars: tourPars,
                     countingRounds: countingRounds,
                     pointsScale: pointsScale,
-                    maxEntries: maxEntries
+                    maxEntries: maxEntries,
+                    playWindowStart: PickAProValidator.formatDate(self.playWindowStart),
+                    playWindowEnd:   PickAProValidator.formatDate(self.playWindowEnd)
                 )
                 await MainActor.run {
                     spinner.dismiss(animated: false) {
@@ -400,4 +434,47 @@ private final class StepperCell: UITableViewCell {
         valueLabel.text = Int(v) == Int(v) ? "\(Int(v))" : "\(v)"
         onChange?(v)
     }
+}
+
+// MARK: - DatePickerCell
+
+private final class DatePickerCell: UITableViewCell {
+    static let reuseID = "DatePickerCell"
+    private let titleLabel = UILabel()
+    private let picker     = UIDatePicker()
+    private var onChange: ((Date) -> Void)?
+
+    override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
+        super.init(style: style, reuseIdentifier: reuseIdentifier)
+        selectionStyle = .none
+
+        titleLabel.font = .systemFont(ofSize: 17)
+        titleLabel.setContentHuggingPriority(.required, for: .horizontal)
+        titleLabel.translatesAutoresizingMaskIntoConstraints = false
+
+        picker.datePickerMode = .date
+        picker.preferredDatePickerStyle = .compact
+        picker.translatesAutoresizingMaskIntoConstraints = false
+        picker.addTarget(self, action: #selector(pickerChanged), for: .valueChanged)
+
+        contentView.addSubview(titleLabel)
+        contentView.addSubview(picker)
+        NSLayoutConstraint.activate([
+            titleLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 16),
+            titleLabel.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
+            picker.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -16),
+            picker.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
+            contentView.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
+        ])
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    func configure(title: String, date: Date, minimumDate: Date? = nil, onChange: @escaping (Date) -> Void) {
+        titleLabel.text = title
+        picker.date = date
+        picker.minimumDate = minimumDate
+        self.onChange = onChange
+    }
+
+    @objc private func pickerChanged() { onChange?(picker.date) }
 }
