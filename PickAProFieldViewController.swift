@@ -92,6 +92,11 @@ final class PickAProFieldViewController: UITableViewController {
         tableView.register(MemberCell.self,        forCellReuseIdentifier: ReuseID.member)
         navigationItem.rightBarButtonItem = UIBarButtonItem(
             barButtonSystemItem: .action, target: self, action: #selector(shareTapped))
+        #if DEBUG
+        navigationItem.leftBarButtonItem = UIBarButtonItem(
+            image: UIImage(systemName: "ant.fill"), style: .plain,
+            target: self, action: #selector(debugCountingDayTapped))
+        #endif
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -571,6 +576,39 @@ final class PickAProFieldViewController: UITableViewController {
             }
         }
     }
+
+    // MARK: - Debug
+
+    #if DEBUG
+    @objc private func debugCountingDayTapped() {
+        let current = UserDefaults.standard.object(forKey: "debug_weekday_override") as? Int
+        let sheet = UIAlertController(
+            title: "Debug: Counting Day",
+            message: "Override today's weekday for card testing. Resets on next app launch.",
+            preferredStyle: .actionSheet)
+        sheet.addAction(UIAlertAction(
+            title: current == 7 ? "✓ Pretend it's Saturday" : "Pretend it's Saturday",
+            style: .default) { [weak self] _ in
+            UserDefaults.standard.set(7, forKey: "debug_weekday_override")
+            self?.tableView.reloadData()
+        })
+        sheet.addAction(UIAlertAction(
+            title: current == 1 ? "✓ Pretend it's Sunday" : "Pretend it's Sunday",
+            style: .default) { [weak self] _ in
+            UserDefaults.standard.set(1, forKey: "debug_weekday_override")
+            self?.tableView.reloadData()
+        })
+        sheet.addAction(UIAlertAction(
+            title: current == nil ? "✓ Use real date" : "Use real date",
+            style: .default) { [weak self] _ in
+            UserDefaults.standard.removeObject(forKey: "debug_weekday_override")
+            self?.tableView.reloadData()
+        })
+        sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        sheet.popoverPresentationController?.barButtonItem = navigationItem.leftBarButtonItem
+        present(sheet, animated: true)
+    }
+    #endif
 
     // MARK: - Helpers
 

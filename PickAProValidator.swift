@@ -106,6 +106,16 @@ enum PickAProValidator {
     /// date, or nil when it is not a counting day for this tournament.
     /// Takes a date parameter so the logic is unit-testable.
     static func countingDay(countingRounds: String, date: Date = Date()) -> Int? {
+        #if DEBUG
+        if let overrideWeekday = UserDefaults.standard.object(forKey: "debug_weekday_override") as? Int {
+            switch countingRounds {
+            case "sat":  return overrideWeekday == 7 ? 1 : nil
+            case "sun":  return overrideWeekday == 1 ? 1 : nil
+            case "both": return overrideWeekday == 7 ? 1 : overrideWeekday == 1 ? 2 : nil
+            default:     return nil
+            }
+        }
+        #endif
         let weekday = Calendar.current.component(.weekday, from: date)
         // weekday: 1 = Sunday, 7 = Saturday
         switch countingRounds {
