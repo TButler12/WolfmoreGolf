@@ -272,6 +272,14 @@ enum PickAProLeaderboardEngine {
 
     // MARK: Private sort
 
+    /// When the event is closed, members who never submitted a card ("No card") are
+    /// segregated below all other rows, including incomplete teams.
+    static func applyClosedSort(_ rows: [LeaderboardDisplayRow]) -> [LeaderboardDisplayRow] {
+        let noCard = rows.filter { $0.status == .waitingOnMember }
+        let rest   = rows.filter { $0.status != .waitingOnMember }
+        return rest + noCard
+    }
+
     private static func sortRows(_ rows: [LeaderboardDisplayRow]) -> [LeaderboardDisplayRow] {
         let complete   = rows.filter { $0.status == .complete }
         let incomplete = rows.filter { $0.status != .complete }

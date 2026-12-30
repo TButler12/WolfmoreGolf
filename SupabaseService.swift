@@ -2525,6 +2525,23 @@ final class SupabaseService {
             .execute()
     }
 
+    // Authorization: update_pick_a_pro_tour_pars is SECURITY DEFINER.
+    // The RPC verifies organizer_device_id and validates 18 pars in range 3–5.
+    func updatePickAProTourPars(tournamentId: UUID, tourPars: [Int]) async throws {
+        struct Params: Encodable {
+            let p_organizer_device_id: String
+            let p_tournament_id: String
+            let p_tour_pars: [Int]
+        }
+        try await client
+            .rpc("update_pick_a_pro_tour_pars", params: Params(
+                p_organizer_device_id: DeviceID.id,
+                p_tournament_id: tournamentId.uuidString,
+                p_tour_pars: tourPars
+            ))
+            .execute()
+    }
+
     // Authorization: close_pick_a_pro_tournament is SECURITY DEFINER.
     // The RPC verifies organizer_device_id and blocks if already closed.
     func closePickAProTournament(tournamentId: UUID) async throws {

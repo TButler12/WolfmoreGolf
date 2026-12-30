@@ -109,6 +109,9 @@ final class PickAProLeaderboardViewController: UITableViewController {
             rows = PickAProLeaderboardEngine.rank(entries)
         }
 
+        if event.status == "closed" {
+            rows = PickAProLeaderboardEngine.applyClosedSort(rows)
+        }
         if let grp = selectedGroup {
             rows = rows.filter { $0.group == grp }
         }
@@ -235,7 +238,7 @@ final class PickAProLeaderboardViewController: UITableViewController {
         }
 
         let cell = tableView.dequeueReusableCell(withIdentifier: LeaderboardRowCell.reuseID, for: indexPath) as! LeaderboardRowCell
-        cell.configure(row: displayedRows[indexPath.row])
+        cell.configure(row: displayedRows[indexPath.row], isEventClosed: event.status == "closed")
         return cell
     }
 
@@ -305,7 +308,7 @@ private final class LeaderboardRowCell: UITableViewCell {
     }
     required init?(coder: NSCoder) { fatalError() }
 
-    func configure(row: LeaderboardDisplayRow) {
+    func configure(row: LeaderboardDisplayRow, isEventClosed: Bool = false) {
         let teamName = row.proName.map { "\(row.playerName) & \($0)" } ?? row.playerName
         nameLabel.text = teamName
 
@@ -323,8 +326,8 @@ private final class LeaderboardRowCell: UITableViewCell {
             subtitleLabel.textColor = .systemOrange
             totalLabel.text         = ""
         case .waitingOnMember:
-            subtitleLabel.text      = "Waiting on card"
-            subtitleLabel.textColor = .tertiaryLabel
+            subtitleLabel.text      = isEventClosed ? "No card" : "Waiting on card"
+            subtitleLabel.textColor = isEventClosed ? .systemRed : .tertiaryLabel
             totalLabel.text         = ""
         }
     }

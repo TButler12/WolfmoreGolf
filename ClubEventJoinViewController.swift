@@ -411,6 +411,16 @@ final class ClubEventJoinViewController: UIViewController {
             navigationController?.pushViewController(vc, animated: true)
             return
         }
+        // Unknown format = feature added in a newer app version
+        guard record.format == "standard" else {
+            let ac = UIAlertController(
+                title: "Update Required",
+                message: "Update WolfMore Golf to join this event.",
+                preferredStyle: .alert)
+            ac.addAction(UIAlertAction(title: "OK", style: .default))
+            present(ac, animated: true)
+            return
+        }
         eventNameLabel.text   = record.name
         var details: [String] = []
         if let course = record.courseName, !course.isEmpty { details.append(course) }

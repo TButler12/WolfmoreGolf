@@ -121,6 +121,19 @@ final class PickAProFieldViewController: UITableViewController {
                     self.tableView.reloadData()
                     self.refreshControl?.endRefreshing()
                 }
+            } catch let error as NSError where error.domain == "PickAPro" && error.code == 404 {
+                await MainActor.run {
+                    self.isLoading = false
+                    self.refreshControl?.endRefreshing()
+                    let ac = UIAlertController(
+                        title: "Event Removed",
+                        message: "This tournament no longer exists.",
+                        preferredStyle: .alert)
+                    ac.addAction(UIAlertAction(title: "OK", style: .default) { [weak self] _ in
+                        self?.navigationController?.popViewController(animated: true)
+                    })
+                    self.present(ac, animated: true)
+                }
             } catch {
                 await MainActor.run {
                     self.isLoading = false
@@ -147,7 +160,7 @@ final class PickAProFieldViewController: UITableViewController {
             let gs = combinedGroupSummary
             return (gs.isEmpty ? 1 : gs.count) + (isOrganizer ? 1 : 0)
         case .actions:
-            return 4
+            return 5
         case .leaderboard:
             return 1
         }
@@ -175,11 +188,16 @@ final class PickAProFieldViewController: UITableViewController {
            let display = PickAProValidator.playWindowDisplay(start: s, end: e) {
             rows.append(("Play any day", display))
         }
+        if isOrganizer, let pars = event.tourPars, pars.count == 18 {
+            let front = pars[0..<9].reduce(0, +)
+            let back  = pars[9..<18].reduce(0, +)
+            rows.append(("Tour Pars", "\(front) + \(back) = \(front + back)"))
+        }
         rows.append(("Status", statusDisplay(event.status)))
         return rows
     }
 
-    private let actionTitles = ["Pros", "Assign Pros", "Pro Scores", "Leaderboard"]
+    private let actionTitles = ["Pros", "Assign Pros", "Pro Scores", "Leaderboard", "Delete Tournament"]
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         switch sections[indexPath.section] {
@@ -216,7 +234,11 @@ final class PickAProFieldViewController: UITableViewController {
             let submitted = round == 1 ? (me?.cardSubmittedDay1 ?? false)
                                        : (me?.cardSubmittedDay2 ?? false)
             let windowOpen = PickAProValidator.isWithinPlayWindow(event: event)
-            if submitted {
+            if event.status == "closed" {
+                cfg.text = "\(roundLabel) – event closed"
+                cfg.textProperties.color = .secondaryLabel
+                cell.selectionStyle = .none
+            } else if submitted {
                 cfg.text = "\(roundLabel) submitted ✓"
                 cfg.textProperties.color = .secondaryLabel
                 cell.selectionStyle = .none
@@ -258,7 +280,8 @@ final class PickAProFieldViewController: UITableViewController {
             cfg.text = row.label
             cfg.secondaryText = row.value
             cell.contentConfiguration = cfg
-            let isEditableByOrganizer = isOrganizer && row.label == "Play any day"
+            let editableLabels: Set<String> = ["Play any day", "Tour Pars"]
+            let isEditableByOrganizer = isOrganizer && editableLabels.contains(row.label)
             cell.selectionStyle = isEditableByOrganizer ? .default : .none
             cell.accessoryType  = isEditableByOrganizer ? .disclosureIndicator : .none
             return cell
@@ -336,8 +359,11 @@ final class PickAProFieldViewController: UITableViewController {
             let cell = tableView.dequeueReusableCell(withIdentifier: ReuseID.plain, for: indexPath)
             var cfg = cell.defaultContentConfiguration()
             cfg.text = actionTitles[indexPath.row]
+            if indexPath.row == actionTitles.count - 1 {
+                cfg.textProperties.color = .systemRed
+            }
             cell.contentConfiguration = cfg
-            cell.accessoryType = .disclosureIndicator
+            cell.accessoryType = indexPath.row < actionTitles.count - 1 ? .disclosureIndicator : .none
             return cell
         }
     }
@@ -351,6 +377,8 @@ final class PickAProFieldViewController: UITableViewController {
             copyCode()
         case .info where isOrganizer && infoRows[indexPath.row].label == "Play any day":
             pushEditWindowVC()
+        case .info where isOrganizer && infoRows[indexPath.row].label == "Tour Pars":
+            pushEditTourParsVC()
         case .myAssignment:
             break
         case .myCard:
@@ -376,6 +404,7 @@ final class PickAProFieldViewController: UITableViewController {
             case 1: pushAssignVC()
             case 2: pushProScoresVC()
             case 3: pushLeaderboardVC()
+            case 4: confirmDeleteTournament()
             default: break
             }
         default: break
@@ -469,6 +498,42 @@ final class PickAProFieldViewController: UITableViewController {
         }
         let nav = UINavigationController(rootViewController: vc)
         present(nav, animated: true)
+    }
+
+    private func pushEditTourParsVC() {
+        guard let pars = event.tourPars else { return }
+        let hasCards = roster.contains { $0.cardSubmittedDay1 || $0.cardSubmittedDay2 }
+        let vc = PickAProEditTourParsViewController(event: event, currentPars: pars, hasSubmittedCards: hasCards)
+        vc.onTourParsUpdated = { [weak self] in
+            self?.loadRoster()
+        }
+        let nav = UINavigationController(rootViewController: vc)
+        present(nav, animated: true)
+    }
+
+    private func confirmDeleteTournament() {
+        let ac = UIAlertController(
+            title: "Delete Tournament?",
+            message: "This will permanently delete the tournament, all members, and all scores. This cannot be undone.",
+            preferredStyle: .alert)
+        ac.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        ac.addAction(UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in
+            self?.performDeleteTournament()
+        })
+        present(ac, animated: true)
+    }
+
+    private func performDeleteTournament() {
+        Task {
+            do {
+                try await SupabaseService.shared.deleteClubEvent(id: event.id)
+                await MainActor.run {
+                    self.navigationController?.popViewController(animated: true)
+                }
+            } catch {
+                await MainActor.run { self.showAlert(error.localizedDescription) }
+            }
+        }
     }
 
     private func showComingSoon(_ feature: String) {
