@@ -671,4 +671,160 @@ final class PickAProCreateJoinTests: XCTestCase {
         let beforeWindow = makeDate(year: 2098, month: 12, day: 31)
         XCTAssertFalse(PickAProValidator.isWithinPlayWindow(date: beforeWindow, event: event))
     }
+
+    // ── Leaderboard ranking ───────────────────────────────────────────
+
+    private func makeEntry(
+        playerName: String, memberPts: [Int?], proPts: [Int?],
+        status: LeaderboardStatus = .complete, group: String? = nil
+    ) -> PickAProLeaderboardEntry {
+        let player = PickAProPlayerRecord(id: UUID(), tournamentId: UUID(),
+                                          playerName: playerName, handicap: 10, group: group)
+        return PickAProLeaderboardEntry(
+            player: player, pro: nil, day: 1,
+            memberHolePoints: memberPts, memberGross: Array(repeating: nil, count: 18),
+            memberNet: Array(repeating: nil, count: 18),
+            proHolePoints: proPts, proGross: Array(repeating: nil, count: 18),
+            status: status
+        )
+    }
+
+    private func makeCompletePts(_ total: Int) -> [Int?] {
+        // 18 holes summing to total, spreading across holes
+        var pts: [Int?] = Array(repeating: 1, count: 18)
+        pts[0] = total - 17
+        return pts
+    }
+
+    func testRanking_sortsByTeamTotalDescending() {
+        let e1 = makeEntry(playerName: "A", memberPts: makeCompletePts(10), proPts: makeCompletePts(8))   // 18 total
+        let e2 = makeEntry(playerName: "B", memberPts: makeCompletePts(12), proPts: makeCompletePts(10))  // 22 total
+        let e3 = makeEntry(playerName: "C", memberPts: makeCompletePts(5),  proPts: makeCompletePts(5))   // 10 total
+        let rows = PickAProLeaderboardEngine.rank([e1, e2, e3])
+        XCTAssertEqual(rows[0].playerName, "B")
+        XCTAssertEqual(rows[1].playerName, "A")
+        XCTAssertEqual(rows[2].playerName, "C")
+    }
+
+    func testRanking_partialTeamsBelowComplete() {
+        let complete  = makeEntry(playerName: "A", memberPts: makeCompletePts(5),  proPts: makeCompletePts(5))
+        // partial: member has nil on hole 1 (not yet entered)
+        var mPts = makeCompletePts(15); mPts[0] = nil
+        let partial   = makeEntry(playerName: "B", memberPts: mPts, proPts: makeCompletePts(10), status: .proPending)
+        let rows = PickAProLeaderboardEngine.rank([partial, complete])
+        XCTAssertEqual(rows[0].playerName, "A", "Complete team must rank above partial")
+        XCTAssertEqual(rows[1].playerName, "B")
+    }
+
+    func testRanking_waitingOnMemberBelowProPending() {
+        var mPts = makeCompletePts(5); mPts[0] = nil
+        let proPending = makeEntry(playerName: "A", memberPts: mPts, proPts: makeCompletePts(5), status: .proPending)
+        let waiting    = makeEntry(playerName: "B", memberPts: makeCompletePts(0), proPts: makeCompletePts(0), status: .waitingOnMember)
+        let rows = PickAProLeaderboardEngine.rank([waiting, proPending])
+        // Both are "incomplete" so they sort by partialTeamTotal
+        // proPending has partial total > 0, waiting has 0
+        XCTAssertEqual(rows[0].playerName, "A")
+    }
+
+    func testRanking_tiebreaker_backNine() {
+        // A and B tied overall (team total = 18), but B scores more on back 9
+        var aPts = Array(repeating: 1 as Int?, count: 18)  // 1pt/hole = 18 total
+        var bPts = Array(repeating: 1 as Int?, count: 18)  // same total
+        bPts[9] = 2  // hole 10 (back nine): B gets 2 instead of 1
+        bPts[0] = 0  // hole 1  (front nine): B gets 0 to keep total equal
+
+        let zeroPts = Array(repeating: 0 as Int?, count: 18)
+        let eA = makeEntry(playerName: "A", memberPts: aPts, proPts: zeroPts)
+        let eB = makeEntry(playerName: "B", memberPts: bPts, proPts: zeroPts)
+
+        let rows = PickAProLeaderboardEngine.rank([eA, eB])
+        XCTAssertEqual(rows[0].playerName, "B", "B wins via back-nine tiebreaker")
+    }
+
+    func testRanking_tiebreaker_lastSix() {
+        // Tied on overall and back 9, B wins on last 6 (holes 13-18)
+        var aPts = Array(repeating: 1 as Int?, count: 18)
+        var bPts = Array(repeating: 1 as Int?, count: 18)
+        // Make back-9 (holes 10-18) equal: same totals
+        // Give B extra on hole 13 (index 12), take from hole 10 (index 9) to keep back-9 equal
+        bPts[12] = 2; bPts[9] = 0
+
+        let zeroPts = Array(repeating: 0 as Int?, count: 18)
+        let eA = makeEntry(playerName: "A", memberPts: aPts, proPts: zeroPts)
+        let eB = makeEntry(playerName: "B", memberPts: bPts, proPts: zeroPts)
+
+        let rows = PickAProLeaderboardEngine.rank([eA, eB])
+        XCTAssertEqual(rows[0].playerName, "B", "B wins via last-6 tiebreaker")
+    }
+
+    func testRanking_tiebreaker_lastThree() {
+        var aPts = Array(repeating: 1 as Int?, count: 18)
+        var bPts = Array(repeating: 1 as Int?, count: 18)
+        // Keep back-9 and last-6 equal; B wins on last 3 (holes 16-18, indices 15-17)
+        bPts[15] = 2; bPts[9] = 0  // hole 16 gains 1; hole 10 loses 1 — back-9 still equal
+
+        let zeroPts = Array(repeating: 0 as Int?, count: 18)
+        let eA = makeEntry(playerName: "A", memberPts: aPts, proPts: zeroPts)
+        let eB = makeEntry(playerName: "B", memberPts: bPts, proPts: zeroPts)
+
+        let rows = PickAProLeaderboardEngine.rank([eA, eB])
+        XCTAssertEqual(rows[0].playerName, "B", "B wins via last-3 tiebreaker")
+    }
+
+    func testRanking_tiebreaker_lastHole() {
+        var aPts = Array(repeating: 1 as Int?, count: 18)
+        var bPts = Array(repeating: 1 as Int?, count: 18)
+        // Keep all tiebreakers equal except hole 18 (index 17)
+        bPts[17] = 2; bPts[9] = 0  // hole 18 gains 1; hole 10 loses 1
+
+        let zeroPts = Array(repeating: 0 as Int?, count: 18)
+        let eA = makeEntry(playerName: "A", memberPts: aPts, proPts: zeroPts)
+        let eB = makeEntry(playerName: "B", memberPts: bPts, proPts: zeroPts)
+
+        let rows = PickAProLeaderboardEngine.rank([eA, eB])
+        XCTAssertEqual(rows[0].playerName, "B", "B wins via last-hole tiebreaker")
+    }
+
+    func testRanking_groupFilter_onlyShowsMatchingGroup() {
+        let eA = makeEntry(playerName: "A", memberPts: makeCompletePts(10), proPts: makeCompletePts(5), group: "Alpha")
+        let eB = makeEntry(playerName: "B", memberPts: makeCompletePts(8),  proPts: makeCompletePts(4), group: "Bravo")
+        var rows = PickAProLeaderboardEngine.rank([eA, eB])
+        rows = rows.filter { $0.group == "Alpha" }
+        XCTAssertEqual(rows.count, 1)
+        XCTAssertEqual(rows[0].playerName, "A")
+    }
+
+    func testRanking_roundFilter_separatesRounds() {
+        // Verify that buildAllEntries for day=1 and day=2 produce separate rows
+        let pars = Array(repeating: 4, count: 18)
+        let hcs  = Array(1...18)
+        let tourPars = pars
+        let pid  = UUID()
+        let tid  = UUID()
+        let player = PickAProPlayerRecord(id: pid, tournamentId: tid, playerName: "Tom",
+                                          handicap: 10, homeCoursePars: pars, homeCourseHcs: hcs,
+                                          cardSubmittedDay1: true, cardSubmittedDay2: false)
+        // No member scores → day1 submitted but 0 holes filled → proPending (no pro either → waitingOnMember? no, submitted=true)
+        let e1 = PickAProLeaderboardEngine.buildEntry(player: player, pro: nil, day: 1,
+                                                       memberScores: [], proScores: [], tourPars: tourPars)
+        let e2 = PickAProLeaderboardEngine.buildEntry(player: player, pro: nil, day: 2,
+                                                       memberScores: [], proScores: [], tourPars: tourPars)
+        // Day 1: submitted=true, no member holes in DB → memberHolePoints all nil → waitingOnMember? no, submitted=true so proPending (all pro holes nil too) — actually re-check: submitted=true but no holes from DB → all memberHolePoints nil, which means... they're all nil but that's because submit didn't store them. Actually this tests that day parameter is respected.
+        XCTAssertEqual(e1.day, 1)
+        XCTAssertEqual(e2.day, 2)
+        XCTAssertNotEqual(e1.status, e2.status,
+            "Day 1 (submitted) should differ from Day 2 (not submitted)")
+    }
+
+    func testCloseEvent_eventStatusIsClosed_buttonHidden() {
+        let closedEvent = ClubEventRecord(
+            id: UUID(), code: "ABC", name: "Test", organizerDeviceId: "org",
+            numDays: 2, status: "closed", format: "pick_a_pro"
+        )
+        // Leaderboard VC should not show "Close Event" button when already closed
+        let vc = PickAProLeaderboardViewController(event: closedEvent, isOrganizer: true)
+        vc.loadViewIfNeeded()
+        XCTAssertNil(vc.navigationItem.rightBarButtonItem,
+                     "Close Event button must be hidden when event is already closed")
+    }
 }

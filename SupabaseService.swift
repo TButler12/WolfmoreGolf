@@ -2495,6 +2495,30 @@ final class SupabaseService {
             .execute()
     }
 
+    func fetchPickAProAllMemberScores(tournamentId: UUID) async throws -> [PickAProAllMemberScore] {
+        try await client
+            .from("tournament_hole_scores")
+            .select("tournament_player_id,day,hole_number,gross_score,pick_up,points")
+            .eq("tournament_id", value: tournamentId.uuidString)
+            .execute()
+            .value
+    }
+
+    // Authorization: close_pick_a_pro_tournament is SECURITY DEFINER.
+    // The RPC verifies organizer_device_id and blocks if already closed.
+    func closePickAProTournament(tournamentId: UUID) async throws {
+        struct Params: Encodable {
+            let p_organizer_device_id: String
+            let p_tournament_id: String
+        }
+        try await client
+            .rpc("close_pick_a_pro_tournament", params: Params(
+                p_organizer_device_id: DeviceID.id,
+                p_tournament_id: tournamentId.uuidString
+            ))
+            .execute()
+    }
+
     // MARK: - Pick a Pro Assignments
 
     // Authorization: set_pick_a_pro_assignments is SECURITY DEFINER.

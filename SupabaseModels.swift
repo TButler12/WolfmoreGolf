@@ -913,6 +913,34 @@ struct PickAProMemberHoleScore: Decodable {
     }
 }
 
+struct PickAProAllMemberScore: Decodable {
+    let playerId: UUID
+    let day: Int
+    let holeNumber: Int
+    let grossScore: Int?
+    let pickUp: Bool
+    let points: Int
+
+    enum CodingKeys: String, CodingKey {
+        case playerId   = "tournament_player_id"
+        case day
+        case holeNumber = "hole_number"
+        case grossScore = "gross_score"
+        case pickUp     = "pick_up"
+        case points
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        playerId   = try  c.decode(UUID.self,  forKey: .playerId)
+        day        = try  c.decode(Int.self,   forKey: .day)
+        holeNumber = try  c.decode(Int.self,   forKey: .holeNumber)
+        grossScore = try? c.decode(Int.self,   forKey: .grossScore)
+        pickUp     = (try? c.decode(Bool.self, forKey: .pickUp)) ?? false
+        points     = (try? c.decode(Int.self,  forKey: .points)) ?? 0
+    }
+}
+
 struct ClubEventRules: Decodable {
     let handicapAllowance:    Double
     let grossLeaderboard:     Bool

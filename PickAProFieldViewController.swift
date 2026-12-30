@@ -32,12 +32,12 @@ final class PickAProFieldViewController: UITableViewController {
     // MARK: - Sections
 
     private enum Section: Equatable {
-        case code, myAssignment, myCard, info, members, groups, actions
+        case code, myAssignment, myCard, info, members, groups, actions, leaderboard
     }
 
     // Organizer sees code/info/members/groups/actions (no personal assignment row).
-    // Members see code/myAssignment/[myCard]/info/members/groups (no actions).
-    // myCard appears only on a counting day after assignments are locked.
+    // Members see code/myAssignment/[myCard]/info/members/groups/[leaderboard].
+    // leaderboard appears for members once assignments are locked (something to show).
     private var sections: [Section] {
         if isOrganizer {
             return [.code, .info, .members, .groups, .actions]
@@ -45,6 +45,7 @@ final class PickAProFieldViewController: UITableViewController {
         var s: [Section] = [.code, .myAssignment]
         if shouldShowCardEntry { s.append(.myCard) }
         s += [.info, .members, .groups]
+        if event.assignmentLocked { s.append(.leaderboard) }
         return s
     }
 
@@ -140,6 +141,8 @@ final class PickAProFieldViewController: UITableViewController {
             return (gs.isEmpty ? 1 : gs.count) + (isOrganizer ? 1 : 0)
         case .actions:
             return 4
+        case .leaderboard:
+            return 1
         }
     }
 
@@ -152,6 +155,7 @@ final class PickAProFieldViewController: UITableViewController {
         case .members:      return "Members (\(roster.count)/\(event.maxEntries))"
         case .groups:       return "Groups"
         case .actions:      return "Manage"
+        case .leaderboard:  return nil
         }
     }
 
@@ -250,6 +254,16 @@ final class PickAProFieldViewController: UITableViewController {
             cell.selectionStyle = .none
             return cell
 
+        case .leaderboard:
+            let cell = tableView.dequeueReusableCell(withIdentifier: ReuseID.plain, for: indexPath)
+            var cfg = cell.defaultContentConfiguration()
+            cfg.text = "Leaderboard"
+            cfg.textProperties.color = .systemBlue
+            cell.contentConfiguration = cfg
+            cell.selectionStyle = .default
+            cell.accessoryType = .disclosureIndicator
+            return cell
+
         case .members:
             let addRow = roster.isEmpty ? 1 : roster.count
             if roster.isEmpty && indexPath.row == 0 {
@@ -343,12 +357,15 @@ final class PickAProFieldViewController: UITableViewController {
             if isOrganizer { memberActionSheet(for: roster[indexPath.row], at: indexPath) }
         case .groups where isOrganizer && indexPath.row == (combinedGroupSummary.isEmpty ? 1 : combinedGroupSummary.count):
             addGroupTapped()
+        case .leaderboard:
+            pushLeaderboardVC()
         case .actions:
             switch indexPath.row {
             case 0: pushProsVC()
             case 1: pushAssignVC()
             case 2: pushProScoresVC()
-            default: showComingSoon(actionTitles[indexPath.row])
+            case 3: pushLeaderboardVC()
+            default: break
             }
         default: break
         }
@@ -426,6 +443,12 @@ final class PickAProFieldViewController: UITableViewController {
             self?.tableView.reloadData()
         }
         navigationController?.pushViewController(vc, animated: true)
+    }
+
+    private func pushLeaderboardVC() {
+        navigationController?.pushViewController(
+            PickAProLeaderboardViewController(event: event, isOrganizer: isOrganizer),
+            animated: true)
     }
 
     private func showComingSoon(_ feature: String) {
