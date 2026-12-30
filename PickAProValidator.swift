@@ -100,6 +100,42 @@ enum PickAProValidator {
         return result
     }
 
+    // MARK: Scorecards
+
+    /// Returns the counting-day number (1 = Sat card, 2 = Sun card) for a given
+    /// date, or nil when it is not a counting day for this tournament.
+    /// Takes a date parameter so the logic is unit-testable.
+    static func countingDay(countingRounds: String, date: Date = Date()) -> Int? {
+        let weekday = Calendar.current.component(.weekday, from: date)
+        // weekday: 1 = Sunday, 7 = Saturday
+        switch countingRounds {
+        case "sat":  return weekday == 7 ? 1 : nil
+        case "sun":  return weekday == 1 ? 1 : nil
+        case "both": return weekday == 7 ? 1 : weekday == 1 ? 2 : nil
+        default:     return nil
+        }
+    }
+
+    /// True when all 18 hole entries are non-pending (gross or pickup).
+    static func isCardComplete(_ entries: [MemberHoleScore]) -> Bool {
+        entries.count == 18 && !entries.contains(.pending)
+    }
+
+    /// True when the player's card for the given day has been submitted and locked.
+    static func isCardLocked(player: PickAProPlayerRecord, day: Int) -> Bool {
+        day == 1 ? player.cardSubmittedDay1 : player.cardSubmittedDay2
+    }
+
+    /// Maps raw GameData scores (0-indexed, slot 0, nil = not entered) to MemberHoleScore.
+    /// Holes 0–17 map to Hole 1–18. Scores beyond index 17 are ignored.
+    /// If the array is shorter than 18 the remaining holes become .pending.
+    static func importLocalRound(_ scores: [Int?]) -> [MemberHoleScore] {
+        (0..<18).map { i in
+            guard i < scores.count, let g = scores[i] else { return .pending }
+            return .gross(g)
+        }
+    }
+
     static func countingRoundsDisplay(_ value: String) -> String {
         switch value {
         case "sat":  return "Saturday"

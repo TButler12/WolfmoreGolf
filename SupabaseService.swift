@@ -2483,6 +2483,66 @@ final class SupabaseService {
             .execute()
     }
 
+    // MARK: - Pick a Pro Scorecards
+
+    func fetchPickAProMemberCard(playerId: UUID, tournamentId: UUID, day: Int) async throws -> [PickAProMemberHoleScore] {
+        try await client
+            .from("tournament_hole_scores")
+            .select("hole_number,gross_score,pick_up,points")
+            .eq("tournament_player_id", value: playerId.uuidString)
+            .eq("tournament_id", value: tournamentId.uuidString)
+            .eq("day", value: day)
+            .order("hole_number")
+            .execute()
+            .value
+    }
+
+    // Authorization: submit_pick_a_pro_card is SECURITY DEFINER.
+    // The RPC checks player_device_id = p_player_device_id before writing any rows.
+    // DeviceID.id is passed as p_player_device_id; x-device-id header is NOT used here.
+    func submitPickAProCard(
+        tournamentId: UUID,
+        playerId: UUID,
+        day: Int,
+        scores: [PickAProScoreSubmission]
+    ) async throws {
+        struct Params: Encodable {
+            let p_player_device_id: String
+            let p_tournament_id: String
+            let p_player_id: String
+            let p_day: Int
+            let p_scores: [PickAProScoreSubmission]
+        }
+        try await client
+            .rpc("submit_pick_a_pro_card", params: Params(
+                p_player_device_id: DeviceID.id,
+                p_tournament_id: tournamentId.uuidString,
+                p_player_id: playerId.uuidString,
+                p_day: day,
+                p_scores: scores
+            ))
+            .execute()
+    }
+
+    // Authorization: unlock_pick_a_pro_card is SECURITY DEFINER.
+    // The RPC checks organizer_device_id = p_organizer_device_id before writing.
+    func unlockPickAProCard(tournamentId: UUID, playerId: UUID, day: Int) async throws {
+        struct Params: Encodable {
+            let p_organizer_device_id: String
+            let p_tournament_id: String
+            let p_player_id: String
+            let p_day: Int
+        }
+        try await client
+            .rpc("unlock_pick_a_pro_card", params: Params(
+                p_organizer_device_id: DeviceID.id,
+                p_tournament_id: tournamentId.uuidString,
+                p_player_id: playerId.uuidString,
+                p_day: day
+            ))
+            .execute()
+    }
+
     // MARK: - Pick a Pro Tournaments (list)
 
     func fetchMyPickAProTournaments(deviceId: String) async throws -> [PickAProTournamentRow] {

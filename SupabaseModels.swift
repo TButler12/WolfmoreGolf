@@ -777,6 +777,8 @@ struct PickAProPlayerRecord: Codable, Identifiable {
     var homeCoursePars: [Int]?
     var homeCourseHcs: [Int]?
     var proId: UUID?
+    var cardSubmittedDay1: Bool
+    var cardSubmittedDay2: Bool
 
     var displayHandicap: String {
         let n = Int(handicap.rounded())
@@ -795,32 +797,80 @@ struct PickAProPlayerRecord: Codable, Identifiable {
         case homeCourseName   = "home_course_name"
         case homeCoursePars   = "home_course_pars"
         case homeCourseHcs    = "home_course_hcs"
-        case proId            = "pro_id"
+        case proId              = "pro_id"
+        case cardSubmittedDay1  = "card_submitted_day1"
+        case cardSubmittedDay2  = "card_submitted_day2"
     }
 
     init(id: UUID, tournamentId: UUID, playerDeviceId: String? = nil,
          playerName: String, handicap: Double, group: String? = nil,
          homeCourseName: String? = nil, homeCoursePars: [Int]? = nil,
-         homeCourseHcs: [Int]? = nil, proId: UUID? = nil) {
+         homeCourseHcs: [Int]? = nil, proId: UUID? = nil,
+         cardSubmittedDay1: Bool = false, cardSubmittedDay2: Bool = false) {
         self.id = id; self.tournamentId = tournamentId
         self.playerDeviceId = playerDeviceId; self.playerName = playerName
         self.handicap = handicap; self.group = group
         self.homeCourseName = homeCourseName; self.homeCoursePars = homeCoursePars
         self.homeCourseHcs = homeCourseHcs; self.proId = proId
+        self.cardSubmittedDay1 = cardSubmittedDay1
+        self.cardSubmittedDay2 = cardSubmittedDay2
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        id             = try  c.decode(UUID.self,   forKey: .id)
-        tournamentId   = try  c.decode(UUID.self,   forKey: .tournamentId)
-        playerDeviceId = try? c.decode(String.self, forKey: .playerDeviceId)
-        playerName     = try  c.decode(String.self, forKey: .playerName)
-        handicap       = try  c.decode(Double.self, forKey: .handicap)
-        group          = try? c.decode(String.self, forKey: .group)
-        homeCourseName = try? c.decode(String.self, forKey: .homeCourseName)
-        homeCoursePars = try? c.decode([Int].self,  forKey: .homeCoursePars)
-        homeCourseHcs  = try? c.decode([Int].self,  forKey: .homeCourseHcs)
-        proId          = try? c.decode(UUID.self,   forKey: .proId)
+        id                = try  c.decode(UUID.self,   forKey: .id)
+        tournamentId      = try  c.decode(UUID.self,   forKey: .tournamentId)
+        playerDeviceId    = try? c.decode(String.self, forKey: .playerDeviceId)
+        playerName        = try  c.decode(String.self, forKey: .playerName)
+        handicap          = try  c.decode(Double.self, forKey: .handicap)
+        group             = try? c.decode(String.self, forKey: .group)
+        homeCourseName    = try? c.decode(String.self, forKey: .homeCourseName)
+        homeCoursePars    = try? c.decode([Int].self,  forKey: .homeCoursePars)
+        homeCourseHcs     = try? c.decode([Int].self,  forKey: .homeCourseHcs)
+        proId             = try? c.decode(UUID.self,   forKey: .proId)
+        cardSubmittedDay1 = (try? c.decode(Bool.self,  forKey: .cardSubmittedDay1)) ?? false
+        cardSubmittedDay2 = (try? c.decode(Bool.self,  forKey: .cardSubmittedDay2)) ?? false
+    }
+}
+
+// MARK: - Pick a Pro Scorecard
+
+/// Submission payload for one hole on a member's Pick a Pro card.
+/// Sent as the p_scores JSONB array to submit_pick_a_pro_card.
+struct PickAProScoreSubmission: Encodable {
+    let holeNumber: Int
+    let grossScore: Int?
+    let pickUp: Bool
+    let points: Int
+
+    enum CodingKeys: String, CodingKey {
+        case holeNumber = "hole_number"
+        case grossScore = "gross_score"
+        case pickUp     = "pick_up"
+        case points
+    }
+}
+
+/// One hole row read back from tournament_hole_scores for a Pick a Pro card.
+struct PickAProMemberHoleScore: Decodable {
+    let holeNumber: Int
+    let grossScore: Int?
+    let pickUp: Bool
+    let points: Int
+
+    enum CodingKeys: String, CodingKey {
+        case holeNumber = "hole_number"
+        case grossScore = "gross_score"
+        case pickUp     = "pick_up"
+        case points
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        holeNumber = try  c.decode(Int.self,  forKey: .holeNumber)
+        grossScore = try? c.decode(Int.self,  forKey: .grossScore)
+        pickUp     = (try? c.decode(Bool.self, forKey: .pickUp)) ?? false
+        points     = try  c.decode(Int.self,  forKey: .points)
     }
 }
 

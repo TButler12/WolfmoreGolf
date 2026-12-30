@@ -140,13 +140,18 @@ final class PickAProCreateJoinTests: XCTestCase {
 
     // MARK: - Groups
 
-    private func makePlayer(id: UUID = UUID(), name: String, group: String?) -> PickAProPlayerRecord {
+    private func makePlayer(
+        id: UUID = UUID(), name: String, group: String?,
+        cardSubmittedDay1: Bool = false, cardSubmittedDay2: Bool = false
+    ) -> PickAProPlayerRecord {
         PickAProPlayerRecord(
             id: id,
             tournamentId: UUID(),
             playerName: name,
             handicap: 10,
-            group: group
+            group: group,
+            cardSubmittedDay1: cardSubmittedDay1,
+            cardSubmittedDay2: cardSubmittedDay2
         )
     }
 
@@ -274,7 +279,147 @@ final class PickAProCreateJoinTests: XCTestCase {
         }
     }
 
-    // MARK: - Field screen join code
+    // MARK: - Step 6: Scorecards
+
+    // ── Counting day ──────────────────────────────────────────────────
+
+    private func makeSaturday() -> Date {
+        // Find the next Saturday from a known Sunday baseline (2026-01-04 is a Sunday).
+        var comps = DateComponents(); comps.year = 2026; comps.month = 1; comps.day = 10
+        return Calendar.current.date(from: comps)!  // Saturday 2026-01-10
+    }
+    private func makeSunday() -> Date {
+        var comps = DateComponents(); comps.year = 2026; comps.month = 1; comps.day = 11
+        return Calendar.current.date(from: comps)!  // Sunday 2026-01-11
+    }
+    private func makeMonday() -> Date {
+        var comps = DateComponents(); comps.year = 2026; comps.month = 1; comps.day = 12
+        return Calendar.current.date(from: comps)!  // Monday 2026-01-12
+    }
+
+    func testCountingDay_sat_onSaturday_isDay1() {
+        XCTAssertEqual(PickAProValidator.countingDay(countingRounds: "sat", date: makeSaturday()), 1)
+    }
+
+    func testCountingDay_sat_onSunday_isNil() {
+        XCTAssertNil(PickAProValidator.countingDay(countingRounds: "sat", date: makeSunday()))
+    }
+
+    func testCountingDay_sat_onWeekday_isNil() {
+        XCTAssertNil(PickAProValidator.countingDay(countingRounds: "sat", date: makeMonday()))
+    }
+
+    func testCountingDay_sun_onSunday_isDay1() {
+        XCTAssertEqual(PickAProValidator.countingDay(countingRounds: "sun", date: makeSunday()), 1)
+    }
+
+    func testCountingDay_sun_onSaturday_isNil() {
+        XCTAssertNil(PickAProValidator.countingDay(countingRounds: "sun", date: makeSaturday()))
+    }
+
+    func testCountingDay_both_satIsDay1() {
+        XCTAssertEqual(PickAProValidator.countingDay(countingRounds: "both", date: makeSaturday()), 1)
+    }
+
+    func testCountingDay_both_sunIsDay2() {
+        XCTAssertEqual(PickAProValidator.countingDay(countingRounds: "both", date: makeSunday()), 2)
+    }
+
+    func testCountingDay_both_weekdayIsNil() {
+        XCTAssertNil(PickAProValidator.countingDay(countingRounds: "both", date: makeMonday()))
+    }
+
+    // ── Card completeness ─────────────────────────────────────────────
+
+    func testCardComplete_allGross_isComplete() {
+        let entries = Array(repeating: MemberHoleScore.gross(4), count: 18)
+        XCTAssertTrue(PickAProValidator.isCardComplete(entries))
+    }
+
+    func testCardComplete_onePending_isIncomplete() {
+        var entries = Array(repeating: MemberHoleScore.gross(4), count: 18)
+        entries[7] = .pending
+        XCTAssertFalse(PickAProValidator.isCardComplete(entries))
+    }
+
+    func testCardComplete_pickupIsAllowed() {
+        // Pickup is an explicit entered score (0 pts) — card is still complete.
+        var entries = Array(repeating: MemberHoleScore.gross(4), count: 18)
+        entries[0] = .pickup
+        entries[17] = .pickup
+        XCTAssertTrue(PickAProValidator.isCardComplete(entries))
+    }
+
+    func testCardComplete_wrongCount_isIncomplete() {
+        let entries = Array(repeating: MemberHoleScore.gross(4), count: 17)  // only 17 holes
+        XCTAssertFalse(PickAProValidator.isCardComplete(entries))
+    }
+
+    // ── Card lock state ───────────────────────────────────────────────
+
+    func testCardLocked_submittedDay1() {
+        let player = makePlayer(name: "P", group: nil, cardSubmittedDay1: true)
+        XCTAssertTrue(PickAProValidator.isCardLocked(player: player, day: 1))
+        XCTAssertFalse(PickAProValidator.isCardLocked(player: player, day: 2))
+    }
+
+    func testCardLocked_notSubmitted_isUnlocked() {
+        let player = makePlayer(name: "P", group: nil)
+        XCTAssertFalse(PickAProValidator.isCardLocked(player: player, day: 1))
+        XCTAssertFalse(PickAProValidator.isCardLocked(player: player, day: 2))
+    }
+
+    func testOrganizerUnlock_clearsDay1Lock() {
+        // Simulates organizer clearing the submission flag (SupabaseService call + local mutation).
+        var player = makePlayer(name: "P", group: nil, cardSubmittedDay1: true)
+        XCTAssertTrue(PickAProValidator.isCardLocked(player: player, day: 1))
+        player.cardSubmittedDay1 = false
+        XCTAssertFalse(PickAProValidator.isCardLocked(player: player, day: 1))
+    }
+
+    // ── Import from local round ───────────────────────────────────────
+
+    func testImport_mapsHoles1to18() {
+        let raw: [Int?] = (1...18).map { $0 }  // [1, 2, ..., 18]
+        let result = PickAProValidator.importLocalRound(raw)
+        XCTAssertEqual(result.count, 18)
+        XCTAssertEqual(result[0],  .gross(1))
+        XCTAssertEqual(result[17], .gross(18))
+    }
+
+    func testImport_nilScoreStaysPending() {
+        var raw = Array(repeating: Optional<Int>.some(4), count: 18)
+        raw[8] = nil
+        let result = PickAProValidator.importLocalRound(raw)
+        XCTAssertEqual(result[8], .pending)
+        XCTAssertEqual(result[0], .gross(4))
+    }
+
+    func testImport_shorterArray_remainderPending() {
+        // If the local game has fewer than 18 scores, missing holes become .pending.
+        let raw: [Int?] = Array(repeating: 5, count: 9)  // only 9 holes scored
+        let result = PickAProValidator.importLocalRound(raw)
+        XCTAssertEqual(result.count, 18)
+        XCTAssertEqual(result[0], .gross(5))
+        XCTAssertEqual(result[9], .pending)
+    }
+
+    func testImport_moreScoresThan18_onlyFirst18Used() {
+        let raw: [Int?] = Array(repeating: Optional<Int>.some(4), count: 20)
+        let result = PickAProValidator.importLocalRound(raw)
+        XCTAssertEqual(result.count, 18)
+    }
+
+    // ── Pickup = 0 points ─────────────────────────────────────────────
+
+    func testPickup_zeroPoints_cardContext() {
+        // In a full card, a pickup hole scores 0 — it's included but contributes nothing.
+        let pts = PickAProScoringEngine.memberHolePoints(.pickup, par: 4, memberHC: 10, holeHCRank: 3)
+        XCTAssertEqual(pts, 0)
+        XCTAssertNotNil(pts, "Pickup must return 0, not nil — it is an entered score")
+    }
+
+    // ── Field screen join code ─────────────────────────────────────────
 
     func testFieldScreen_codeSection_firstRowShowsJoinCode() {
         let code = "K7P2QX"

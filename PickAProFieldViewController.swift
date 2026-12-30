@@ -32,15 +32,32 @@ final class PickAProFieldViewController: UITableViewController {
     // MARK: - Sections
 
     private enum Section: Equatable {
-        case code, myAssignment, info, members, groups, actions
+        case code, myAssignment, myCard, info, members, groups, actions
     }
 
     // Organizer sees code/info/members/groups/actions (no personal assignment row).
-    // Members see code/myAssignment/info/members/groups (no actions).
+    // Members see code/myAssignment/[myCard]/info/members/groups (no actions).
+    // myCard appears only on a counting day after assignments are locked.
     private var sections: [Section] {
-        isOrganizer
-            ? [.code, .info, .members, .groups, .actions]
-            : [.code, .myAssignment, .info, .members, .groups]
+        if isOrganizer {
+            return [.code, .info, .members, .groups, .actions]
+        }
+        var s: [Section] = [.code, .myAssignment]
+        if shouldShowCardEntry { s.append(.myCard) }
+        s += [.info, .members, .groups]
+        return s
+    }
+
+    private var me: PickAProPlayerRecord? {
+        roster.first(where: { $0.playerDeviceId == DeviceID.id })
+    }
+
+    private var currentCountingDay: Int? {
+        PickAProValidator.countingDay(countingRounds: event.countingRounds ?? "sat")
+    }
+
+    private var shouldShowCardEntry: Bool {
+        event.assignmentLocked && currentCountingDay != nil
     }
 
     private func sectionIndex(_ s: Section) -> Int { sections.firstIndex(of: s)! }
@@ -114,6 +131,7 @@ final class PickAProFieldViewController: UITableViewController {
         switch sections[section] {
         case .code:         return 2
         case .myAssignment: return 1
+        case .myCard:       return 1
         case .info:         return infoRows.count
         case .members:
             if roster.isEmpty { return isOrganizer ? 2 : 1 }
@@ -130,6 +148,7 @@ final class PickAProFieldViewController: UITableViewController {
         switch sections[section] {
         case .code:         return "Join Code"
         case .myAssignment: return "Your Assignment"
+        case .myCard:       return "My Card"
         case .info:         return "Tournament"
         case .members:      return "Members (\(roster.count)/\(event.maxEntries))"
         case .groups:       return "Groups"
@@ -172,6 +191,26 @@ final class PickAProFieldViewController: UITableViewController {
             }
             cell.contentConfiguration = cfg
             cell.selectionStyle = .none
+            return cell
+
+        case .myCard:
+            let cell = tableView.dequeueReusableCell(withIdentifier: ReuseID.plain, for: indexPath)
+            var cfg = cell.defaultContentConfiguration()
+            if let d = currentCountingDay {
+                let dayLabel   = d == 1 ? "Day 1 (Sat)" : "Day 2 (Sun)"
+                let submitted  = d == 1 ? (me?.cardSubmittedDay1 ?? false)
+                                        : (me?.cardSubmittedDay2 ?? false)
+                if submitted {
+                    cfg.text = "Card submitted — \(dayLabel) ✓"
+                    cfg.textProperties.color = .secondaryLabel
+                    cell.selectionStyle = .none
+                } else {
+                    cfg.text = "Enter my card — \(dayLabel)"
+                    cfg.textProperties.color = .systemBlue
+                    cell.selectionStyle = .default
+                }
+            }
+            cell.contentConfiguration = cfg
             return cell
 
         case .code:
@@ -281,6 +320,13 @@ final class PickAProFieldViewController: UITableViewController {
             copyCode()
         case .myAssignment:
             break
+        case .myCard:
+            guard let d = currentCountingDay, let memberRecord = me else { break }
+            let submitted = d == 1 ? memberRecord.cardSubmittedDay1 : memberRecord.cardSubmittedDay2
+            guard !submitted else { break }
+            let cardVC = PickAProCardViewController(event: event, player: memberRecord, day: d)
+            cardVC.onCardSubmitted = { [weak self] in self?.loadRoster() }
+            navigationController?.pushViewController(cardVC, animated: true)
         case .members where indexPath.row == (roster.isEmpty ? 1 : roster.count) && isOrganizer:
             addMemberByHand()
         case .members where !roster.isEmpty:
@@ -414,6 +460,16 @@ final class PickAProFieldViewController: UITableViewController {
         sheet.addAction(UIAlertAction(title: "Remove from Group", style: .default) { [weak self] _ in
             self?.setGroup(nil, for: player, at: indexPath)
         })
+        if player.cardSubmittedDay1 {
+            sheet.addAction(UIAlertAction(title: "Unlock Card (Day 1)", style: .default) { [weak self] _ in
+                self?.unlockCard(for: player, day: 1)
+            })
+        }
+        if player.cardSubmittedDay2 && event.countingRounds == "both" {
+            sheet.addAction(UIAlertAction(title: "Unlock Card (Day 2)", style: .default) { [weak self] _ in
+                self?.unlockCard(for: player, day: 2)
+            })
+        }
         sheet.addAction(UIAlertAction(title: "Remove Member", style: .destructive) { [weak self] _ in
             self?.confirmRemove(at: indexPath)
         })
@@ -422,6 +478,24 @@ final class PickAProFieldViewController: UITableViewController {
             sheet.popoverPresentationController?.sourceView = cell
         }
         present(sheet, animated: true)
+    }
+
+    private func unlockCard(for player: PickAProPlayerRecord, day: Int) {
+        Task {
+            do {
+                try await SupabaseService.shared.unlockPickAProCard(
+                    tournamentId: event.id, playerId: player.id, day: day)
+                await MainActor.run {
+                    if let idx = self.roster.firstIndex(where: { $0.id == player.id }) {
+                        if day == 1 { self.roster[idx].cardSubmittedDay1 = false }
+                        else        { self.roster[idx].cardSubmittedDay2 = false }
+                    }
+                    self.tableView.reloadData()
+                }
+            } catch {
+                await MainActor.run { self.showAlert(error.localizedDescription) }
+            }
+        }
     }
 
     private func changeGroupSheet(for player: PickAProPlayerRecord, at indexPath: IndexPath) {
@@ -611,6 +685,10 @@ private final class MemberCell: UITableViewCell {
         if let c = p.homeCourseName { parts.append(c) }
         if let g = p.group          { parts.append("[\(g)]") }
         if let pn = proName         { parts.append(pn) }
+        var cardBadges: [String] = []
+        if p.cardSubmittedDay1 { cardBadges.append("D1 ✓") }
+        if p.cardSubmittedDay2 { cardBadges.append("D2 ✓") }
+        if !cardBadges.isEmpty { parts.append(cardBadges.joined(separator: " ")) }
         detailTextLabel?.text = parts.joined(separator: "  ·  ")
         detailTextLabel?.textColor = .secondaryLabel
     }
