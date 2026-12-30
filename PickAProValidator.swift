@@ -197,6 +197,46 @@ enum PickAProValidator {
         }
     }
 
+    // MARK: Pro score entry
+
+    /// Cycles through the standard pro entry sequence on successive taps:
+    /// pending → par → birdie → eagle → bogey → double → triple → par (wraps).
+    static func cycleProScore(_ current: Int?, par: Int) -> Int {
+        guard let g = current else { return par }
+        switch g - par {
+        case 0:  return par - 1  // par → birdie
+        case -1: return par - 2  // birdie → eagle
+        case -2: return par + 1  // eagle → bogey
+        case 1:  return par + 2  // bogey → double bogey
+        case 2:  return par + 3  // double → triple bogey
+        default: return par      // triple (or unusual) → back to par
+        }
+    }
+
+    /// Returns scores with WD holes (after withdrawnAfterHole) replaced by par.
+    /// Passes through unchanged if withdrawnAfterHole is nil.
+    static func proScoresWithWD(scores: [Int?], withdrawnAfterHole: Int?, pars: [Int]) -> [Int?] {
+        guard let wd = withdrawnAfterHole, wd > 0 else { return scores }
+        return (0..<18).map { i in
+            let hole = i + 1
+            if hole > wd { return pars.count > i ? pars[i] : 4 }
+            return scores.count > i ? scores[i] : nil
+        }
+    }
+
+    /// True when all 18 holes have scores and their gross sum differs from officialTotal.
+    /// Returns false when officialTotal is nil (not entered) or any hole is pending.
+    static func hasProRoundTotalMismatch(scores: [Int?], officialTotal: Int?) -> Bool {
+        guard let official = officialTotal,
+              !scores.contains(where: { $0 == nil }) else { return false }
+        return scores.compactMap { $0 }.reduce(0, +) != official
+    }
+
+    /// Member names assigned to a given pro, in roster order.
+    static func memberNamesForPro(_ proId: UUID, in roster: [PickAProPlayerRecord]) -> [String] {
+        roster.filter { $0.proId == proId }.map { $0.playerName }
+    }
+
     static func countingRoundsDisplay(_ value: String) -> String {
         switch value {
         case "sat":  return "Saturday"

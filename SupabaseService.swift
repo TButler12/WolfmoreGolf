@@ -2442,6 +2442,59 @@ final class SupabaseService {
             .execute()
     }
 
+    // MARK: - Pick a Pro Pro Scores
+
+    func fetchAllProScores(tournamentId: UUID) async throws -> [ProRoundScore] {
+        try await client
+            .from("tournament_pro_hole_scores")
+            .select()
+            .eq("tournament_id", value: tournamentId.uuidString)
+            .execute()
+            .value
+    }
+
+    func fetchProRoundScores(tournamentId: UUID, proId: UUID, day: Int) async throws -> [ProRoundScore] {
+        try await client
+            .from("tournament_pro_hole_scores")
+            .select()
+            .eq("tournament_id", value: tournamentId.uuidString)
+            .eq("pro_id",        value: proId.uuidString)
+            .eq("day",           value: day)
+            .order("hole_number")
+            .execute()
+            .value
+    }
+
+    // Authorization: upsert_pro_round_scores is SECURITY DEFINER; organizer_device_id
+    // is verified server-side before writing any rows.
+    func upsertProRoundScores(
+        tournamentId: UUID,
+        proId: UUID,
+        day: Int,
+        scores: [ProScoreSubmission],
+        withdrewAfterHole: Int?
+    ) async throws {
+        struct Params: Encodable {
+            let p_organizer_device_id: String
+            let p_tournament_id: String
+            let p_pro_id: String
+            let p_day: Int
+            let p_scores: [ProScoreSubmission]
+            let p_withdrew_after_hole: Int?
+        }
+        guard !scores.isEmpty else { return }
+        try await client
+            .rpc("upsert_pro_round_scores", params: Params(
+                p_organizer_device_id: DeviceID.id,
+                p_tournament_id: tournamentId.uuidString,
+                p_pro_id: proId.uuidString,
+                p_day: day,
+                p_scores: scores,
+                p_withdrew_after_hole: withdrewAfterHole
+            ))
+            .execute()
+    }
+
     // MARK: - Pick a Pro Assignments
 
     // Authorization: set_pick_a_pro_assignments is SECURITY DEFINER.

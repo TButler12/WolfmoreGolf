@@ -347,6 +347,7 @@ final class PickAProFieldViewController: UITableViewController {
             switch indexPath.row {
             case 0: pushProsVC()
             case 1: pushAssignVC()
+            case 2: pushProScoresVC()
             default: showComingSoon(actionTitles[indexPath.row])
             }
         default: break
@@ -410,6 +411,12 @@ final class PickAProFieldViewController: UITableViewController {
     private func pushProsVC() {
         navigationController?.pushViewController(
             PickAProProsViewController(event: event), animated: true)
+    }
+
+    private func pushProScoresVC() {
+        navigationController?.pushViewController(
+            PickAProProScoresViewController(event: event, roster: roster, pros: pros),
+            animated: true)
     }
 
     private func pushAssignVC() {

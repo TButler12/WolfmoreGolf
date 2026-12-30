@@ -753,24 +753,55 @@ struct TournamentPro: Codable, Identifiable {
     let tournamentId: UUID
     let name: String
     let madeCut: Bool
+    var withdrewAfterHole: Int?
 
-    init(id: UUID, tournamentId: UUID, name: String, madeCut: Bool = true) {
+    init(id: UUID, tournamentId: UUID, name: String, madeCut: Bool = true, withdrewAfterHole: Int? = nil) {
         self.id = id; self.tournamentId = tournamentId
         self.name = name; self.madeCut = madeCut
+        self.withdrewAfterHole = withdrewAfterHole
     }
 
     enum CodingKeys: String, CodingKey {
         case id, name
-        case tournamentId = "tournament_id"
-        case madeCut      = "made_cut"
+        case tournamentId     = "tournament_id"
+        case madeCut          = "made_cut"
+        case withdrewAfterHole = "withdrew_after_hole"
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        id           = try  c.decode(UUID.self,   forKey: .id)
-        tournamentId = try  c.decode(UUID.self,   forKey: .tournamentId)
-        name         = try  c.decode(String.self, forKey: .name)
-        madeCut      = (try? c.decode(Bool.self,  forKey: .madeCut)) ?? true
+        id                = try  c.decode(UUID.self,   forKey: .id)
+        tournamentId      = try  c.decode(UUID.self,   forKey: .tournamentId)
+        name              = try  c.decode(String.self, forKey: .name)
+        madeCut           = (try? c.decode(Bool.self,  forKey: .madeCut)) ?? true
+        withdrewAfterHole = try? c.decode(Int.self,    forKey: .withdrewAfterHole)
+    }
+}
+
+struct ProRoundScore: Codable, Identifiable {
+    let id: UUID
+    let tournamentId: UUID
+    let proId: UUID
+    let day: Int
+    let holeNumber: Int
+    let grossScore: Int
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case tournamentId = "tournament_id"
+        case proId        = "pro_id"
+        case day
+        case holeNumber   = "hole_number"
+        case grossScore   = "gross_score"
+    }
+}
+
+struct ProScoreSubmission: Encodable {
+    let holeNumber: Int
+    let grossScore: Int
+    enum CodingKeys: String, CodingKey {
+        case holeNumber = "hole_number"
+        case grossScore = "gross_score"
     }
 }
 
