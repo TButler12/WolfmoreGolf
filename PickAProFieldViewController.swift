@@ -87,14 +87,7 @@ final class PickAProFieldViewController: UITableViewController {
         tableView.register(MemberCell.self,        forCellReuseIdentifier: ReuseID.member)
         let shareItem = UIBarButtonItem(
             barButtonSystemItem: .action, target: self, action: #selector(shareTapped))
-        #if DEBUG
-        let debugItem = UIBarButtonItem(
-            image: UIImage(systemName: "ant.fill"), style: .plain,
-            target: self, action: #selector(debugCountingDayTapped))
-        navigationItem.rightBarButtonItems = [shareItem, debugItem]
-        #else
         navigationItem.rightBarButtonItem = shareItem
-        #endif
         refreshControl = UIRefreshControl()
         refreshControl?.addTarget(self, action: #selector(handleRefresh), for: .valueChanged)
     }
@@ -425,7 +418,7 @@ final class PickAProFieldViewController: UITableViewController {
         let name = event.tourEventName.map { " — \($0)" } ?? ""
         let text = "Join \"\(event.name)\"\(name) Pick a Pro Tournament on WolfMore Golf. Code: \(event.code)"
         let vc = UIActivityViewController(activityItems: [link, text], applicationActivities: nil)
-        vc.popoverPresentationController?.barButtonItem = navigationItem.rightBarButtonItems?.first
+        vc.popoverPresentationController?.barButtonItem = navigationItem.rightBarButtonItem
         present(vc, animated: true)
     }
 
@@ -638,33 +631,6 @@ final class PickAProFieldViewController: UITableViewController {
             }
         }
     }
-
-    // MARK: - Debug
-
-    #if DEBUG
-    @objc private func debugCountingDayTapped() {
-        let isActive = UserDefaults.standard.bool(forKey: "debug_inside_play_window")
-        let sheet = UIAlertController(
-            title: "Debug: Play Window",
-            message: "Override the play window check for card testing.",
-            preferredStyle: .actionSheet)
-        sheet.addAction(UIAlertAction(
-            title: isActive ? "✓ Pretend today is inside the window" : "Pretend today is inside the window",
-            style: .default) { [weak self] _ in
-            UserDefaults.standard.set(true, forKey: "debug_inside_play_window")
-            self?.tableView.reloadData()
-        })
-        sheet.addAction(UIAlertAction(
-            title: !isActive ? "✓ Use real date" : "Use real date",
-            style: .default) { [weak self] _ in
-            UserDefaults.standard.removeObject(forKey: "debug_inside_play_window")
-            self?.tableView.reloadData()
-        })
-        sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel))
-        sheet.popoverPresentationController?.barButtonItem = navigationItem.rightBarButtonItems?.last
-        present(sheet, animated: true)
-    }
-    #endif
 
     // MARK: - Helpers
 

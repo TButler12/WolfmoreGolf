@@ -34,8 +34,8 @@ final class PickAProLeaderboardViewController: UITableViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         title = "Leaderboard"
-        tableView.register(UITableViewCell.self, forCellReuseIdentifier: "row")
-        tableView.register(UITableViewCell.self, forCellReuseIdentifier: "empty")
+        tableView.register(LeaderboardRowCell.self, forCellReuseIdentifier: LeaderboardRowCell.reuseID)
+        tableView.register(UITableViewCell.self,   forCellReuseIdentifier: "empty")
         refreshControl = UIRefreshControl()
         refreshControl?.addTarget(self, action: #selector(handleRefresh), for: .valueChanged)
         if isOrganizer && event.status != "closed" {
@@ -234,34 +234,8 @@ final class PickAProLeaderboardViewController: UITableViewController {
             return cell
         }
 
-        let cell = tableView.dequeueReusableCell(withIdentifier: "row", for: indexPath)
-        let row  = displayedRows[indexPath.row]
-        let rank = indexPath.row + 1
-
-        var cfg = UIListContentConfiguration.subtitleCell()
-        cfg.text = "#\(rank)  \(row.playerName)"
-        cfg.textProperties.font = .systemFont(ofSize: 17)
-
-        let proLabel = row.proName ?? "No pro assigned"
-        switch row.status {
-        case .complete:
-            let mStr = row.memberTotal.map { "\($0)" } ?? "—"
-            let pStr = row.proTotal.map   { "\($0)" } ?? "—"
-            let tStr = row.teamTotal.map  { "\($0)pts" } ?? "—"
-            cfg.secondaryText = "\(proLabel)  ·  M:\(mStr) P:\(pStr)  →  \(tStr)"
-            cfg.secondaryTextProperties.color = .secondaryLabel
-        case .proPending:
-            let mStr = row.memberTotal.map { "M:\($0)  " } ?? ""
-            cfg.secondaryText = "\(proLabel)  ·  \(mStr)Pro not yet entered"
-            cfg.secondaryTextProperties.color = .systemOrange
-        case .waitingOnMember:
-            cfg.secondaryText = "\(proLabel)  ·  Waiting on card"
-            cfg.secondaryTextProperties.color = .tertiaryLabel
-        }
-
-        cell.contentConfiguration = cfg
-        cell.accessoryType = .disclosureIndicator
-        cell.selectionStyle = .default
+        let cell = tableView.dequeueReusableCell(withIdentifier: LeaderboardRowCell.reuseID, for: indexPath) as! LeaderboardRowCell
+        cell.configure(row: displayedRows[indexPath.row])
         return cell
     }
 
@@ -280,5 +254,78 @@ final class PickAProLeaderboardViewController: UITableViewController {
         guard !row.detailEntries.isEmpty else { return }
         let detail = PickAProLeaderboardDetailViewController(entries: row.detailEntries, event: event)
         navigationController?.pushViewController(detail, animated: true)
+    }
+}
+
+// MARK: - LeaderboardRowCell
+
+private final class LeaderboardRowCell: UITableViewCell {
+    static let reuseID = "LBRow"
+
+    private let nameLabel     = UILabel()
+    private let subtitleLabel = UILabel()
+    private let totalLabel    = UILabel()
+
+    override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
+        super.init(style: style, reuseIdentifier: reuseIdentifier)
+
+        nameLabel.font = .systemFont(ofSize: 17, weight: .semibold)
+        nameLabel.numberOfLines = 1
+        nameLabel.adjustsFontSizeToFitWidth = true
+        nameLabel.minimumScaleFactor = 0.8
+        nameLabel.translatesAutoresizingMaskIntoConstraints = false
+
+        subtitleLabel.font = .systemFont(ofSize: 13)
+        subtitleLabel.translatesAutoresizingMaskIntoConstraints = false
+
+        totalLabel.font = .systemFont(ofSize: 24, weight: .bold)
+        totalLabel.textAlignment = .right
+        totalLabel.setContentHuggingPriority(.required, for: .horizontal)
+        totalLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+        totalLabel.translatesAutoresizingMaskIntoConstraints = false
+
+        contentView.addSubview(nameLabel)
+        contentView.addSubview(subtitleLabel)
+        contentView.addSubview(totalLabel)
+
+        NSLayoutConstraint.activate([
+            totalLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -16),
+            totalLabel.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
+            totalLabel.widthAnchor.constraint(greaterThanOrEqualToConstant: 32),
+
+            nameLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 16),
+            nameLabel.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 11),
+            nameLabel.trailingAnchor.constraint(equalTo: totalLabel.leadingAnchor, constant: -8),
+
+            subtitleLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 16),
+            subtitleLabel.topAnchor.constraint(equalTo: nameLabel.bottomAnchor, constant: 3),
+            subtitleLabel.trailingAnchor.constraint(equalTo: totalLabel.leadingAnchor, constant: -8),
+            subtitleLabel.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -11),
+        ])
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    func configure(row: LeaderboardDisplayRow) {
+        let teamName = row.proName.map { "\(row.playerName) & \($0)" } ?? row.playerName
+        nameLabel.text = teamName
+
+        switch row.status {
+        case .complete:
+            let mStr = row.memberTotal.map { "\($0)" } ?? "—"
+            let pStr = row.proTotal.map    { "\($0)" } ?? "—"
+            subtitleLabel.text      = "Member \(mStr) · Pro \(pStr)"
+            subtitleLabel.textColor = .secondaryLabel
+            totalLabel.text         = row.teamTotal.map { "\($0)" } ?? "—"
+            totalLabel.textColor    = .label
+        case .proPending:
+            let mStr = row.memberTotal.map { "Member \($0)" } ?? ""
+            subtitleLabel.text      = mStr.isEmpty ? "Pro not yet entered" : "\(mStr) · Pro not yet entered"
+            subtitleLabel.textColor = .systemOrange
+            totalLabel.text         = ""
+        case .waitingOnMember:
+            subtitleLabel.text      = "Waiting on card"
+            subtitleLabel.textColor = .tertiaryLabel
+            totalLabel.text         = ""
+        }
     }
 }
