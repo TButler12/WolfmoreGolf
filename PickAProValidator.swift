@@ -134,11 +134,7 @@ enum PickAProValidator {
 
     /// True when today falls within the event's play window (inclusive of both endpoints).
     /// Returns false when the window is not set (nil dates → window not configured yet).
-    /// DEBUG builds can force-return true via UserDefaults key "debug_inside_play_window".
     static func isWithinPlayWindow(date: Date = Date(), event: ClubEventRecord) -> Bool {
-        #if DEBUG
-        if UserDefaults.standard.bool(forKey: "debug_inside_play_window") { return true }
-        #endif
         guard let startStr = event.playWindowStart, let endStr = event.playWindowEnd else { return false }
         let today = ymdFormatter.string(from: date)
         return today >= startStr && today <= endStr
