@@ -156,15 +156,42 @@ Plus handicap support, 9-hole match play fixes and new courses.
 
 ---
 
-# Next release — Pick a Pro Tournament
+# Release 3.5.0 — Pick a Pro Tournament
 
-## DB — prod migration (run after 3.4.0 is live)
+## Step 1 — Back up prod
 
-> Follow the same backup and link steps as above (Steps 1 and 2a).
-> No repair commands needed — both Pick a Pro migrations are genuine new
-> migrations, not hand-applied ones.
+Before touching the production database, trigger a manual backup:
 
-### Dry-run: confirm exactly eleven migrations will push
+1. Open the Supabase dashboard → project **WolfMoreGolf** → **Settings → Database**
+2. Confirm Point-in-Time Recovery (PITR) is enabled — if not, take a manual snapshot from the **Backups** tab
+3. Note the current timestamp so you have a known-good restore point
+
+## Step 2 — Database (prod: WolfMoreGolf / gxkzhdnqihbdwbfqpepn)
+
+> **Run after 3.4.0 is live on the App Store.**
+>
+> No repair commands needed — all eleven Pick a Pro migrations are genuine new
+> migrations that were never hand-applied to prod.
+>
+> * Before running `db push`, always run `--dry-run` first (see below).
+>   If the dry-run lists anything other than the eleven migrations in Step 2c,
+>   **stop** and investigate before proceeding.
+
+### 2a — Link to prod
+
+```bash
+supabase link --project-ref gxkzhdnqihbdwbfqpepn --yes
+```
+
+Verify the linked project before every command:
+
+```bash
+supabase projects list
+# wolfmore-staging should show linked:false
+# WolfMoreGolf      should show linked:true
+```
+
+### 2b — Dry-run: confirm exactly eleven migrations will push
 
 ```bash
 supabase db push --dry-run --linked
@@ -188,7 +215,7 @@ Expected output — exactly these eleven, in this order:
 
 **If anything else appears, stop and investigate before proceeding.**
 
-### Push
+### 2c — Push the eleven Pick a Pro migrations
 
 ```bash
 supabase db push --linked
@@ -208,8 +235,63 @@ supabase db push --linked
 | `20270102000002` | `CREATE FUNCTION update_pick_a_pro_tour_pars` SECURITY DEFINER — organizer updates the 18-hole tour pars after creation; validates count = 18, each par 3–5; leaderboard recomputes automatically on next load |
 | `20270102000003` | `ALTER TABLE tournament_events ADD COLUMN time_zone TEXT NOT NULL DEFAULT 'UTC'`; extends `create_pick_a_pro_tournament` with `p_time_zone`; rewrites `submit_pick_a_pro_card` window checks to use `(now() AT TIME ZONE v_time_zone)::date` and records `played_dayX_at` in the same timezone |
 
-### Re-link to staging when done
+### 2d — Re-link to staging when done
 
 ```bash
 supabase link --project-ref gzepjvibkcnmejizjmql --yes
 ```
+
+## Step 3 — Code
+
+- [ ] Merge `custom-courses` into `main` (already on `main` — verify no open PRs ahead of this)
+- [ ] Archive the release build in Xcode (WolfmoreGolf scheme, Any iOS Device) — build number **84**, version **3.5.0**
+- [ ] All tests green before submit
+
+## Step 4 — Rehearsal smoke test against prod
+
+After the DB push and TestFlight install, run this sequence against prod to confirm end-to-end before App Store submission:
+
+1. **Create event** — organizer device; format Pick a Pro; counting rounds = Both (Sat & Sun); play window includes today; max entries = 10; add 3 tour pros
+2. **Join ×3** — three member devices (one with a plus handicap, e.g. −2); each selects their home course
+3. **Random Draw** — organizer taps Random Draw; confirm all three members show a pro name
+4. **Lock assignments** — organizer locks; verify members can no longer change home course
+5. **Submit Round 1 card** — member 1 submits a full 18-hole card for Round 1 (include at least one Pickup hole)
+6. **Submit Round 2 card** — member 2 submits a full 18-hole card for Round 2
+7. **Enter Sat pro scores** — organizer enters 18-hole scores for all three pros for Saturday (mark one pro as WD after hole 9)
+8. **Enter Sun pro scores** — organizer enters 18-hole scores for all three pros for Sunday
+9. **Leaderboard check (hand)** — pick one team and verify: member net Stableford + pro Stableford = displayed team total; tiebreaker order is correct; WD pro holes filled with par for the remaining holes
+10. **Close event** — organizer closes; confirm:
+    - Members see "event closed" on card row; submit/unlock is blocked
+    - Organizer sees pro score entry blocked
+    - Leaderboard shows "No card" in red for any member who never submitted; they appear below all ranked teams
+11. **Post-close edit check** — confirm organizer cannot re-enter or edit pro scores after close
+
+## Step 5 — App Store
+
+- [ ] Upload build via Xcode Organizer
+- [ ] In App Store Connect, paste the What's New text below
+- [ ] Add the App Review note below in the "Notes for App Review" field
+- [ ] Submit for review
+
+### What's New text
+
+```
+New: Pick a Pro Tournament
+Partner with a tour pro and compete in a combined Stableford event. The organiser sets up the tournament, enters the pros, and assigns one pro to each member after the cut. Members play NET Stableford at their home course; the pro plays GROSS Stableford at the tour course. Play any day inside the event window and submit your card when you're done.
+Remote matches across different courses now pair holes and strokes accurately, even when your opponent's course isn't in your library. Results update live for both players.
+New results cards for Nassau and Best Ball: clearer front, back, overall and money at a glance, with no cut-off text.
+Best Ball 2v2: fixed results not appearing for some courses, and shows who you're waiting on.
+Plus handicap support, 9-hole match play fixes and new courses.
+```
+
+### App Review note
+
+> Pick a Pro tracks Stableford points only; no entry fees, payouts or money are handled in the app.
+
+## Step 6 — Smoke test on prod (post-submit)
+
+- [ ] Create a Pick a Pro tournament on prod; confirm join code works on a second device
+- [ ] Create a Club Event with a built-in course — confirm old App Store builds can still join
+- [ ] Create a Club Event with an imported course — confirm old builds are blocked with "Please update WolfMore Golf"
+- [ ] Go Live / Watch: confirm Live tab updates in real time (wolf_sessions + wolf_hole_results in realtime publication)
+- [ ] Event Board: confirm match_status appears correctly
