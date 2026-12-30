@@ -967,6 +967,77 @@ final class PickAProCreateJoinTests: XCTestCase {
 
     // ── Edit tour pars ────────────────────────────────────────────────
 
+    // ── Time zone correctness ─────────────────────────────────────────
+
+    private func makeUTCDate(year: Int, month: Int, day: Int, hour: Int, minute: Int = 0) -> Date {
+        var c = DateComponents()
+        c.timeZone = TimeZone(identifier: "UTC")
+        c.year = year; c.month = month; c.day = day; c.hour = hour; c.minute = minute
+        return Calendar(identifier: .gregorian).date(from: c)!
+    }
+
+    private func makeEventWithWindowAndTZ(
+        start: String, end: String, timeZone: String, counting: String = "sat"
+    ) -> ClubEventRecord {
+        ClubEventRecord(
+            id: UUID(), code: "TZTEST", name: "TZ Test", organizerDeviceId: "dev",
+            numDays: 1, status: "active", format: "pick_a_pro",
+            countingRounds: counting,
+            playWindowStart: start, playWindowEnd: end,
+            timeZone: timeZone
+        )
+    }
+
+    func testPlayWindow_lateEvening_passesInOrganizerTimezone() {
+        // Organizer is in Chicago (America/Chicago = UTC-6 in winter).
+        // Window ends "2026-01-13" (Tuesday) in Chicago time.
+        // A member submits at 11pm Tuesday Chicago = 05:00 UTC Wednesday (2026-01-14).
+        // The server CURRENT_DATE in UTC would be "2026-01-14" → rejected without fix.
+        // With fix, (now() AT TIME ZONE 'America/Chicago')::date = "2026-01-13" → accepted.
+        let event      = makeEventWithWindowAndTZ(start: "2026-01-10", end: "2026-01-13",
+                                                   timeZone: "America/Chicago")
+        let submitTime = makeUTCDate(year: 2026, month: 1, day: 14, hour: 5) // 11pm Tue Chicago
+        XCTAssertTrue(PickAProValidator.isWithinPlayWindow(date: submitTime, event: event),
+                      "11pm on the last day in the organizer's timezone must be accepted")
+    }
+
+    func testPlayWindow_lateEvening_failsInUTCEvent() {
+        // Same moment, but event was created with time_zone = 'UTC' (or old event default).
+        // 05:00 UTC on 2026-01-14 is after the UTC window end of 2026-01-13.
+        let event      = makeEventWithWindowAndTZ(start: "2026-01-10", end: "2026-01-13",
+                                                   timeZone: "UTC")
+        let submitTime = makeUTCDate(year: 2026, month: 1, day: 14, hour: 5)
+        XCTAssertFalse(PickAProValidator.isWithinPlayWindow(date: submitTime, event: event),
+                       "05:00 UTC on the day after window end must be rejected for a UTC event")
+    }
+
+    func testPlayWindow_nilTimezone_fallsBackToUTC() {
+        // Events created before migration 20270102000003 have no time_zone stored.
+        // The Swift model decodes nil; isWithinPlayWindow falls back to UTC.
+        let event = ClubEventRecord(
+            id: UUID(), code: "OLD1", name: "Old Event", organizerDeviceId: "dev",
+            numDays: 1, status: "active", format: "pick_a_pro",
+            playWindowStart: "2026-01-10", playWindowEnd: "2026-01-13"
+            // timeZone omitted — nil
+        )
+        // Noon UTC on 2026-01-13 is well within window even in UTC
+        let noonUTC = makeUTCDate(year: 2026, month: 1, day: 13, hour: 12)
+        XCTAssertTrue(PickAProValidator.isWithinPlayWindow(date: noonUTC, event: event))
+        // 05:00 UTC on 2026-01-14 is past window end when UTC is the fallback
+        let pastUTC = makeUTCDate(year: 2026, month: 1, day: 14, hour: 5)
+        XCTAssertFalse(PickAProValidator.isWithinPlayWindow(date: pastUTC, event: event))
+    }
+
+    func testPlayWindow_eastCoastOrganizer_lateEveningPasses() {
+        // Event in New York (America/New_York = UTC-5 in winter).
+        // Window ends "2026-01-13". Member submits at 11:30pm NY = 04:30 UTC next day.
+        let event      = makeEventWithWindowAndTZ(start: "2026-01-10", end: "2026-01-13",
+                                                   timeZone: "America/New_York")
+        let submitTime = makeUTCDate(year: 2026, month: 1, day: 14, hour: 4, minute: 30)
+        XCTAssertTrue(PickAProValidator.isWithinPlayWindow(date: submitTime, event: event),
+                      "11:30pm NY time on the last day must be accepted")
+    }
+
     func testEditTourPars_validation_rejects17Pars() {
         let err = PickAProValidator.validateCreate(
             name: "Test", tourCourseName: "Augusta", tourPars: Array(repeating: 4, count: 17))

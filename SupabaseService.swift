@@ -2245,7 +2245,8 @@ final class SupabaseService {
         pointsScale: PickAProPointsScale,
         maxEntries: Int,
         playWindowStart: String?,
-        playWindowEnd: String?
+        playWindowEnd: String?,
+        timeZone: String = TimeZone.current.identifier
     ) async throws -> ClubEventRecord {
         struct ScaleParams: Encodable {
             let bogey_or_worse: Int
@@ -2265,6 +2266,7 @@ final class SupabaseService {
             let p_max_entries: Int
             let p_play_window_start: String?
             let p_play_window_end: String?
+            let p_time_zone: String
         }
         let rows: [ClubEventRecord] = try await client
             .rpc("create_pick_a_pro_tournament", params: Params(
@@ -2283,7 +2285,8 @@ final class SupabaseService {
                 ),
                 p_max_entries: maxEntries,
                 p_play_window_start: playWindowStart,
-                p_play_window_end: playWindowEnd
+                p_play_window_end: playWindowEnd,
+                p_time_zone: timeZone
             ))
             .execute().value
         guard let record = rows.first else {

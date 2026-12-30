@@ -612,6 +612,7 @@ struct ClubEventRecord: Codable {
     let assignmentLocked: Bool  // DEFAULT FALSE
     let playWindowStart: String? // "yyyy-MM-dd" — first day members may submit a card
     let playWindowEnd: String?   // "yyyy-MM-dd" — last day members may submit a card
+    let timeZone: String?        // IANA identifier, e.g. "America/Chicago" — organizer's tz at creation
 
     init(id: UUID, code: String, name: String, organizerDeviceId: String,
          courseName: String? = nil, teeSet: String? = nil, numDays: Int, status: String,
@@ -619,7 +620,8 @@ struct ClubEventRecord: Codable {
          format: String = "standard",
          tourEventName: String? = nil, tourCourseName: String? = nil, tourPars: [Int]? = nil,
          countingRounds: String? = nil, maxEntries: Int = 60, assignmentLocked: Bool = false,
-         playWindowStart: String? = nil, playWindowEnd: String? = nil) {
+         playWindowStart: String? = nil, playWindowEnd: String? = nil,
+         timeZone: String? = nil) {
         self.id = id; self.code = code; self.name = name
         self.organizerDeviceId = organizerDeviceId
         self.courseName = courseName; self.teeSet = teeSet
@@ -630,6 +632,7 @@ struct ClubEventRecord: Codable {
         self.tourPars = tourPars; self.countingRounds = countingRounds
         self.maxEntries = maxEntries; self.assignmentLocked = assignmentLocked
         self.playWindowStart = playWindowStart; self.playWindowEnd = playWindowEnd
+        self.timeZone = timeZone
     }
 
     enum CodingKeys: String, CodingKey {
@@ -649,6 +652,7 @@ struct ClubEventRecord: Codable {
         case assignmentLocked  = "assignment_locked"
         case playWindowStart   = "play_window_start"
         case playWindowEnd     = "play_window_end"
+        case timeZone          = "time_zone"
     }
 
     init(from decoder: Decoder) throws {
@@ -673,6 +677,7 @@ struct ClubEventRecord: Codable {
         assignmentLocked  = (try? c.decode(Bool.self,   forKey: .assignmentLocked)) ?? false
         playWindowStart   = try? c.decode(String.self,  forKey: .playWindowStart)
         playWindowEnd     = try? c.decode(String.self,  forKey: .playWindowEnd)
+        timeZone          = try? c.decode(String.self,  forKey: .timeZone)
     }
 }
 

@@ -133,11 +133,22 @@ enum PickAProValidator {
     }
 
     /// True when today falls within the event's play window (inclusive of both endpoints).
+    /// Uses the event's stored time zone so a Chicago organizer's "ends Tuesday" means
+    /// Tuesday midnight Chicago time, not midnight UTC.
     /// Returns false when the window is not set (nil dates → window not configured yet).
     static func isWithinPlayWindow(date: Date = Date(), event: ClubEventRecord) -> Bool {
         guard let startStr = event.playWindowStart, let endStr = event.playWindowEnd else { return false }
-        let today = ymdFormatter.string(from: date)
+        let tz    = event.timeZone.flatMap { TimeZone(identifier: $0) } ?? TimeZone(identifier: "UTC")!
+        let today = ymdString(date, in: tz)
         return today >= startStr && today <= endStr
+    }
+
+    private static func ymdString(_ date: Date, in timeZone: TimeZone) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        f.timeZone = timeZone
+        return f.string(from: date)
     }
 
     /// Round numbers available for a given counting_rounds setting.

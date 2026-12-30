@@ -164,13 +164,13 @@ Plus handicap support, 9-hole match play fixes and new courses.
 > No repair commands needed — both Pick a Pro migrations are genuine new
 > migrations, not hand-applied ones.
 
-### Dry-run: confirm exactly ten migrations will push
+### Dry-run: confirm exactly eleven migrations will push
 
 ```bash
 supabase db push --dry-run --linked
 ```
 
-Expected output — exactly these ten, in this order:
+Expected output — exactly these eleven, in this order:
 
 ```
  • 20261229000000_pick_a_pro_schema.sql
@@ -183,6 +183,7 @@ Expected output — exactly these ten, in this order:
  • 20270102000000_pick_a_pro_close_guards.sql
  • 20270102000001_pick_a_pro_reassign_guard.sql
  • 20270102000002_pick_a_pro_edit_tour_pars.sql
+ • 20270102000003_pick_a_pro_time_zone.sql
 ```
 
 **If anything else appears, stop and investigate before proceeding.**
@@ -205,6 +206,7 @@ supabase db push --linked
 | `20270102000000` | Replaces `submit_pick_a_pro_card` to add `status = 'closed'` guard; replaces `unlock_pick_a_pro_card` to add `status = 'closed'` guard |
 | `20270102000001` | Replaces `set_pick_a_pro_assignments` to block reassignment if any pro scores exist for the tournament |
 | `20270102000002` | `CREATE FUNCTION update_pick_a_pro_tour_pars` SECURITY DEFINER — organizer updates the 18-hole tour pars after creation; validates count = 18, each par 3–5; leaderboard recomputes automatically on next load |
+| `20270102000003` | `ALTER TABLE tournament_events ADD COLUMN time_zone TEXT NOT NULL DEFAULT 'UTC'`; extends `create_pick_a_pro_tournament` with `p_time_zone`; rewrites `submit_pick_a_pro_card` window checks to use `(now() AT TIME ZONE v_time_zone)::date` and records `played_dayX_at` in the same timezone |
 
 ### Re-link to staging when done
 
