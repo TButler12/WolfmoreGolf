@@ -85,13 +85,18 @@ final class PickAProFieldViewController: UITableViewController {
         tableView.register(UITableViewCell.self,   forCellReuseIdentifier: ReuseID.plain)
         tableView.register(CodeButtonsCell.self,   forCellReuseIdentifier: ReuseID.buttons)
         tableView.register(MemberCell.self,        forCellReuseIdentifier: ReuseID.member)
-        navigationItem.rightBarButtonItem = UIBarButtonItem(
+        let shareItem = UIBarButtonItem(
             barButtonSystemItem: .action, target: self, action: #selector(shareTapped))
         #if DEBUG
-        navigationItem.leftBarButtonItem = UIBarButtonItem(
+        let debugItem = UIBarButtonItem(
             image: UIImage(systemName: "ant.fill"), style: .plain,
             target: self, action: #selector(debugCountingDayTapped))
+        navigationItem.rightBarButtonItems = [shareItem, debugItem]
+        #else
+        navigationItem.rightBarButtonItem = shareItem
         #endif
+        refreshControl = UIRefreshControl()
+        refreshControl?.addTarget(self, action: #selector(handleRefresh), for: .valueChanged)
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -100,6 +105,11 @@ final class PickAProFieldViewController: UITableViewController {
     }
 
     // MARK: - Load
+
+    @objc private func handleRefresh() {
+        guard !isLoading else { refreshControl?.endRefreshing(); return }
+        loadRoster()
+    }
 
     private func loadRoster() {
         guard !isLoading else { return }
@@ -111,14 +121,18 @@ final class PickAProFieldViewController: UITableViewController {
             do {
                 let (rows, proRows, updatedEvent) = try await (rosterResult, prosResult, eventResult)
                 await MainActor.run {
-                    self.roster   = rows
-                    self.pros     = proRows
-                    self.event    = updatedEvent
+                    self.roster    = rows
+                    self.pros      = proRows
+                    self.event     = updatedEvent
                     self.isLoading = false
                     self.tableView.reloadData()
+                    self.refreshControl?.endRefreshing()
                 }
             } catch {
-                await MainActor.run { self.isLoading = false }
+                await MainActor.run {
+                    self.isLoading = false
+                    self.refreshControl?.endRefreshing()
+                }
             }
         }
     }
@@ -407,7 +421,7 @@ final class PickAProFieldViewController: UITableViewController {
         let name = event.tourEventName.map { " — \($0)" } ?? ""
         let text = "Join \"\(event.name)\"\(name) Pick a Pro Tournament on WolfMore Golf. Code: \(event.code)"
         let vc = UIActivityViewController(activityItems: [link, text], applicationActivities: nil)
-        vc.popoverPresentationController?.barButtonItem = navigationItem.rightBarButtonItem
+        vc.popoverPresentationController?.barButtonItem = navigationItem.rightBarButtonItems?.first
         present(vc, animated: true)
     }
 
@@ -634,7 +648,7 @@ final class PickAProFieldViewController: UITableViewController {
             self?.tableView.reloadData()
         })
         sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel))
-        sheet.popoverPresentationController?.barButtonItem = navigationItem.leftBarButtonItem
+        sheet.popoverPresentationController?.barButtonItem = navigationItem.rightBarButtonItems?.last
         present(sheet, animated: true)
     }
     #endif
@@ -698,7 +712,7 @@ private final class CodeButtonsCell: UITableViewCell {
         for (btn, title, icon) in [
             (copyButton,  "Copy",    "doc.on.doc"),
             (shareButton, "Share",   "square.and.arrow.up"),
-            (qrButton,    "Show QR", "qrcode"),
+            (qrButton,    "QR Code", "qrcode"),
         ] as [(UIButton, String, String)] {
             var cfg = UIButton.Configuration.tinted()
             cfg.title = title
