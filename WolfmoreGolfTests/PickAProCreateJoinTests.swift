@@ -55,6 +55,28 @@ final class PickAProCreateJoinTests: XCTestCase {
         XCTAssertNil(err)
     }
 
+    // MARK: - Par grid cycle
+
+    func testCycleMemberPar_3_returns4() {
+        XCTAssertEqual(PickAProValidator.cycleMemberPar(3), 4)
+    }
+
+    func testCycleMemberPar_4_returns5() {
+        XCTAssertEqual(PickAProValidator.cycleMemberPar(4), 5)
+    }
+
+    func testCycleMemberPar_5_wrapsTo3() {
+        XCTAssertEqual(PickAProValidator.cycleMemberPar(5), 3)
+    }
+
+    func testCycleMemberPar_fullCycle_returns3() {
+        var par = 3
+        par = PickAProValidator.cycleMemberPar(par)  // 4
+        par = PickAProValidator.cycleMemberPar(par)  // 5
+        par = PickAProValidator.cycleMemberPar(par)  // 3
+        XCTAssertEqual(par, 3)
+    }
+
     // MARK: - Join validation
 
     private let validPars = [4,4,3,5,4,3,4,5,4, 4,5,3,4,4,5,3,4,4]

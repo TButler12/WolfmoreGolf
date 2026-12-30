@@ -20,9 +20,12 @@ final class PickAProCreateViewController: UITableViewController {
         case details, tourPars, settings, scale, createBtn
     }
 
+    private var isAccessibilityTextSize: Bool {
+        traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+    }
+
     private let detailsLabels  = ["Event name", "Tour event", "Tour course"]
     private let scaleRows      = ["Bogey or Worse", "Par", "Birdie", "Eagle", "Albatross"]
-    // settings row indices
     private let settingsRowCounting    = 0
     private let settingsRowWindowStart = 1
     private let settingsRowWindowEnd   = 2
@@ -47,12 +50,20 @@ final class PickAProCreateViewController: UITableViewController {
         tableView.register(UITableViewCell.self,  forCellReuseIdentifier: "cell")
         tableView.register(TextFieldCell.self,    forCellReuseIdentifier: TextFieldCell.reuseID)
         tableView.register(ParGridCell.self,      forCellReuseIdentifier: ParGridCell.reuseID)
+        tableView.register(HoleParRowCell.self,   forCellReuseIdentifier: HoleParRowCell.reuseID)
         tableView.register(StepperCell.self,      forCellReuseIdentifier: StepperCell.reuseID)
         tableView.register(DatePickerCell.self,   forCellReuseIdentifier: DatePickerCell.reuseID)
         tableView.keyboardDismissMode = .onDrag
         let (s, e) = PickAProValidator.defaultPlayWindow(countingRounds: countingRounds)
         playWindowStart = s
         playWindowEnd   = e
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        if previousTraitCollection?.preferredContentSizeCategory != traitCollection.preferredContentSizeCategory {
+            tableView.reloadSections(IndexSet(integer: Section.tourPars.rawValue), with: .automatic)
+        }
     }
 
     // MARK: - UITableViewDataSource
@@ -62,8 +73,8 @@ final class PickAProCreateViewController: UITableViewController {
     override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
         switch Section(rawValue: section)! {
         case .details:   return 3
-        case .tourPars:  return 1
-        case .settings:  return 4  // counting rounds, window start, window end, max entries
+        case .tourPars:  return isAccessibilityTextSize ? 19 : 2  // row 0 = fill from library
+        case .settings:  return 4
         case .scale:     return 5
         case .createBtn: return 1
         }
@@ -72,7 +83,7 @@ final class PickAProCreateViewController: UITableViewController {
     override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
         switch Section(rawValue: section)! {
         case .details:   return "Event Details"
-        case .tourPars:  return "Tour Course Pars (tap to change)"
+        case .tourPars:  return "Tour Course Pars"
         case .settings:  return "Tournament"
         case .scale:     return "Points Scale"
         case .createBtn: return nil
@@ -80,7 +91,11 @@ final class PickAProCreateViewController: UITableViewController {
     }
 
     override func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
-        section == Section.scale.rawValue ? "Par = 1 point. Each stroke better = +1. Bogey or worse = 0." : nil
+        switch Section(rawValue: section)! {
+        case .tourPars:  return isAccessibilityTextSize ? nil : "Tap a hole to change its par."
+        case .scale:     return "Par = 1 point. Each stroke better = +1. Bogey or worse = 0."
+        default:         return nil
+        }
     }
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
@@ -99,11 +114,27 @@ final class PickAProCreateViewController: UITableViewController {
             return cell
 
         case .tourPars:
-            let cell = tableView.dequeueReusableCell(withIdentifier: ParGridCell.reuseID, for: indexPath) as! ParGridCell
-            cell.configure(pars: tourPars) { [weak self] updated in
-                self?.tourPars = updated
+            if indexPath.row == 0 {
+                let cell = tableView.dequeueReusableCell(withIdentifier: "cell", for: indexPath)
+                cell.textLabel?.text = "Fill from course library"
+                cell.accessoryType   = .disclosureIndicator
+                cell.selectionStyle  = .default
+                return cell
             }
-            return cell
+            if isAccessibilityTextSize {
+                let holeIndex = indexPath.row - 1  // rows 1–18 → holes 0–17
+                let cell = tableView.dequeueReusableCell(withIdentifier: HoleParRowCell.reuseID, for: indexPath) as! HoleParRowCell
+                cell.configure(holeNumber: holeIndex + 1, par: tourPars[holeIndex]) { [weak self] par in
+                    self?.tourPars[holeIndex] = par
+                }
+                return cell
+            } else {
+                let cell = tableView.dequeueReusableCell(withIdentifier: ParGridCell.reuseID, for: indexPath) as! ParGridCell
+                cell.configure(pars: tourPars) { [weak self] updated in
+                    self?.tourPars = updated
+                }
+                return cell
+            }
 
         case .settings:
             switch indexPath.row {
@@ -168,15 +199,16 @@ final class PickAProCreateViewController: UITableViewController {
         }
     }
 
-    override func tableView(_ tableView: UITableView, heightForRowAt indexPath: IndexPath) -> CGFloat {
-        indexPath.section == Section.tourPars.rawValue ? ParGridCell.preferredHeight : UITableView.automaticDimension
-    }
-
     // MARK: - UITableViewDelegate
 
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
-        if indexPath.section == Section.createBtn.rawValue { createTapped() }
+        if indexPath.section == Section.createBtn.rawValue {
+            createTapped(); return
+        }
+        if indexPath.section == Section.tourPars.rawValue && indexPath.row == 0 {
+            fillFromLibraryTapped(); return
+        }
     }
 
     // MARK: - Actions
@@ -197,6 +229,21 @@ final class PickAProCreateViewController: UITableViewController {
             IndexPath(row: settingsRowWindowStart, section: Section.settings.rawValue),
             IndexPath(row: settingsRowWindowEnd,   section: Section.settings.rawValue),
         ], with: .none)
+    }
+
+    private func fillFromLibraryTapped() {
+        view.endEditing(true)
+        let sb = UIStoryboard(name: "Main", bundle: nil)
+        guard let picker = sb.instantiateViewController(withIdentifier: "CoursePickerVC")
+                as? CoursePickerViewController else { return }
+        picker.hidesCreateCustomCourse = false
+        picker.onPickCourse = { [weak self] id in
+            guard let self, let course = CourseLibrary.shared.get(id: id) else { return }
+            self.tourPars = course.pars
+            self.tableView.reloadSections(IndexSet(integer: Section.tourPars.rawValue), with: .none)
+            self.navigationController?.popViewController(animated: true)
+        }
+        navigationController?.pushViewController(picker, animated: true)
     }
 
     private func createTapped() {
@@ -253,6 +300,178 @@ final class PickAProCreateViewController: UITableViewController {
     }
 }
 
+// MARK: - ParHoleButton
+
+private final class ParHoleButton: UIControl {
+    private let holeLabel = UILabel()
+    private let parLabel  = UILabel()
+
+    init(holeNumber: Int) {
+        super.init(frame: .zero)
+
+        holeLabel.text          = "\(holeNumber)"
+        holeLabel.font          = .preferredFont(forTextStyle: .caption2)
+        holeLabel.adjustsFontForContentSizeCategory = true
+        holeLabel.adjustsFontSizeToFitWidth = true
+        holeLabel.minimumScaleFactor        = 0.6
+        holeLabel.textAlignment             = .center
+        holeLabel.textColor                 = .secondaryLabel
+        holeLabel.isUserInteractionEnabled  = false
+
+        parLabel.font          = UIFont.preferredFont(forTextStyle: .headline)
+        parLabel.adjustsFontForContentSizeCategory = true
+        parLabel.textAlignment = .center
+        parLabel.isUserInteractionEnabled = false
+
+        let stack = UIStackView(arrangedSubviews: [holeLabel, parLabel])
+        stack.axis      = .vertical
+        stack.alignment = .center
+        stack.spacing   = 1
+        stack.isUserInteractionEnabled = false
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: topAnchor, constant: 5),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -5),
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -2),
+        ])
+
+        layer.cornerRadius  = 7
+        layer.masksToBounds = true
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    override var isHighlighted: Bool { didSet { alpha = isHighlighted ? 0.55 : 1.0 } }
+
+    func setPar(_ par: Int) {
+        parLabel.text   = "\(par)"
+        backgroundColor = par == 3 ? UIColor.systemGreen.withAlphaComponent(0.25)
+                        : par == 5 ? UIColor.systemBlue.withAlphaComponent(0.20)
+                        : UIColor.systemFill
+    }
+}
+
+// MARK: - ParGridCell
+
+final class ParGridCell: UITableViewCell {
+    static let reuseID = "ParGridCell"
+
+    private var pars: [Int] = Array(repeating: 4, count: 18)
+    private var holeButtons: [ParHoleButton] = []
+    private var onChange: (([Int]) -> Void)?
+
+    override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
+        super.init(style: style, reuseIdentifier: reuseIdentifier)
+        selectionStyle = .none
+        buildGrid()
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    private func buildGrid() {
+        let outerStack = UIStackView()
+        outerStack.axis    = .vertical
+        outerStack.spacing = 8
+        outerStack.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(outerStack)
+        NSLayoutConstraint.activate([
+            outerStack.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 10),
+            outerStack.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -10),
+            outerStack.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 12),
+            outerStack.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -12),
+        ])
+
+        for nine in 0..<2 {
+            let groupStack = UIStackView()
+            groupStack.axis    = .vertical
+            groupStack.spacing = 4
+
+            let nineLabel = UILabel()
+            nineLabel.text          = nine == 0 ? "Front 9" : "Back 9"
+            nineLabel.font          = .preferredFont(forTextStyle: .caption1)
+            nineLabel.adjustsFontForContentSizeCategory = true
+            nineLabel.textColor     = .secondaryLabel
+            groupStack.addArrangedSubview(nineLabel)
+
+            let rowStack = UIStackView()
+            rowStack.axis         = .horizontal
+            rowStack.spacing      = 4
+            rowStack.distribution = .fillEqually
+
+            for col in 0..<9 {
+                let hole = nine * 9 + col
+                let btn  = ParHoleButton(holeNumber: hole + 1)
+                btn.tag  = hole
+                btn.addTarget(self, action: #selector(holeTapped(_:)), for: .touchUpInside)
+                holeButtons.append(btn)
+                rowStack.addArrangedSubview(btn)
+            }
+            groupStack.addArrangedSubview(rowStack)
+            outerStack.addArrangedSubview(groupStack)
+        }
+    }
+
+    func configure(pars: [Int], onChange: @escaping ([Int]) -> Void) {
+        self.pars     = pars
+        self.onChange = onChange
+        refreshButtons()
+    }
+
+    private func refreshButtons() {
+        for btn in holeButtons { btn.setPar(pars[btn.tag]) }
+    }
+
+    @objc private func holeTapped(_ sender: ParHoleButton) {
+        let h    = sender.tag
+        pars[h]  = PickAProValidator.cycleMemberPar(pars[h])
+        sender.setPar(pars[h])
+        onChange?(pars)
+    }
+}
+
+// MARK: - HoleParRowCell  (accessibility text size fallback)
+
+private final class HoleParRowCell: UITableViewCell {
+    static let reuseID = "HoleParRowCell"
+    private let holeLabel  = UILabel()
+    private let parControl = UISegmentedControl(items: ["3", "4", "5"])
+    private var onChange: ((Int) -> Void)?
+
+    override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
+        super.init(style: style, reuseIdentifier: reuseIdentifier)
+        selectionStyle = .none
+
+        holeLabel.font = .preferredFont(forTextStyle: .body)
+        holeLabel.adjustsFontForContentSizeCategory = true
+        holeLabel.setContentHuggingPriority(.required, for: .horizontal)
+        holeLabel.translatesAutoresizingMaskIntoConstraints = false
+
+        parControl.translatesAutoresizingMaskIntoConstraints = false
+        parControl.addTarget(self, action: #selector(parChanged), for: .valueChanged)
+
+        contentView.addSubview(holeLabel)
+        contentView.addSubview(parControl)
+        NSLayoutConstraint.activate([
+            holeLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 16),
+            holeLabel.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
+
+            parControl.leadingAnchor.constraint(equalTo: holeLabel.trailingAnchor, constant: 16),
+            parControl.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -16),
+            parControl.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 10),
+            parControl.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -10),
+        ])
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    func configure(holeNumber: Int, par: Int, onChange: @escaping (Int) -> Void) {
+        holeLabel.text               = "Hole \(holeNumber)"
+        parControl.selectedSegmentIndex = par - 3  // 3→0, 4→1, 5→2
+        self.onChange                = onChange
+    }
+
+    @objc private func parChanged() { onChange?(parControl.selectedSegmentIndex + 3) }
+}
+
 // MARK: - TextFieldCell
 
 private final class TextFieldCell: UITableViewCell {
@@ -297,87 +516,6 @@ private final class TextFieldCell: UITableViewCell {
     }
 
     @objc private func textChanged() { onChange?(field.text ?? "") }
-}
-
-// MARK: - ParGridCell
-
-final class ParGridCell: UITableViewCell {
-    static let reuseID = "ParGridCell"
-    static let preferredHeight: CGFloat = 108
-
-    private var pars: [Int] = Array(repeating: 4, count: 18)
-    private var holeButtons: [UIButton] = []
-    private var onChange: (([Int]) -> Void)?
-
-    override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
-        super.init(style: style, reuseIdentifier: reuseIdentifier)
-        selectionStyle = .none
-        buildGrid()
-    }
-    required init?(coder: NSCoder) { fatalError() }
-
-    private func buildGrid() {
-        let outerStack = UIStackView()
-        outerStack.axis = .vertical
-        outerStack.spacing = 4
-        outerStack.distribution = .fillEqually
-        outerStack.translatesAutoresizingMaskIntoConstraints = false
-        contentView.addSubview(outerStack)
-        NSLayoutConstraint.activate([
-            outerStack.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 8),
-            outerStack.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -8),
-            outerStack.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 12),
-            outerStack.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -12),
-        ])
-        for row in 0..<2 {
-            let rowStack = UIStackView()
-            rowStack.axis = .horizontal
-            rowStack.spacing = 4
-            rowStack.distribution = .fillEqually
-            for col in 0..<9 {
-                let hole = row * 9 + col
-                var cfg = UIButton.Configuration.filled()
-                cfg.baseBackgroundColor = .systemFill
-                cfg.baseForegroundColor = .label
-                cfg.cornerStyle = .small
-                cfg.contentInsets = .zero
-                let btn = UIButton(configuration: cfg)
-                btn.tag = hole
-                btn.titleLabel?.numberOfLines = 2
-                btn.titleLabel?.textAlignment = .center
-                btn.addTarget(self, action: #selector(holeTapped(_:)), for: .touchUpInside)
-                holeButtons.append(btn)
-                rowStack.addArrangedSubview(btn)
-            }
-            outerStack.addArrangedSubview(rowStack)
-        }
-    }
-
-    func configure(pars: [Int], onChange: @escaping ([Int]) -> Void) {
-        self.pars = pars
-        self.onChange = onChange
-        refreshButtons()
-    }
-
-    private func refreshButtons() {
-        for btn in holeButtons {
-            let h = btn.tag
-            btn.setTitle("H\(h+1)\n\(pars[h])", for: .normal)
-            let par = pars[h]
-            var cfg = btn.configuration ?? UIButton.Configuration.filled()
-            cfg.baseBackgroundColor = par == 3 ? UIColor.systemGreen.withAlphaComponent(0.25)
-                                    : par == 5 ? UIColor.systemBlue.withAlphaComponent(0.20)
-                                    : .systemFill
-            btn.configuration = cfg
-        }
-    }
-
-    @objc private func holeTapped(_ sender: UIButton) {
-        let h = sender.tag
-        pars[h] = pars[h] == 5 ? 3 : pars[h] + 1
-        refreshButtons()
-        onChange?(pars)
-    }
 }
 
 // MARK: - StepperCell

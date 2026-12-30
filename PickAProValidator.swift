@@ -204,6 +204,13 @@ enum PickAProValidator {
         }
     }
 
+    // MARK: Member par grid
+
+    /// Cycles a cell's par on successive taps: 3 → 4 → 5 → 3 (wraps).
+    static func cycleMemberPar(_ current: Int) -> Int {
+        current == 5 ? 3 : current + 1
+    }
+
     // MARK: Pro score entry
 
     /// Cycles through the standard pro entry sequence on successive taps:
