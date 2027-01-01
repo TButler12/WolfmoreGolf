@@ -2560,6 +2560,32 @@ final class SupabaseService {
             .execute()
     }
 
+    func finalizeProScores(tournamentId: UUID) async throws {
+        struct Params: Encodable {
+            let p_organizer_device_id: String
+            let p_tournament_id: String
+        }
+        try await client
+            .rpc("finalize_pro_scores", params: Params(
+                p_organizer_device_id: DeviceID.id,
+                p_tournament_id: tournamentId.uuidString
+            ))
+            .execute()
+    }
+
+    func unfinalizeProScores(tournamentId: UUID) async throws {
+        struct Params: Encodable {
+            let p_organizer_device_id: String
+            let p_tournament_id: String
+        }
+        try await client
+            .rpc("unfinalize_pro_scores", params: Params(
+                p_organizer_device_id: DeviceID.id,
+                p_tournament_id: tournamentId.uuidString
+            ))
+            .execute()
+    }
+
     // MARK: - Pick a Pro Assignments
 
     // Authorization: set_pick_a_pro_assignments is SECURITY DEFINER.
@@ -2604,6 +2630,23 @@ final class SupabaseService {
             .from("tournament_events")
             .update(Row(assignment_locked: false))
             .eq("id", value: tournamentId.uuidString)
+            .execute()
+    }
+
+    func updateMemberHandicap(tournamentId: UUID, playerId: UUID, handicap: Double) async throws {
+        struct Params: Encodable {
+            let p_organizer_device_id: String
+            let p_tournament_id: String
+            let p_player_id: String
+            let p_handicap: Double
+        }
+        try await client
+            .rpc("update_member_handicap", params: Params(
+                p_organizer_device_id: DeviceID.id,
+                p_tournament_id: tournamentId.uuidString,
+                p_player_id: playerId.uuidString,
+                p_handicap: handicap
+            ))
             .execute()
     }
 

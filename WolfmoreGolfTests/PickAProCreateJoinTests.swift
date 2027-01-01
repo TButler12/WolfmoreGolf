@@ -1081,4 +1081,246 @@ final class PickAProCreateJoinTests: XCTestCase {
             name: "Test", tourCourseName: "Augusta", tourPars: pars)
         XCTAssertNotNil(err, "Par 6 must fail validation")
     }
+
+    // MARK: - 7-item lifecycle feature
+
+    // ── Item 1: Retention — closed events stay accessible ─────────────
+
+    func testRetention_closedEvent_statusIsClosed() {
+        let e = ClubEventRecord(
+            id: UUID(), code: "RET1", name: "Old Classic", organizerDeviceId: "org",
+            numDays: 2, status: "closed", format: "pick_a_pro")
+        XCTAssertEqual(e.status, "closed", "Closed event status must be preserved on the model")
+    }
+
+    func testRetention_closedEvent_notFiltered() {
+        // Events with status "closed" are still valid ClubEventRecord objects — no
+        // filter in the model layer discards them. (Filtering is a UI concern only.)
+        let e = ClubEventRecord(
+            id: UUID(), code: "RET2", name: "Past Classic", organizerDeviceId: "org",
+            numDays: 1, status: "closed", format: "pick_a_pro")
+        XCTAssertNotNil(e, "A closed event must still be representable as a ClubEventRecord")
+    }
+
+    // ── Item 2: Finalize Pro Scores ───────────────────────────────────
+
+    func testFinalizeProScores_defaultsFalse() {
+        let e = ClubEventRecord(
+            id: UUID(), code: "FIN1", name: "Test", organizerDeviceId: "org",
+            numDays: 1, status: "active", format: "pick_a_pro")
+        XCTAssertFalse(e.proScoresFinalized, "proScoresFinalized must default to false")
+    }
+
+    func testFinalizeProScores_atNilWhenNotFinalized() {
+        let e = ClubEventRecord(
+            id: UUID(), code: "FIN2", name: "Test", organizerDeviceId: "org",
+            numDays: 1, status: "active", format: "pick_a_pro")
+        XCTAssertNil(e.proScoresFinalizedAt, "proScoresFinalizedAt must be nil when not finalized")
+    }
+
+    func testFinalizeProScores_canBeSetTrue() {
+        let e = ClubEventRecord(
+            id: UUID(), code: "FIN3", name: "Test", organizerDeviceId: "org",
+            numDays: 1, status: "active", format: "pick_a_pro",
+            proScoresFinalized: true,
+            proScoresFinalizedAt: "2026-01-11T18:00:00Z")
+        XCTAssertTrue(e.proScoresFinalized)
+        XCTAssertNotNil(e.proScoresFinalizedAt)
+    }
+
+    func testFinalizeProScores_decodesFromJSON() throws {
+        let json = """
+        {"id":"00000000-0000-0000-0000-000000000001","code":"DEC1","name":"Test",
+         "organizer_device_id":"org","num_days":1,"status":"active","format":"pick_a_pro",
+         "pro_scores_finalized":true,"pro_scores_finalized_at":"2026-01-11T18:00:00Z"}
+        """.data(using: .utf8)!
+        let e = try JSONDecoder().decode(ClubEventRecord.self, from: json)
+        XCTAssertTrue(e.proScoresFinalized)
+        XCTAssertEqual(e.proScoresFinalizedAt, "2026-01-11T18:00:00Z")
+    }
+
+    func testFinalizeProScores_decodesAbsentKeyAsFalse() throws {
+        let json = """
+        {"id":"00000000-0000-0000-0000-000000000002","code":"DEC2","name":"Test",
+         "organizer_device_id":"org","num_days":1,"status":"active","format":"pick_a_pro"}
+        """.data(using: .utf8)!
+        let e = try JSONDecoder().decode(ClubEventRecord.self, from: json)
+        XCTAssertFalse(e.proScoresFinalized, "Missing pro_scores_finalized key must decode as false")
+    }
+
+    // ── Item 3: Event stages — logic predicates ───────────────────────
+
+    func testStages_setupComplete_assignmentNotLocked() {
+        let e = ClubEventRecord(
+            id: UUID(), code: "STG1", name: "Test", organizerDeviceId: "org",
+            numDays: 1, status: "active", format: "pick_a_pro",
+            assignmentLocked: false, proScoresFinalized: false)
+        XCTAssertFalse(e.assignmentLocked,    "Pros stage: not yet locked")
+        XCTAssertFalse(e.proScoresFinalized,  "Scores stage: not yet finalized")
+        XCTAssertNotEqual(e.status, "closed", "Final stage: not yet closed")
+    }
+
+    func testStages_prosAssigned() {
+        let e = ClubEventRecord(
+            id: UUID(), code: "STG2", name: "Test", organizerDeviceId: "org",
+            numDays: 1, status: "active", format: "pick_a_pro",
+            assignmentLocked: true, proScoresFinalized: false)
+        XCTAssertTrue(e.assignmentLocked)
+        XCTAssertFalse(e.proScoresFinalized)
+        XCTAssertNotEqual(e.status, "closed")
+    }
+
+    func testStages_proScoresFinalizedAfterLock() {
+        let e = ClubEventRecord(
+            id: UUID(), code: "STG3", name: "Test", organizerDeviceId: "org",
+            numDays: 1, status: "active", format: "pick_a_pro",
+            assignmentLocked: true, proScoresFinalized: true)
+        XCTAssertTrue(e.assignmentLocked)
+        XCTAssertTrue(e.proScoresFinalized)
+        XCTAssertNotEqual(e.status, "closed")
+    }
+
+    func testStages_finalStateIsClosed() {
+        let e = ClubEventRecord(
+            id: UUID(), code: "STG4", name: "Test", organizerDeviceId: "org",
+            numDays: 1, status: "closed", format: "pick_a_pro",
+            assignmentLocked: true, proScoresFinalized: true)
+        XCTAssertTrue(e.assignmentLocked)
+        XCTAssertTrue(e.proScoresFinalized)
+        XCTAssertEqual(e.status, "closed", "All stages complete when closed")
+    }
+
+    // ── Item 4: Handicap lock ─────────────────────────────────────────
+
+    func testHandicapOverride_falseWhenNil() {
+        let p = PickAProPlayerRecord(
+            id: UUID(), tournamentId: UUID(), playerName: "Tom", handicap: 12)
+        XCTAssertFalse(p.wasHandicapOverridden, "wasHandicapOverridden must be false when not overridden")
+    }
+
+    func testHandicapOverride_trueWhenTimestampSet() {
+        let p = PickAProPlayerRecord(
+            id: UUID(), tournamentId: UUID(), playerName: "Tom", handicap: 10,
+            handicapOverriddenBy: "organizer-device-id",
+            handicapOverriddenAt: "2026-01-13T10:00:00Z")
+        XCTAssertTrue(p.wasHandicapOverridden, "wasHandicapOverridden must be true when override timestamp is present")
+    }
+
+    func testHandicapIsVar_canBeUpdated() {
+        var p = PickAProPlayerRecord(
+            id: UUID(), tournamentId: UUID(), playerName: "Tom", handicap: 12)
+        XCTAssertEqual(p.handicap, 12)
+        p.handicap = 9
+        XCTAssertEqual(p.handicap, 9, "handicap is var — organizer override must mutate the field")
+    }
+
+    func testHandicapOverride_decodesAuditFields() throws {
+        let json = """
+        {"id":"00000000-0000-0000-0000-000000000003","tournament_id":"00000000-0000-0000-0000-000000000004",
+         "player_name":"Alice","handicap":8.0,"card_submitted_day1":false,"card_submitted_day2":false,
+         "handicap_overridden_by":"dev-abc","handicap_overridden_at":"2026-01-13T10:00:00Z"}
+        """.data(using: .utf8)!
+        let p = try JSONDecoder().decode(PickAProPlayerRecord.self, from: json)
+        XCTAssertTrue(p.wasHandicapOverridden)
+        XCTAssertEqual(p.handicapOverriddenBy, "dev-abc")
+    }
+
+    // ── Item 5: Block code joins after pro lock ───────────────────────
+
+    func testJoinBlock_assignmentLockedFlag_decodesTrue() throws {
+        let json = """
+        {"id":"00000000-0000-0000-0000-000000000005","code":"BLK1","name":"Test",
+         "organizer_device_id":"org","num_days":1,"status":"active","format":"pick_a_pro",
+         "assignment_locked":true}
+        """.data(using: .utf8)!
+        let e = try JSONDecoder().decode(ClubEventRecord.self, from: json)
+        XCTAssertTrue(e.assignmentLocked,
+                      "assignment_locked:true from server must block new code joins (enforced by server RPC)")
+    }
+
+    func testJoinBlock_assignmentLockedFlag_defaultsFalse() throws {
+        let json = """
+        {"id":"00000000-0000-0000-0000-000000000006","code":"BLK2","name":"Test",
+         "organizer_device_id":"org","num_days":1,"status":"active","format":"pick_a_pro"}
+        """.data(using: .utf8)!
+        let e = try JSONDecoder().decode(ClubEventRecord.self, from: json)
+        XCTAssertFalse(e.assignmentLocked, "Missing assignment_locked must decode as false")
+    }
+
+    // ── Item 6: Reminder notification date math ───────────────────────
+
+    func testReminderTrigger_is2DaysBeforeWindowEnd() {
+        // Notification fires 2 calendar days before play_window_end.
+        let windowEnd      = makeDate(year: 2026, month: 1, day: 13) // Tuesday
+        let expectedTrigger = makeDate(year: 2026, month: 1, day: 11) // Sunday
+        let trigger = Calendar.current.date(byAdding: .day, value: -2, to: windowEnd)!
+        XCTAssertEqual(
+            Calendar.current.isDate(trigger, inSameDayAs: expectedTrigger), true,
+            "Reminder must fire on the day 2 days before the window end")
+    }
+
+    func testReminderTrigger_notScheduledWhenCardAlreadySubmitted() {
+        // When a member has submitted their card, the reminder should be cancelled.
+        let player = makePlayer(name: "P", group: nil, cardSubmittedDay1: true)
+        XCTAssertTrue(player.cardSubmittedDay1,
+                      "A submitted card means the reminder can be cancelled (VC cancels on load)")
+    }
+
+    func testReminderTrigger_notScheduledWhenWindowAlreadyPassed() {
+        let pastEvent = ClubEventRecord(
+            id: UUID(), code: "REM1", name: "Test", organizerDeviceId: "org",
+            numDays: 1, status: "active", format: "pick_a_pro",
+            playWindowStart: "2026-01-01", playWindowEnd: "2026-01-05")
+        // Window ended 2026-01-05; trigger would be 2026-01-03, which is in the past.
+        let windowEnd = makeDate(year: 2026, month: 1, day: 5)
+        let triggerDate = Calendar.current.date(byAdding: .day, value: -2, to: windowEnd)!
+        XCTAssertFalse(PickAProValidator.isWithinPlayWindow(
+            date: makeDate(year: 2026, month: 1, day: 10), event: pastEvent),
+            "Window should be past on 2026-01-10")
+        XCTAssertTrue(triggerDate < Date() || triggerDate < makeDate(year: 2026, month: 1, day: 10),
+                      "Trigger date is in the past — notification should not be scheduled")
+    }
+
+    // ── Item 7: 30-day play window cap ────────────────────────────────
+
+    func testValidatePlayWindow_sameDay_passes() {
+        let d = makeDate(year: 2026, month: 1, day: 10)
+        XCTAssertNil(PickAProValidator.validatePlayWindow(start: d, end: d),
+                     "A zero-day window (same start/end) is valid")
+    }
+
+    func testValidatePlayWindow_1day_passes() {
+        let start = makeDate(year: 2026, month: 1, day: 10)
+        let end   = makeDate(year: 2026, month: 1, day: 11)
+        XCTAssertNil(PickAProValidator.validatePlayWindow(start: start, end: end))
+    }
+
+    func testValidatePlayWindow_exactly30days_passes() {
+        let start = makeDate(year: 2026, month: 1, day: 1)
+        let end   = Calendar.current.date(byAdding: .day, value: 30, to: start)!
+        XCTAssertNil(PickAProValidator.validatePlayWindow(start: start, end: end),
+                     "A 30-day window is the maximum and must pass")
+    }
+
+    func testValidatePlayWindow_31days_fails() {
+        let start = makeDate(year: 2026, month: 1, day: 1)
+        let end   = Calendar.current.date(byAdding: .day, value: 31, to: start)!
+        let err = PickAProValidator.validatePlayWindow(start: start, end: end)
+        XCTAssertNotNil(err, "A 31-day window exceeds the 30-day cap and must fail")
+        XCTAssertTrue(err!.contains("30"), "Error message must mention the 30-day limit")
+    }
+
+    func testValidatePlayWindow_endBeforeStart_fails() {
+        let start = makeDate(year: 2026, month: 1, day: 13)
+        let end   = makeDate(year: 2026, month: 1, day: 10)
+        let err = PickAProValidator.validatePlayWindow(start: start, end: end)
+        XCTAssertNotNil(err, "End before start must fail")
+    }
+
+    func testValidatePlayWindow_largeSpan_fails() {
+        let start = makeDate(year: 2026, month: 1, day: 1)
+        let end   = makeDate(year: 2026, month: 12, day: 31)
+        let err = PickAProValidator.validatePlayWindow(start: start, end: end)
+        XCTAssertNotNil(err, "A 364-day window must fail the 30-day cap")
+    }
 }

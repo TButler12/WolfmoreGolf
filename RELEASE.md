@@ -191,13 +191,13 @@ supabase projects list
 # WolfMoreGolf      should show linked:true
 ```
 
-### 2b — Dry-run: confirm exactly eleven migrations will push
+### 2b — Dry-run: confirm exactly fourteen migrations will push
 
 ```bash
 supabase db push --dry-run --linked
 ```
 
-Expected output — exactly these eleven, in this order:
+Expected output — exactly these fourteen, in this order:
 
 ```
  • 20261229000000_pick_a_pro_schema.sql
@@ -211,11 +211,14 @@ Expected output — exactly these eleven, in this order:
  • 20270102000001_pick_a_pro_reassign_guard.sql
  • 20270102000002_pick_a_pro_edit_tour_pars.sql
  • 20270102000003_pick_a_pro_time_zone.sql
+ • 20270103000000_pick_a_pro_finalize_scores.sql
+ • 20270103000001_pick_a_pro_handicap_lock.sql
+ • 20270103000002_pick_a_pro_window_30day.sql
 ```
 
 **If anything else appears, stop and investigate before proceeding.**
 
-### 2c — Push the eleven Pick a Pro migrations
+### 2c — Push the fourteen Pick a Pro migrations
 
 ```bash
 supabase db push --linked
@@ -234,6 +237,9 @@ supabase db push --linked
 | `20270102000001` | Replaces `set_pick_a_pro_assignments` to block reassignment if any pro scores exist for the tournament |
 | `20270102000002` | `CREATE FUNCTION update_pick_a_pro_tour_pars` SECURITY DEFINER — organizer updates the 18-hole tour pars after creation; validates count = 18, each par 3–5; leaderboard recomputes automatically on next load |
 | `20270102000003` | `ALTER TABLE tournament_events ADD COLUMN time_zone TEXT NOT NULL DEFAULT 'UTC'`; extends `create_pick_a_pro_tournament` with `p_time_zone`; rewrites `submit_pick_a_pro_card` window checks to use `(now() AT TIME ZONE v_time_zone)::date` and records `played_dayX_at` in the same timezone |
+| `20270103000000` | `ALTER TABLE tournament_events ADD COLUMN pro_scores_finalized BOOLEAN NOT NULL DEFAULT FALSE, pro_scores_finalized_at TIMESTAMPTZ, pro_scores_finalized_by TEXT`; replaces `upsert_pro_round_scores` to block edits when `pro_scores_finalized = TRUE`; `CREATE FUNCTION finalize_pro_scores` SECURITY DEFINER — organizer locks pro scores; `CREATE FUNCTION unfinalize_pro_scores` SECURITY DEFINER — organizer unlocks with audit log |
+| `20270103000001` | `ALTER TABLE tournament_players ADD COLUMN handicap_overridden_by TEXT, handicap_overridden_at TIMESTAMPTZ`; `CREATE FUNCTION update_member_handicap` SECURITY DEFINER — organizer overrides a member's handicap post-lock (logged); replaces `join_pick_a_pro_tournament` to block code joins when `assignment_locked = TRUE` |
+| `20270103000002` | Replaces `update_pick_a_pro_play_window` and `create_pick_a_pro_tournament` to enforce `(p_window_end - p_window_start) > 30` raises an exception |
 
 ### 2d — Re-link to staging when done
 

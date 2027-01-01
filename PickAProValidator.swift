@@ -204,6 +204,18 @@ enum PickAProValidator {
         }
     }
 
+    // MARK: Play window
+
+    /// Returns an error string if the window is invalid, nil if OK.
+    /// Mirrors the server-side guards in update_pick_a_pro_play_window.
+    static func validatePlayWindow(start: Date, end: Date) -> String? {
+        let cal  = Calendar.current
+        let days = cal.dateComponents([.day], from: start, to: end).day ?? 0
+        if days < 0  { return "Window end must be on or after window start." }
+        if days > 30 { return "Play window cannot span more than 30 days." }
+        return nil
+    }
+
     // MARK: Member par grid
 
     /// Cycles a cell's par on successive taps: 3 → 4 → 5 → 3 (wraps).

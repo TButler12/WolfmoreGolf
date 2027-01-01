@@ -39,6 +39,10 @@ final class PickAProEditWindowViewController: UITableViewController {
     override func numberOfSections(in tableView: UITableView) -> Int { 1 }
     override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { 2 }
 
+    override func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
+        "Maximum window: 30 days."
+    }
+
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: DatePickerEditCell.reuseID, for: indexPath) as! DatePickerEditCell
         if indexPath.row == 0 {
@@ -65,6 +69,30 @@ final class PickAProEditWindowViewController: UITableViewController {
     }
 
     @objc private func saveTapped() {
+        if let err = PickAProValidator.validatePlayWindow(start: windowStart, end: windowEnd) {
+            let ac = UIAlertController(title: nil, message: err, preferredStyle: .alert)
+            ac.addAction(UIAlertAction(title: "OK", style: .default))
+            present(ac, animated: true)
+            return
+        }
+        let scoresNotFinal = !event.proScoresFinalized
+        let windowAlreadyOpen = windowStart <= Date()
+        if scoresNotFinal && windowAlreadyOpen {
+            let ac = UIAlertController(
+                title: "Pro Scores Not Finalized",
+                message: "The play window starts on or before today, but pro scores are not yet finalized. Members can submit cards while scores are still being entered. Continue?",
+                preferredStyle: .alert)
+            ac.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+            ac.addAction(UIAlertAction(title: "Continue", style: .default) { [weak self] _ in
+                self?.performSave()
+            })
+            present(ac, animated: true)
+        } else {
+            performSave()
+        }
+    }
+
+    private func performSave() {
         navigationItem.rightBarButtonItem?.isEnabled = false
         Task {
             do {

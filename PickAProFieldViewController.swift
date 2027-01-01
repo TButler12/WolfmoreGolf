@@ -1,4 +1,5 @@
 import UIKit
+import UserNotifications
 
 /// Organizer's tournament management screen — member roster, groups, join code.
 /// Non-organizers see the same screen in read-only mode (management actions hidden).
@@ -54,6 +55,8 @@ final class PickAProFieldViewController: UITableViewController {
     }
 
     private var shouldShowCardEntry: Bool { event.assignmentLocked }
+
+    private var reminderNotificationID: String { "pickapro-reminder-\(event.id.uuidString)" }
 
     private func sectionIndex(_ s: Section) -> Int { sections.firstIndex(of: s)! }
 
@@ -120,6 +123,7 @@ final class PickAProFieldViewController: UITableViewController {
                     self.isLoading = false
                     self.tableView.reloadData()
                     self.refreshControl?.endRefreshing()
+                    self.scheduleCardReminderIfNeeded()
                 }
             } catch let error as NSError where error.domain == "PickAPro" && error.code == 404 {
                 await MainActor.run {
@@ -160,7 +164,7 @@ final class PickAProFieldViewController: UITableViewController {
             let gs = combinedGroupSummary
             return (gs.isEmpty ? 1 : gs.count) + (isOrganizer ? 1 : 0)
         case .actions:
-            return 5
+            return actionTitles.count
         case .leaderboard:
             return 1
         }
@@ -193,11 +197,43 @@ final class PickAProFieldViewController: UITableViewController {
             let back  = pars[9..<18].reduce(0, +)
             rows.append(("Tour Pars", "\(front) + \(back) = \(front + back)"))
         }
-        rows.append(("Status", statusDisplay(event.status)))
+        rows.append(("Stage", stagePipeline))
+        // Warn organizer/members when window is open but scores aren't locked yet
+        if event.assignmentLocked && !event.proScoresFinalized
+                && PickAProValidator.isWithinPlayWindow(event: event) {
+            rows.append(("Note", "Pro scores not yet finalized — leaderboard updates when finalized"))
+        }
         return rows
     }
 
-    private let actionTitles = ["Pros", "Assign Pros", "Pro Scores", "Leaderboard", "Delete Tournament"]
+    private var stagePipeline: String {
+        func m(_ done: Bool) -> String { done ? "✓" : "◦" }
+        let windowDone = playWindowPast() || allCardsIn
+        return "\(m(true)) Set up  \(m(event.assignmentLocked)) Pros  \(m(event.proScoresFinalized)) Scores  \(m(windowDone)) Play  \(m(event.status == "closed")) Final"
+    }
+
+    private var allCardsIn: Bool {
+        guard !roster.isEmpty else { return false }
+        let rounds = PickAProValidator.availableRounds(for: event.countingRounds ?? "sat")
+        return roster.allSatisfy { p in
+            rounds.allSatisfy { r in r == 1 ? p.cardSubmittedDay1 : p.cardSubmittedDay2 }
+        }
+    }
+
+    private func playWindowPast() -> Bool {
+        guard let endStr = event.playWindowEnd else { return false }
+        let tz = event.timeZone.flatMap { TimeZone(identifier: $0) } ?? TimeZone(identifier: "UTC")!
+        let f  = DateFormatter()
+        f.locale     = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        f.timeZone   = tz
+        return f.string(from: Date()) > endStr
+    }
+
+    private var actionTitles: [String] {
+        let finalize = event.proScoresFinalized ? "Unfinalize Pro Scores" : "Finalize Pro Scores"
+        return ["Pros", "Assign Pros", "Pro Scores", "Leaderboard", finalize, "Delete Tournament"]
+    }
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         switch sections[indexPath.section] {
@@ -276,6 +312,17 @@ final class PickAProFieldViewController: UITableViewController {
         case .info:
             let row = infoRows[indexPath.row]
             let cell = tableView.dequeueReusableCell(withIdentifier: ReuseID.info, for: indexPath)
+            if row.label == "Stage" || row.label == "Note" {
+                var cfg = cell.defaultContentConfiguration()
+                cfg.text = row.value
+                cfg.textProperties.font        = .preferredFont(forTextStyle: .footnote)
+                cfg.textProperties.color       = row.label == "Note" ? .systemOrange : .secondaryLabel
+                cfg.textProperties.numberOfLines = 0
+                cell.contentConfiguration = cfg
+                cell.selectionStyle = .none
+                cell.accessoryType  = .none
+                return cell
+            }
             var cfg = UIListContentConfiguration.valueCell()
             cfg.text = row.label
             cfg.secondaryText = row.value
@@ -359,11 +406,15 @@ final class PickAProFieldViewController: UITableViewController {
             let cell = tableView.dequeueReusableCell(withIdentifier: ReuseID.plain, for: indexPath)
             var cfg = cell.defaultContentConfiguration()
             cfg.text = actionTitles[indexPath.row]
-            if indexPath.row == actionTitles.count - 1 {
+            let isDelete   = indexPath.row == actionTitles.count - 1
+            let isFinalize = indexPath.row == actionTitles.count - 2
+            if isDelete {
                 cfg.textProperties.color = .systemRed
+            } else if isFinalize {
+                cfg.textProperties.color = event.proScoresFinalized ? .secondaryLabel : .label
             }
             cell.contentConfiguration = cfg
-            cell.accessoryType = indexPath.row < actionTitles.count - 1 ? .disclosureIndicator : .none
+            cell.accessoryType = (isDelete || isFinalize) ? .none : .disclosureIndicator
             return cell
         }
     }
@@ -404,7 +455,8 @@ final class PickAProFieldViewController: UITableViewController {
             case 1: pushAssignVC()
             case 2: pushProScoresVC()
             case 3: pushLeaderboardVC()
-            case 4: confirmDeleteTournament()
+            case 4: event.proScoresFinalized ? confirmUnfinalizeProScores() : confirmFinalizeProScores()
+            case 5: confirmDeleteTournament()
             default: break
             }
         default: break
@@ -578,13 +630,21 @@ final class PickAProFieldViewController: UITableViewController {
     }
 
     private func memberActionSheet(for player: PickAProPlayerRecord, at indexPath: IndexPath) {
-        let sheet = UIAlertController(title: player.playerName, message: nil, preferredStyle: .actionSheet)
+        let hcNote = player.wasHandicapOverridden ? " (overridden)" : ""
+        let sheet = UIAlertController(title: player.playerName,
+                                      message: player.displayHandicap + hcNote,
+                                      preferredStyle: .actionSheet)
         sheet.addAction(UIAlertAction(title: "Change Group", style: .default) { [weak self] _ in
             self?.changeGroupSheet(for: player, at: indexPath)
         })
         sheet.addAction(UIAlertAction(title: "Remove from Group", style: .default) { [weak self] _ in
             self?.setGroup(nil, for: player, at: indexPath)
         })
+        if event.assignmentLocked {
+            sheet.addAction(UIAlertAction(title: "Edit Handicap…", style: .default) { [weak self] _ in
+                self?.editHandicap(for: player, at: indexPath)
+            })
+        }
         if player.cardSubmittedDay1 {
             sheet.addAction(UIAlertAction(title: "Unlock Card (Day 1)", style: .default) { [weak self] _ in
                 self?.unlockCard(for: player, day: 1)
@@ -697,18 +757,140 @@ final class PickAProFieldViewController: UITableViewController {
         }
     }
 
-    // MARK: - Helpers
+    // MARK: - Finalize / Unfinalize Pro Scores
 
-    private func statusDisplay(_ s: String) -> String {
-        if s == "closed"          { return "Final" }
-        if event.assignmentLocked { return "Pros Assigned" }
-        switch s {
-        case "setup":    return "Setting Up"
-        case "active":   return "Active"
-        case "finished": return "Finished"
-        default:         return s.capitalized
+    private func confirmFinalizeProScores() {
+        let ac = UIAlertController(
+            title: "Finalize Pro Scores?",
+            message: "Pro scores will be locked. Members can still submit their cards. You can unfinalize if you need to make a correction.",
+            preferredStyle: .alert)
+        ac.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        ac.addAction(UIAlertAction(title: "Finalize", style: .default) { [weak self] _ in
+            self?.performFinalizeProScores()
+        })
+        present(ac, animated: true)
+    }
+
+    private func performFinalizeProScores() {
+        Task {
+            do {
+                try await SupabaseService.shared.finalizeProScores(tournamentId: event.id)
+                await MainActor.run { self.loadRoster() }
+            } catch {
+                await MainActor.run { self.showAlert(error.localizedDescription) }
+            }
         }
     }
+
+    private func confirmUnfinalizeProScores() {
+        let ac = UIAlertController(
+            title: "Unfinalize Pro Scores?",
+            message: "Pro scores will be unlocked for editing. The leaderboard will continue to reflect the current scores until you re-finalize.",
+            preferredStyle: .alert)
+        ac.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        ac.addAction(UIAlertAction(title: "Unfinalize", style: .destructive) { [weak self] _ in
+            self?.performUnfinalizeProScores()
+        })
+        present(ac, animated: true)
+    }
+
+    private func performUnfinalizeProScores() {
+        Task {
+            do {
+                try await SupabaseService.shared.unfinalizeProScores(tournamentId: event.id)
+                await MainActor.run { self.loadRoster() }
+            } catch {
+                await MainActor.run { self.showAlert(error.localizedDescription) }
+            }
+        }
+    }
+
+    // MARK: - Edit Member Handicap
+
+    private func editHandicap(for player: PickAProPlayerRecord, at indexPath: IndexPath) {
+        let ac = UIAlertController(
+            title: "Edit Handicap",
+            message: "\(player.playerName) — current: \(player.displayHandicap)",
+            preferredStyle: .alert)
+        ac.addTextField { tf in
+            tf.placeholder = "New handicap (e.g. 12 or -2)"
+            tf.keyboardType = .decimalPad
+        }
+        ac.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        ac.addAction(UIAlertAction(title: "Save", style: .default) { [weak self, weak ac] _ in
+            guard let self else { return }
+            let text = ac?.textFields?.first?.text ?? ""
+            guard let hc = Double(text) else { self.showAlert("Enter a valid number."); return }
+            self.performUpdateHandicap(player: player, handicap: hc, at: indexPath)
+        })
+        present(ac, animated: true)
+    }
+
+    private func performUpdateHandicap(player: PickAProPlayerRecord, handicap: Double, at indexPath: IndexPath) {
+        Task {
+            do {
+                try await SupabaseService.shared.updateMemberHandicap(
+                    tournamentId: event.id, playerId: player.id, handicap: handicap)
+                await MainActor.run {
+                    if let idx = self.roster.firstIndex(where: { $0.id == player.id }) {
+                        self.roster[idx].handicap = handicap
+                        self.tableView.reloadRows(at: [indexPath], with: .none)
+                    }
+                }
+            } catch {
+                await MainActor.run { self.showAlert(error.localizedDescription) }
+            }
+        }
+    }
+
+    // MARK: - Card Reminder Notification
+    // Local notification only — push notifications are not wired.
+    // Scheduled 2 days before play_window_end at 10 am (device timezone).
+    // Cancelled automatically if cards are already submitted.
+
+    private func scheduleCardReminderIfNeeded() {
+        guard !isOrganizer,
+              event.assignmentLocked,
+              let endStr = event.playWindowEnd else { return }
+
+        let rounds = PickAProValidator.availableRounds(for: event.countingRounds ?? "sat")
+        let needsCard = rounds.contains { r in
+            r == 1 ? !(me?.cardSubmittedDay1 ?? false) : !(me?.cardSubmittedDay2 ?? false)
+        }
+
+        let center = UNUserNotificationCenter.current()
+        if !needsCard {
+            center.removePendingNotificationRequests(withIdentifiers: [reminderNotificationID])
+            return
+        }
+
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        guard let endDate = f.date(from: endStr) else { return }
+
+        var comps = Calendar.current.dateComponents([.year, .month, .day], from: endDate)
+        comps.day = (comps.day ?? 0) - 2
+        comps.hour   = 10
+        comps.minute = 0
+
+        guard let reminderDate = Calendar.current.date(from: comps),
+              reminderDate > Date() else { return }
+
+        center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+            guard granted else { return }
+            let content      = UNMutableNotificationContent()
+            content.title    = "Submit your Pick a Pro card"
+            content.body     = "\(self.event.name) — play window closes in 2 days."
+            content.sound    = .default
+            let trigger  = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)
+            let request  = UNNotificationRequest(
+                identifier: self.reminderNotificationID, content: content, trigger: trigger)
+            center.add(request)
+        }
+    }
+
+    // MARK: - Helpers
 
     private func showAlert(_ message: String) {
         let ac = UIAlertController(title: nil, message: message, preferredStyle: .alert)

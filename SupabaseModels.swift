@@ -612,7 +612,10 @@ struct ClubEventRecord: Codable {
     let assignmentLocked: Bool  // DEFAULT FALSE
     let playWindowStart: String? // "yyyy-MM-dd" — first day members may submit a card
     let playWindowEnd: String?   // "yyyy-MM-dd" — last day members may submit a card
-    let timeZone: String?        // IANA identifier, e.g. "America/Chicago" — organizer's tz at creation
+    let timeZone: String?            // IANA identifier, e.g. "America/Chicago" — organizer's tz at creation
+    // Pro score finalization (migration 20270103000000)
+    let proScoresFinalized:   Bool
+    let proScoresFinalizedAt: String? // ISO8601 timestamp when finalized
 
     init(id: UUID, code: String, name: String, organizerDeviceId: String,
          courseName: String? = nil, teeSet: String? = nil, numDays: Int, status: String,
@@ -621,7 +624,8 @@ struct ClubEventRecord: Codable {
          tourEventName: String? = nil, tourCourseName: String? = nil, tourPars: [Int]? = nil,
          countingRounds: String? = nil, maxEntries: Int = 60, assignmentLocked: Bool = false,
          playWindowStart: String? = nil, playWindowEnd: String? = nil,
-         timeZone: String? = nil) {
+         timeZone: String? = nil,
+         proScoresFinalized: Bool = false, proScoresFinalizedAt: String? = nil) {
         self.id = id; self.code = code; self.name = name
         self.organizerDeviceId = organizerDeviceId
         self.courseName = courseName; self.teeSet = teeSet
@@ -633,26 +637,30 @@ struct ClubEventRecord: Codable {
         self.maxEntries = maxEntries; self.assignmentLocked = assignmentLocked
         self.playWindowStart = playWindowStart; self.playWindowEnd = playWindowEnd
         self.timeZone = timeZone
+        self.proScoresFinalized = proScoresFinalized
+        self.proScoresFinalizedAt = proScoresFinalizedAt
     }
 
     enum CodingKeys: String, CodingKey {
         case id, code, name, status, format
-        case organizerDeviceId = "organizer_device_id"
-        case courseName        = "course_name"
-        case teeSet            = "tee_set"
-        case numDays           = "num_days"
-        case coursePars        = "course_pars"
-        case courseHandicaps   = "course_handicaps"
-        case courseSource      = "course_source"
-        case tourEventName     = "tour_event_name"
-        case tourCourseName    = "tour_course_name"
-        case tourPars          = "tour_pars"
-        case countingRounds    = "counting_rounds"
-        case maxEntries        = "max_entries"
-        case assignmentLocked  = "assignment_locked"
-        case playWindowStart   = "play_window_start"
-        case playWindowEnd     = "play_window_end"
-        case timeZone          = "time_zone"
+        case organizerDeviceId  = "organizer_device_id"
+        case courseName         = "course_name"
+        case teeSet             = "tee_set"
+        case numDays            = "num_days"
+        case coursePars         = "course_pars"
+        case courseHandicaps    = "course_handicaps"
+        case courseSource       = "course_source"
+        case tourEventName      = "tour_event_name"
+        case tourCourseName     = "tour_course_name"
+        case tourPars           = "tour_pars"
+        case countingRounds     = "counting_rounds"
+        case maxEntries         = "max_entries"
+        case assignmentLocked   = "assignment_locked"
+        case playWindowStart    = "play_window_start"
+        case playWindowEnd      = "play_window_end"
+        case timeZone           = "time_zone"
+        case proScoresFinalized   = "pro_scores_finalized"
+        case proScoresFinalizedAt = "pro_scores_finalized_at"
     }
 
     init(from decoder: Decoder) throws {
@@ -674,10 +682,12 @@ struct ClubEventRecord: Codable {
         tourPars          = try? c.decode([Int].self,   forKey: .tourPars)
         countingRounds    = try? c.decode(String.self,  forKey: .countingRounds)
         maxEntries        = (try? c.decode(Int.self,    forKey: .maxEntries))    ?? 60
-        assignmentLocked  = (try? c.decode(Bool.self,   forKey: .assignmentLocked)) ?? false
+        assignmentLocked  = (try? c.decode(Bool.self,   forKey: .assignmentLocked))   ?? false
         playWindowStart   = try? c.decode(String.self,  forKey: .playWindowStart)
         playWindowEnd     = try? c.decode(String.self,  forKey: .playWindowEnd)
         timeZone          = try? c.decode(String.self,  forKey: .timeZone)
+        proScoresFinalized   = (try? c.decode(Bool.self,   forKey: .proScoresFinalized))   ?? false
+        proScoresFinalizedAt = try? c.decode(String.self,  forKey: .proScoresFinalizedAt)
     }
 }
 
@@ -815,7 +825,7 @@ struct PickAProPlayerRecord: Codable, Identifiable {
     let tournamentId: UUID
     let playerDeviceId: String?
     let playerName: String
-    let handicap: Double
+    var handicap: Double          // var: organizer can override after assignment lock
     var group: String?
     var homeCourseName: String?
     var homeCoursePars: [Int]?
@@ -823,6 +833,9 @@ struct PickAProPlayerRecord: Codable, Identifiable {
     var proId: UUID?
     var cardSubmittedDay1: Bool
     var cardSubmittedDay2: Bool
+    // Handicap override audit (migration 20270103000001)
+    let handicapOverriddenBy: String?
+    let handicapOverriddenAt: String?
 
     var displayHandicap: String {
         let n = Int(handicap.rounded())
@@ -830,6 +843,8 @@ struct PickAProPlayerRecord: Codable, Identifiable {
         if n < 0  { return "+\(-n)" }
         return "HC \(n)"
     }
+
+    var wasHandicapOverridden: Bool { handicapOverriddenAt != nil }
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -844,13 +859,16 @@ struct PickAProPlayerRecord: Codable, Identifiable {
         case proId              = "pro_id"
         case cardSubmittedDay1  = "card_submitted_day1"
         case cardSubmittedDay2  = "card_submitted_day2"
+        case handicapOverriddenBy = "handicap_overridden_by"
+        case handicapOverriddenAt = "handicap_overridden_at"
     }
 
     init(id: UUID, tournamentId: UUID, playerDeviceId: String? = nil,
          playerName: String, handicap: Double, group: String? = nil,
          homeCourseName: String? = nil, homeCoursePars: [Int]? = nil,
          homeCourseHcs: [Int]? = nil, proId: UUID? = nil,
-         cardSubmittedDay1: Bool = false, cardSubmittedDay2: Bool = false) {
+         cardSubmittedDay1: Bool = false, cardSubmittedDay2: Bool = false,
+         handicapOverriddenBy: String? = nil, handicapOverriddenAt: String? = nil) {
         self.id = id; self.tournamentId = tournamentId
         self.playerDeviceId = playerDeviceId; self.playerName = playerName
         self.handicap = handicap; self.group = group
@@ -858,6 +876,8 @@ struct PickAProPlayerRecord: Codable, Identifiable {
         self.homeCourseHcs = homeCourseHcs; self.proId = proId
         self.cardSubmittedDay1 = cardSubmittedDay1
         self.cardSubmittedDay2 = cardSubmittedDay2
+        self.handicapOverriddenBy = handicapOverriddenBy
+        self.handicapOverriddenAt = handicapOverriddenAt
     }
 
     init(from decoder: Decoder) throws {
@@ -874,6 +894,8 @@ struct PickAProPlayerRecord: Codable, Identifiable {
         proId             = try? c.decode(UUID.self,   forKey: .proId)
         cardSubmittedDay1 = (try? c.decode(Bool.self,  forKey: .cardSubmittedDay1)) ?? false
         cardSubmittedDay2 = (try? c.decode(Bool.self,  forKey: .cardSubmittedDay2)) ?? false
+        handicapOverriddenBy = try? c.decode(String.self, forKey: .handicapOverriddenBy)
+        handicapOverriddenAt = try? c.decode(String.self, forKey: .handicapOverriddenAt)
     }
 }
 
