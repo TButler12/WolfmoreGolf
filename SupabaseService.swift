@@ -2650,6 +2650,73 @@ final class SupabaseService {
             .execute()
     }
 
+    // MARK: - Pick a Pro Claim
+
+    func submitPickAProClaim(tournamentId: UUID, playerId: UUID) async throws -> PickAProPlayerRecord {
+        struct Params: Encodable {
+            let p_tournament_id: String
+            let p_player_id: String
+            let p_device_id: String
+        }
+        let rows: [PickAProPlayerRecord] = try await client
+            .rpc("submit_pick_a_pro_claim", params: Params(
+                p_tournament_id: tournamentId.uuidString,
+                p_player_id: playerId.uuidString,
+                p_device_id: DeviceID.id
+            ))
+            .execute().value
+        guard let record = rows.first else {
+            throw NSError(domain: "PickAPro", code: 500,
+                          userInfo: [NSLocalizedDescriptionKey: "Claim submission failed."])
+        }
+        return record
+    }
+
+    func approvePickAProClaim(tournamentId: UUID, playerId: UUID) async throws {
+        struct Params: Encodable {
+            let p_organizer_device_id: String
+            let p_tournament_id: String
+            let p_player_id: String
+        }
+        try await client
+            .rpc("approve_pick_a_pro_claim", params: Params(
+                p_organizer_device_id: DeviceID.id,
+                p_tournament_id: tournamentId.uuidString,
+                p_player_id: playerId.uuidString
+            ))
+            .execute()
+    }
+
+    func denyPickAProClaim(tournamentId: UUID, playerId: UUID) async throws {
+        struct Params: Encodable {
+            let p_organizer_device_id: String
+            let p_tournament_id: String
+            let p_player_id: String
+        }
+        try await client
+            .rpc("deny_pick_a_pro_claim", params: Params(
+                p_organizer_device_id: DeviceID.id,
+                p_tournament_id: tournamentId.uuidString,
+                p_player_id: playerId.uuidString
+            ))
+            .execute()
+    }
+
+    func unlinkPickAProDevice(tournamentId: UUID, playerId: UUID) async throws {
+        struct Params: Encodable {
+            let p_organizer_device_id: String
+            let p_tournament_id: String
+            let p_player_id: String
+        }
+        try await client
+            .rpc("unlink_pick_a_pro_device", params: Params(
+                p_organizer_device_id: DeviceID.id,
+                p_tournament_id: tournamentId.uuidString,
+                p_player_id: playerId.uuidString
+            ))
+            .execute()
+    }
+
     // MARK: - Pick a Pro Scorecards
 
     func fetchPickAProMemberCard(playerId: UUID, tournamentId: UUID, day: Int) async throws -> [PickAProMemberHoleScore] {

@@ -405,10 +405,19 @@ final class ClubEventJoinViewController: UIViewController {
     // MARK: - Helpers
 
     func showEventCard(_ record: ClubEventRecord) {
-        // Pick a Pro events have their own join VC
         if record.format == "pick_a_pro" {
-            let vc = PickAProJoinViewController(event: record)
-            navigationController?.pushViewController(vc, animated: true)
+            if record.organizerDeviceId == DeviceID.id {
+                // Organiser re-entering their own code — take them straight to the field VC.
+                let vc = PickAProFieldViewController(event: record)
+                navigationController?.pushViewController(vc, animated: true)
+            } else if record.assignmentLocked {
+                // Pros are locked; code joins are blocked. Let the member claim their spot.
+                let vc = PickAProClaimViewController(event: record)
+                navigationController?.pushViewController(vc, animated: true)
+            } else {
+                let vc = PickAProJoinViewController(event: record)
+                navigationController?.pushViewController(vc, animated: true)
+            }
             return
         }
         // Unknown format = feature added in a newer app version

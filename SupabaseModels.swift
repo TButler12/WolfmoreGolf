@@ -836,6 +836,11 @@ struct PickAProPlayerRecord: Codable, Identifiable {
     // Handicap override audit (migration 20270103000001)
     let handicapOverriddenBy: String?
     let handicapOverriddenAt: String?
+    // Device-claim workflow (migration 20270103000003)
+    let claimPendingDeviceId: String?
+    let claimPendingAt: String?
+
+    var hasPendingClaim: Bool { claimPendingDeviceId != nil }
 
     var displayHandicap: String {
         let n = Int(handicap.rounded())
@@ -859,8 +864,10 @@ struct PickAProPlayerRecord: Codable, Identifiable {
         case proId              = "pro_id"
         case cardSubmittedDay1  = "card_submitted_day1"
         case cardSubmittedDay2  = "card_submitted_day2"
-        case handicapOverriddenBy = "handicap_overridden_by"
-        case handicapOverriddenAt = "handicap_overridden_at"
+        case handicapOverriddenBy   = "handicap_overridden_by"
+        case handicapOverriddenAt   = "handicap_overridden_at"
+        case claimPendingDeviceId   = "claim_pending_device_id"
+        case claimPendingAt         = "claim_pending_at"
     }
 
     init(id: UUID, tournamentId: UUID, playerDeviceId: String? = nil,
@@ -868,7 +875,8 @@ struct PickAProPlayerRecord: Codable, Identifiable {
          homeCourseName: String? = nil, homeCoursePars: [Int]? = nil,
          homeCourseHcs: [Int]? = nil, proId: UUID? = nil,
          cardSubmittedDay1: Bool = false, cardSubmittedDay2: Bool = false,
-         handicapOverriddenBy: String? = nil, handicapOverriddenAt: String? = nil) {
+         handicapOverriddenBy: String? = nil, handicapOverriddenAt: String? = nil,
+         claimPendingDeviceId: String? = nil, claimPendingAt: String? = nil) {
         self.id = id; self.tournamentId = tournamentId
         self.playerDeviceId = playerDeviceId; self.playerName = playerName
         self.handicap = handicap; self.group = group
@@ -878,24 +886,28 @@ struct PickAProPlayerRecord: Codable, Identifiable {
         self.cardSubmittedDay2 = cardSubmittedDay2
         self.handicapOverriddenBy = handicapOverriddenBy
         self.handicapOverriddenAt = handicapOverriddenAt
+        self.claimPendingDeviceId = claimPendingDeviceId
+        self.claimPendingAt = claimPendingAt
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        id                = try  c.decode(UUID.self,   forKey: .id)
-        tournamentId      = try  c.decode(UUID.self,   forKey: .tournamentId)
-        playerDeviceId    = try? c.decode(String.self, forKey: .playerDeviceId)
-        playerName        = try  c.decode(String.self, forKey: .playerName)
-        handicap          = try  c.decode(Double.self, forKey: .handicap)
-        group             = try? c.decode(String.self, forKey: .group)
-        homeCourseName    = try? c.decode(String.self, forKey: .homeCourseName)
-        homeCoursePars    = try? c.decode([Int].self,  forKey: .homeCoursePars)
-        homeCourseHcs     = try? c.decode([Int].self,  forKey: .homeCourseHcs)
-        proId             = try? c.decode(UUID.self,   forKey: .proId)
-        cardSubmittedDay1 = (try? c.decode(Bool.self,  forKey: .cardSubmittedDay1)) ?? false
-        cardSubmittedDay2 = (try? c.decode(Bool.self,  forKey: .cardSubmittedDay2)) ?? false
+        id                   = try  c.decode(UUID.self,   forKey: .id)
+        tournamentId         = try  c.decode(UUID.self,   forKey: .tournamentId)
+        playerDeviceId       = try? c.decode(String.self, forKey: .playerDeviceId)
+        playerName           = try  c.decode(String.self, forKey: .playerName)
+        handicap             = try  c.decode(Double.self, forKey: .handicap)
+        group                = try? c.decode(String.self, forKey: .group)
+        homeCourseName       = try? c.decode(String.self, forKey: .homeCourseName)
+        homeCoursePars       = try? c.decode([Int].self,  forKey: .homeCoursePars)
+        homeCourseHcs        = try? c.decode([Int].self,  forKey: .homeCourseHcs)
+        proId                = try? c.decode(UUID.self,   forKey: .proId)
+        cardSubmittedDay1    = (try? c.decode(Bool.self,  forKey: .cardSubmittedDay1)) ?? false
+        cardSubmittedDay2    = (try? c.decode(Bool.self,  forKey: .cardSubmittedDay2)) ?? false
         handicapOverriddenBy = try? c.decode(String.self, forKey: .handicapOverriddenBy)
         handicapOverriddenAt = try? c.decode(String.self, forKey: .handicapOverriddenAt)
+        claimPendingDeviceId = try? c.decode(String.self, forKey: .claimPendingDeviceId)
+        claimPendingAt       = try? c.decode(String.self, forKey: .claimPendingAt)
     }
 }
 

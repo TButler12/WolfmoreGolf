@@ -634,6 +634,15 @@ final class PickAProFieldViewController: UITableViewController {
         let sheet = UIAlertController(title: player.playerName,
                                       message: player.displayHandicap + hcNote,
                                       preferredStyle: .actionSheet)
+        // Claim actions — shown first when a claim is pending, so organiser sees them immediately.
+        if player.hasPendingClaim {
+            sheet.addAction(UIAlertAction(title: "Approve Claim", style: .default) { [weak self] _ in
+                self?.confirmApproveClaim(for: player)
+            })
+            sheet.addAction(UIAlertAction(title: "Deny Claim", style: .default) { [weak self] _ in
+                self?.performDenyClaim(for: player)
+            })
+        }
         sheet.addAction(UIAlertAction(title: "Change Group", style: .default) { [weak self] _ in
             self?.changeGroupSheet(for: player, at: indexPath)
         })
@@ -655,6 +664,11 @@ final class PickAProFieldViewController: UITableViewController {
                 self?.unlockCard(for: player, day: 2)
             })
         }
+        if player.playerDeviceId != nil {
+            sheet.addAction(UIAlertAction(title: "Unlink Device", style: .destructive) { [weak self] _ in
+                self?.confirmUnlinkDevice(for: player)
+            })
+        }
         sheet.addAction(UIAlertAction(title: "Remove Member", style: .destructive) { [weak self] _ in
             self?.confirmRemove(at: indexPath)
         })
@@ -663,6 +677,68 @@ final class PickAProFieldViewController: UITableViewController {
             sheet.popoverPresentationController?.sourceView = cell
         }
         present(sheet, animated: true)
+    }
+
+    // MARK: - Claim management
+
+    private func confirmApproveClaim(for player: PickAProPlayerRecord) {
+        let ac = UIAlertController(
+            title: "Approve Claim",
+            message: "\(player.playerName) wants to link their phone to this entry. Approve?",
+            preferredStyle: .alert)
+        ac.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        ac.addAction(UIAlertAction(title: "Approve", style: .default) { [weak self] _ in
+            self?.performApproveClaim(for: player)
+        })
+        present(ac, animated: true)
+    }
+
+    private func performApproveClaim(for player: PickAProPlayerRecord) {
+        Task {
+            do {
+                try await SupabaseService.shared.approvePickAProClaim(
+                    tournamentId: event.id, playerId: player.id)
+                await MainActor.run { self.loadRoster() }
+            } catch {
+                await MainActor.run { self.showAlert(error.localizedDescription) }
+            }
+        }
+    }
+
+    private func performDenyClaim(for player: PickAProPlayerRecord) {
+        Task {
+            do {
+                try await SupabaseService.shared.denyPickAProClaim(
+                    tournamentId: event.id, playerId: player.id)
+                await MainActor.run { self.loadRoster() }
+            } catch {
+                await MainActor.run { self.showAlert(error.localizedDescription) }
+            }
+        }
+    }
+
+    private func confirmUnlinkDevice(for player: PickAProPlayerRecord) {
+        let ac = UIAlertController(
+            title: "Unlink Device",
+            message: "Remove device access for \(player.playerName)? They can re-claim their spot from a new device.",
+            preferredStyle: .alert)
+        ac.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        ac.addAction(UIAlertAction(title: "Unlink", style: .destructive) { [weak self] _ in
+            self?.performUnlinkDevice(for: player)
+        })
+        present(ac, animated: true)
+    }
+
+    private func performUnlinkDevice(for player: PickAProPlayerRecord) {
+        Task {
+            do {
+                try await SupabaseService.shared.unlinkPickAProDevice(
+                    tournamentId: event.id, playerId: player.id)
+                await MainActor.run { self.loadRoster() }
+            } catch {
+                await MainActor.run { self.showAlert(error.localizedDescription) }
+            }
+        }
     }
 
     private func unlockCard(for player: PickAProPlayerRecord, day: Int) {
@@ -998,8 +1074,9 @@ private final class MemberCell: UITableViewCell {
         if p.cardSubmittedDay1 { cardBadges.append("D1 ✓") }
         if p.cardSubmittedDay2 { cardBadges.append("D2 ✓") }
         if !cardBadges.isEmpty { parts.append(cardBadges.joined(separator: " ")) }
+        if p.hasPendingClaim   { parts.append("Claim pending") }
         detailTextLabel?.text = parts.joined(separator: "  ·  ")
-        detailTextLabel?.textColor = .secondaryLabel
+        detailTextLabel?.textColor = p.hasPendingClaim ? .systemOrange : .secondaryLabel
     }
 }
 

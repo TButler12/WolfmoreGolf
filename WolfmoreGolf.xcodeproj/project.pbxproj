@@ -235,6 +235,7 @@
 		PP08AA03BB08CC03DD08EE01 /* PickAProLeaderboardDetailViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = PP08AA03BB08CC03DD08EE00 /* PickAProLeaderboardDetailViewController.swift */; };
 		PP09AA01BB09CC01DD09EE01 /* PickAProEditWindowViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = PP09AA01BB09CC01DD09EE00 /* PickAProEditWindowViewController.swift */; };
 		PP09AA02BB09CC02DD09EE01 /* PickAProEditTourParsViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = PP09AA02BB09CC02DD09EE00 /* PickAProEditTourParsViewController.swift */; };
+		PP10AA01BB10CC01DD10EE01 /* PickAProClaimViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = PP10AA01BB10CC01DD10EE00 /* PickAProClaimViewController.swift */; };
 		PS01AA02BB03CC04DD05EE01 /* PayoutsSectionController.swift in Sources */ = {isa = PBXBuildFile; fileRef = PS11AA12BB13CC14DD15EE11 /* PayoutsSectionController.swift */; };
 		PW01B2C3D4E5F607182930AD /* PaywallViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = PW01B2C3D4E5F607182930AE /* PaywallViewController.swift */; };
 		QR01AA02BB03CC04DD05EE01 /* ClubEventQRViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = QR11AA12BB13CC14DD15EE11 /* ClubEventQRViewController.swift */; };
@@ -500,6 +501,7 @@
 		PP08AA03BB08CC03DD08EE00 /* PickAProLeaderboardDetailViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PickAProLeaderboardDetailViewController.swift; sourceTree = "<group>"; };
 		PP09AA01BB09CC01DD09EE00 /* PickAProEditWindowViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PickAProEditWindowViewController.swift; sourceTree = "<group>"; };
 		PP09AA02BB09CC02DD09EE00 /* PickAProEditTourParsViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PickAProEditTourParsViewController.swift; sourceTree = "<group>"; };
+		PP10AA01BB10CC01DD10EE00 /* PickAProClaimViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PickAProClaimViewController.swift; sourceTree = "<group>"; };
 		PS11AA12BB13CC14DD15EE11 /* PayoutsSectionController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PayoutsSectionController.swift; sourceTree = "<group>"; };
 		PW01B2C3D4E5F607182930AE /* PaywallViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaywallViewController.swift; sourceTree = "<group>"; };
 		QR11AA12BB13CC14DD15EE11 /* ClubEventQRViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClubEventQRViewController.swift; sourceTree = "<group>"; };
@@ -689,6 +691,7 @@
 				PP08AA03BB08CC03DD08EE00 /* PickAProLeaderboardDetailViewController.swift */,
 				PP09AA01BB09CC01DD09EE00 /* PickAProEditWindowViewController.swift */,
 				PP09AA02BB09CC02DD09EE00 /* PickAProEditTourParsViewController.swift */,
+				PP10AA01BB10CC01DD10EE00 /* PickAProClaimViewController.swift */,
 				PP06AA01BB06CC01DD06EE00 /* PickAProCardViewController.swift */,
 				BB01CC02DD03EE04FF050001 /* RemoteBestBallEngine.swift */,
 				CC01DD02EE03FF04001300AA /* BestBallSyncQueue.swift */,
@@ -1155,6 +1158,7 @@
 				PP08AA03BB08CC03DD08EE01 /* PickAProLeaderboardDetailViewController.swift in Sources */,
 				PP09AA01BB09CC01DD09EE01 /* PickAProEditWindowViewController.swift in Sources */,
 				PP09AA02BB09CC02DD09EE01 /* PickAProEditTourParsViewController.swift in Sources */,
+				PP10AA01BB10CC01DD10EE01 /* PickAProClaimViewController.swift in Sources */,
 				PP06AA01BB06CC01DD06EE01 /* PickAProCardViewController.swift in Sources */,
 				BB01CC02DD03EE04FF050002 /* RemoteBestBallEngine.swift in Sources */,
 				CC01DD02EE03FF04001300BB /* BestBallSyncQueue.swift in Sources */,

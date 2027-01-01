@@ -191,7 +191,7 @@ supabase projects list
 # WolfMoreGolf      should show linked:true
 ```
 
-### 2b — Dry-run: confirm exactly fourteen migrations will push
+### 2b — Dry-run: confirm exactly fifteen migrations will push
 
 ```bash
 supabase db push --dry-run --linked
@@ -214,11 +214,12 @@ Expected output — exactly these fourteen, in this order:
  • 20270103000000_pick_a_pro_finalize_scores.sql
  • 20270103000001_pick_a_pro_handicap_lock.sql
  • 20270103000002_pick_a_pro_window_30day.sql
+ • 20270103000003_pick_a_pro_claim.sql
 ```
 
 **If anything else appears, stop and investigate before proceeding.**
 
-### 2c — Push the fourteen Pick a Pro migrations
+### 2c — Push the fifteen Pick a Pro migrations
 
 ```bash
 supabase db push --linked
@@ -240,6 +241,7 @@ supabase db push --linked
 | `20270103000000` | `ALTER TABLE tournament_events ADD COLUMN pro_scores_finalized BOOLEAN NOT NULL DEFAULT FALSE, pro_scores_finalized_at TIMESTAMPTZ, pro_scores_finalized_by TEXT`; replaces `upsert_pro_round_scores` to block edits when `pro_scores_finalized = TRUE`; `CREATE FUNCTION finalize_pro_scores` SECURITY DEFINER — organizer locks pro scores; `CREATE FUNCTION unfinalize_pro_scores` SECURITY DEFINER — organizer unlocks with audit log |
 | `20270103000001` | `ALTER TABLE tournament_players ADD COLUMN handicap_overridden_by TEXT, handicap_overridden_at TIMESTAMPTZ`; `CREATE FUNCTION update_member_handicap` SECURITY DEFINER — organizer overrides a member's handicap post-lock (logged); replaces `join_pick_a_pro_tournament` to block code joins when `assignment_locked = TRUE` |
 | `20270103000002` | Replaces `update_pick_a_pro_play_window` and `create_pick_a_pro_tournament` to enforce `(p_window_end - p_window_start) > 30` raises an exception |
+| `20270103000003` | `ALTER TABLE tournament_players ADD COLUMN claim_pending_device_id TEXT, claim_pending_at TIMESTAMPTZ`; `CREATE FUNCTION submit_pick_a_pro_claim` — member submits device-claim request after lock; `CREATE FUNCTION approve_pick_a_pro_claim` — organizer approves (moves pending device → player_device_id, preserves pro/handicap/cards); `CREATE FUNCTION deny_pick_a_pro_claim` — organizer denies; `CREATE FUNCTION unlink_pick_a_pro_device` — organizer clears device access |
 
 ### 2d — Re-link to staging when done
 

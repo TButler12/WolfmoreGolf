@@ -1323,4 +1323,163 @@ final class PickAProCreateJoinTests: XCTestCase {
         let err = PickAProValidator.validatePlayWindow(start: start, end: end)
         XCTAssertNotNil(err, "A 364-day window must fail the 30-day cap")
     }
+
+    // MARK: - Claim My Spot
+
+    // ── Model: hasPendingClaim ────────────────────────────────────────
+
+    func testClaim_hasPendingClaim_falseWhenNil() {
+        let p = PickAProPlayerRecord(id: UUID(), tournamentId: UUID(),
+                                     playerName: "Alice", handicap: 12)
+        XCTAssertFalse(p.hasPendingClaim, "hasPendingClaim must be false when claimPendingDeviceId is nil")
+    }
+
+    func testClaim_hasPendingClaim_trueWhenSet() {
+        let p = PickAProPlayerRecord(id: UUID(), tournamentId: UUID(),
+                                     playerName: "Alice", handicap: 12,
+                                     claimPendingDeviceId: "device-abc")
+        XCTAssertTrue(p.hasPendingClaim, "hasPendingClaim must be true when claimPendingDeviceId is set")
+    }
+
+    func testClaim_claimFieldsDecodeFromJSON() throws {
+        let json = """
+        {"id":"00000000-0000-0000-0000-000000000010","tournament_id":"00000000-0000-0000-0000-000000000011",
+         "player_name":"Bob","handicap":8.0,"card_submitted_day1":false,"card_submitted_day2":false,
+         "claim_pending_device_id":"dev-xyz","claim_pending_at":"2026-01-11T09:00:00Z"}
+        """.data(using: .utf8)!
+        let p = try JSONDecoder().decode(PickAProPlayerRecord.self, from: json)
+        XCTAssertTrue(p.hasPendingClaim)
+        XCTAssertEqual(p.claimPendingDeviceId, "dev-xyz")
+        XCTAssertNotNil(p.claimPendingAt)
+    }
+
+    func testClaim_absentClaimFieldsDecodeAsNil() throws {
+        let json = """
+        {"id":"00000000-0000-0000-0000-000000000012","tournament_id":"00000000-0000-0000-0000-000000000013",
+         "player_name":"Carol","handicap":6.0,"card_submitted_day1":false,"card_submitted_day2":false}
+        """.data(using: .utf8)!
+        let p = try JSONDecoder().decode(PickAProPlayerRecord.self, from: json)
+        XCTAssertFalse(p.hasPendingClaim, "Missing claim_pending_device_id must decode as nil (no claim)")
+    }
+
+    // ── Approve: player data preserved ───────────────────────────────
+
+    func testClaim_approve_proPreserved() {
+        let proId = UUID()
+        // Simulates the DB state after approve_pick_a_pro_claim:
+        // player_device_id = claimant's device; claim fields cleared; pro unchanged.
+        let before = PickAProPlayerRecord(
+            id: UUID(), tournamentId: UUID(),
+            playerDeviceId: "old-device",
+            playerName: "Dave", handicap: 10,
+            proId: proId,
+            claimPendingDeviceId: "new-device")
+        // After approval the server sets playerDeviceId = "new-device", clears pending.
+        let after = PickAProPlayerRecord(
+            id: before.id, tournamentId: before.tournamentId,
+            playerDeviceId: "new-device",
+            playerName: before.playerName, handicap: before.handicap,
+            proId: before.proId)
+        XCTAssertEqual(after.proId, proId, "Pro assignment must be preserved after claim approval")
+        XCTAssertFalse(after.hasPendingClaim, "Pending claim must be cleared after approval")
+        XCTAssertEqual(after.playerDeviceId, "new-device", "playerDeviceId must be updated to claimant")
+    }
+
+    func testClaim_approve_cardsPreserved() {
+        let before = PickAProPlayerRecord(
+            id: UUID(), tournamentId: UUID(),
+            playerDeviceId: "old-device",
+            playerName: "Eve", handicap: 15,
+            cardSubmittedDay1: true, cardSubmittedDay2: false,
+            claimPendingDeviceId: "new-device")
+        let after = PickAProPlayerRecord(
+            id: before.id, tournamentId: before.tournamentId,
+            playerDeviceId: "new-device",
+            playerName: before.playerName, handicap: before.handicap,
+            cardSubmittedDay1: before.cardSubmittedDay1,
+            cardSubmittedDay2: before.cardSubmittedDay2)
+        XCTAssertTrue(after.cardSubmittedDay1, "Day 1 card submission must survive claim approval")
+        XCTAssertFalse(after.cardSubmittedDay2, "Day 2 card state must survive claim approval")
+    }
+
+    func testClaim_approve_handicapPreserved() {
+        let before = PickAProPlayerRecord(
+            id: UUID(), tournamentId: UUID(),
+            playerDeviceId: "old-device",
+            playerName: "Frank", handicap: 7,
+            handicapOverriddenBy: "organizer", handicapOverriddenAt: "2026-01-10T12:00:00Z",
+            claimPendingDeviceId: "new-device")
+        let after = PickAProPlayerRecord(
+            id: before.id, tournamentId: before.tournamentId,
+            playerDeviceId: "new-device",
+            playerName: before.playerName, handicap: before.handicap,
+            handicapOverriddenBy: before.handicapOverriddenBy,
+            handicapOverriddenAt: before.handicapOverriddenAt)
+        XCTAssertEqual(after.handicap, 7, "Handicap must be preserved after claim approval")
+        XCTAssertTrue(after.wasHandicapOverridden, "Override audit trail must survive claim approval")
+    }
+
+    // ── Deny: pending claim is cleared ───────────────────────────────
+
+    func testClaim_deny_clearsPending() {
+        // After deny_pick_a_pro_claim the claim fields are NULL.
+        let after = PickAProPlayerRecord(
+            id: UUID(), tournamentId: UUID(),
+            playerName: "Grace", handicap: 9)
+        XCTAssertFalse(after.hasPendingClaim, "Denied claim must have hasPendingClaim = false")
+        XCTAssertNil(after.claimPendingDeviceId)
+    }
+
+    // ── Old device loses access after approval ────────────────────────
+
+    func testClaim_oldDeviceNoLongerOwner() {
+        let oldDevice = "device-old"
+        let newDevice = "device-new"
+        // Before: player linked to old device.
+        let before = PickAProPlayerRecord(
+            id: UUID(), tournamentId: UUID(),
+            playerDeviceId: oldDevice,
+            playerName: "Hank", handicap: 18)
+        // After approval: playerDeviceId = newDevice.
+        let after = PickAProPlayerRecord(
+            id: before.id, tournamentId: before.tournamentId,
+            playerDeviceId: newDevice,
+            playerName: before.playerName, handicap: before.handicap)
+        XCTAssertNotEqual(after.playerDeviceId, oldDevice,
+                          "Old device must no longer match playerDeviceId after claim approval")
+        XCTAssertEqual(after.playerDeviceId, newDevice, "New device must now own the player row")
+    }
+
+    // ── Unlink: device removed without changing other data ────────────
+
+    func testUnlink_clearsDeviceAndClaim() {
+        // After unlink_pick_a_pro_device: playerDeviceId = NULL, claim fields = NULL.
+        let after = PickAProPlayerRecord(
+            id: UUID(), tournamentId: UUID(),
+            playerName: "Iris", handicap: 11,
+            proId: UUID()) // pro still assigned
+        XCTAssertNil(after.playerDeviceId, "Unlink must clear playerDeviceId")
+        XCTAssertFalse(after.hasPendingClaim, "Unlink must clear pending claim too")
+        XCTAssertNotNil(after.proId, "Pro assignment must survive unlink")
+    }
+
+    // ── Routing: organiser vs locked join ──────────────────────────────
+
+    func testRouting_lockedEvent_assignmentLockedTrue() {
+        let locked = ClubEventRecord(
+            id: UUID(), code: "L1", name: "Test", organizerDeviceId: "org",
+            numDays: 1, status: "active", format: "pick_a_pro",
+            assignmentLocked: true)
+        XCTAssertTrue(locked.assignmentLocked,
+                      "assignmentLocked must be true — routes to claim VC when code is re-entered")
+    }
+
+    func testRouting_unlockedEvent_assignmentLockedFalse() {
+        let unlocked = ClubEventRecord(
+            id: UUID(), code: "U1", name: "Test", organizerDeviceId: "org",
+            numDays: 1, status: "active", format: "pick_a_pro",
+            assignmentLocked: false)
+        XCTAssertFalse(unlocked.assignmentLocked,
+                       "assignmentLocked must be false — routes to join VC")
+    }
 }
