@@ -285,7 +285,7 @@ After the DB push and TestFlight install, run this sequence against prod to conf
 
 ```
 New: Pick a Pro Tournament
-Partner with a tour pro and compete in a combined Stableford event. The organiser sets up the tournament, enters the pros, and assigns one pro to each member after the cut. Members play NET Stableford at their home course; the pro plays GROSS Stableford at the tour course. Play any day inside the event window and submit your card when you're done.
+Partner with a tour pro and compete in a combined Stableford event. The organizer sets up the tournament, enters the pros, and assigns one pro to each member after the cut. Members play NET Stableford at their home course; the pro plays GROSS Stableford at the tour course. Play any day inside the event window and submit your card when you're done.
 Remote matches across different courses now pair holes and strokes accurately, even when your opponent's course isn't in your library. Results update live for both players.
 New results cards for Nassau and Best Ball: clearer front, back, overall and money at a glance, with no cut-off text.
 Best Ball 2v2: fixed results not appearing for some courses, and shows who you're waiting on.

@@ -407,7 +407,7 @@ final class ClubEventJoinViewController: UIViewController {
     func showEventCard(_ record: ClubEventRecord) {
         if record.format == "pick_a_pro" {
             if record.organizerDeviceId == DeviceID.id {
-                // Organiser re-entering their own code — take them straight to the field VC.
+                // Organizer re-entering their own code — take them straight to the field VC.
                 let vc = PickAProFieldViewController(event: record)
                 navigationController?.pushViewController(vc, animated: true)
             } else if record.assignmentLocked {

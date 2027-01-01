@@ -634,7 +634,7 @@ final class PickAProFieldViewController: UITableViewController {
         let sheet = UIAlertController(title: player.playerName,
                                       message: player.displayHandicap + hcNote,
                                       preferredStyle: .actionSheet)
-        // Claim actions — shown first when a claim is pending, so organiser sees them immediately.
+        // Claim actions — shown first when a claim is pending, so organizer sees them immediately.
         if player.hasPendingClaim {
             sheet.addAction(UIAlertAction(title: "Approve Claim", style: .default) { [weak self] _ in
                 self?.confirmApproveClaim(for: player)

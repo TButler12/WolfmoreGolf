@@ -2,7 +2,7 @@
 --
 -- Events that store course_pars require build 80+. Old builds silently score
 -- with wrong pars if they're allowed in. Both entry points are gated:
---   • setup_club_event_group  — organiser path
+--   • setup_club_event_group  — organizer path
 --   • submit_club_event_card  — scorer/joiner path (bypasses setup_club_event_group)
 --
 -- Gate logic: if course_pars IS NOT NULL AND x-app-version header < 80 (or absent),
@@ -182,7 +182,7 @@ BEGIN
                AND tp.group_code    = p_group_code
         ) THEN
             RAISE EXCEPTION
-                'Group % already has scores entered — ask the organiser to reset it before re-confirming',
+                'Group % already has scores entered — ask the organizer to reset it before re-confirming',
                 p_group_code;
         END IF;
 

@@ -1463,7 +1463,7 @@ final class PickAProCreateJoinTests: XCTestCase {
         XCTAssertNotNil(after.proId, "Pro assignment must survive unlink")
     }
 
-    // ── Routing: organiser vs locked join ──────────────────────────────
+    // ── Routing: organizer vs locked join ──────────────────────────────
 
     func testRouting_lockedEvent_assignmentLockedTrue() {
         let locked = ClubEventRecord(

@@ -102,7 +102,7 @@ BEGIN
   END IF;
 
   IF v_assignment_locked THEN
-    RAISE EXCEPTION 'Pros have been assigned. New members can no longer join with a code — contact the organiser.';
+    RAISE EXCEPTION 'Pros have been assigned. New members can no longer join with a code — contact the organizer.';
   END IF;
 
   SELECT COUNT(*) INTO v_current_count

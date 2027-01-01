@@ -159,7 +159,7 @@ enum PickAProValidator {
     }
 
     /// Default play window for a new tournament: start = next Saturday (or Sunday for 'sun'),
-    /// end = the following Tuesday. Organisers can override in the create/edit form.
+    /// end = the following Tuesday. Organizers can override in the create/edit form.
     static func defaultPlayWindow(countingRounds: String, referenceDate: Date = Date()) -> (start: Date, end: Date) {
         let cal = Calendar.current
         let weekday = cal.component(.weekday, from: referenceDate) // 1=Sun..7=Sat

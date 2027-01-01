@@ -173,7 +173,7 @@ BEGIN
                AND tp.group_code    = p_group_code
         ) THEN
             RAISE EXCEPTION
-                'Group % already has scores entered — ask the organiser to reset it before re-confirming',
+                'Group % already has scores entered — ask the organizer to reset it before re-confirming',
                 p_group_code;
         END IF;
 

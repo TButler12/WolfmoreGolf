@@ -136,7 +136,7 @@ final class PickAProClaimViewController: UITableViewController {
             cfg.text = "Pros have been assigned — code joins are closed."
             cfg.secondaryText = isLoading
                 ? "Loading roster…"
-                : "If the organiser added you by hand (or you switched phones), tap your name to request access."
+                : "If the organizer added you by hand (or you switched phones), tap your name to request access."
             cfg.textProperties.color = .secondaryLabel
             cfg.textProperties.numberOfLines = 0
             cfg.secondaryTextProperties.numberOfLines = 0
@@ -209,7 +209,7 @@ final class PickAProClaimViewController: UITableViewController {
         var lines = [player.playerName, player.displayHandicap]
         if let hc = player.homeCourseName { lines.append(hc) }
         lines.append("")
-        lines.append("This sends a request to the organiser to link this phone to \(player.playerName)'s entry.")
+        lines.append("This sends a request to the organizer to link this phone to \(player.playerName)'s entry.")
         let ac = UIAlertController(
             title: "Is this you?",
             message: lines.joined(separator: "\n"),
